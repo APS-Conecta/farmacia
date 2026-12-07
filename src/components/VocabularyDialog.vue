@@ -12,7 +12,9 @@
 			(the S5 doctrine): the card says the LAST write's reason, and the
 			parent clears it when the next one starts.
 		-->
-		<NcNoteCard v-if="error !== ''" type="error">{{ error }}</NcNoteCard>
+		<NcNoteCard v-if="error !== ''" type="error">
+			{{ error }}
+		</NcNoteCard>
 
 		<!--
 			The add row. maxlength is the server's own limit, so the usual way
@@ -20,11 +22,13 @@
 			that ends in a refusal (territorio's CapasPanel rule).
 		-->
 		<div class="vocabulary-dialog__add">
-			<NcTextField v-model="newLabel"
+			<NcTextField
+				v-model="newLabel"
 				:label="word.add"
 				:maxlength="128"
 				@keyup.enter="commitAdd" />
-			<NcButton variant="primary"
+			<NcButton
+				variant="primary"
 				:disabled="newLabel.trim() === ''"
 				@click="commitAdd">
 				Agregar
@@ -39,12 +43,14 @@
 				     re-implemented here; one statement of each, in
 				     VocabularyService. -->
 				<template v-if="editing === entry.slug">
-					<NcTextField v-model="draftLabel"
-					:label="word.rename"
-					:maxlength="128"
-					@keyup.enter="commitRename(entry)" />
-					<NcButton :disabled="draftLabel.trim() === ''"
-					@click="commitRename(entry)">
+					<NcTextField
+						v-model="draftLabel"
+						:label="word.rename"
+						:maxlength="128"
+						@keyup.enter="commitRename(entry)" />
+					<NcButton
+						:disabled="draftLabel.trim() === ''"
+						@click="commitRename(entry)">
 						Guardar
 					</NcButton>
 					<NcButton variant="tertiary" @click="editing = null">
@@ -67,17 +73,19 @@
 				</template>
 
 				<template v-else>
-					<NcButton class="vocabulary-dialog__name"
-					variant="tertiary"
-					alignment="start"
-					:title="`Renombrar «${entry.label}»`"
-					:aria-label="`Renombrar «${entry.label}»`"
-					@click="startRename(entry)">
+					<NcButton
+						class="vocabulary-dialog__name"
+						variant="tertiary"
+						alignment="start"
+						:title="`Renombrar «${entry.label}»`"
+						:aria-label="`Renombrar «${entry.label}»`"
+						@click="startRename(entry)">
 						{{ entry.label }}
 					</NcButton>
-					<NcButton variant="tertiary"
-					:aria-label="`Quitar «${entry.label}»`"
-					@click="startRemove(entry)">
+					<NcButton
+						variant="tertiary"
+						:aria-label="`Quitar «${entry.label}»`"
+						@click="startRemove(entry)">
 						Quitar
 					</NcButton>
 				</template>
@@ -102,8 +110,10 @@ import NcDialog from '@nextcloud/vue/components/NcDialog'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
 
-/** The words each vocabulary says, keyed by the `which` prop: whole phrases
- * rather than assembled fragments, because Spanish gender does not compose. */
+/**
+ * The words each vocabulary says, keyed by the `which` prop: whole phrases
+ * rather than assembled fragments, because Spanish gender does not compose.
+ */
 const WORDS = {
 	categories: {
 		title: 'Categorías terapéuticas',
@@ -136,19 +146,25 @@ export default {
 
 	data() {
 		return {
-			/** Which row has its field open, as the row's slug, or null. One
+			/**
+			 * Which row has its field open, as the row's slug, or null. One
 			 * key rather than a flag per kind of field: exactly one is open
 			 * at a time, and two pieces of state that have to agree about
-			 * that can stop agreeing (CapasPanel's `editing` doctrine). */
+			 * that can stop agreeing (CapasPanel's `editing` doctrine).
+			 */
 			editing: null,
-			/** Which row is asking before it removes, as the row's slug, or
+			/**
+			 * Which row is asking before it removes, as the row's slug, or
 			 * null — the two-step shape Retirar already uses. Kept mutually
-			 * exclusive with `editing` by hand, in startRename/startRemove. */
+			 * exclusive with `editing` by hand, in startRename/startRemove.
+			 */
 			confirming: null,
-			/** The last write this dialog emitted, as { kind: 'create', label }
+			/**
+			 * The last write this dialog emitted, as { kind: 'create', label }
 			 * or { kind: 'rename', slug }, or null. It exists because a fresh
 			 * `entries` list does not say which write it answers. Only the
-			 * last write is kept, never a queue: one key, as with `editing`. */
+			 * last write is kept, never a queue: one key, as with `editing`.
+			 */
 			lastWrite: null,
 			draftLabel: '',
 			newLabel: '',
@@ -174,6 +190,7 @@ export default {
 				this.lastWrite = null
 			}
 		},
+
 		entries() {
 			const write = this.lastWrite
 			this.lastWrite = null

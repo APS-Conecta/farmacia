@@ -166,10 +166,10 @@ class MetadataTest extends TestCase {
 			}
 			$checked++;
 			self::assertCount(
-					1,
-					$method->getAttributes(\OCP\AppFramework\Http\Attribute\UserRateLimit::class),
-					\OCA\Farmacia\Controller\ApiController::class . '::' . $method->getName() . ' must carry #[UserRateLimit]',
-				);
+				1,
+				$method->getAttributes(\OCP\AppFramework\Http\Attribute\UserRateLimit::class),
+				\OCA\Farmacia\Controller\ApiController::class . '::' . $method->getName() . ' must carry #[UserRateLimit]',
+			);
 		}
 		self::assertGreaterThan(0, $checked, 'ApiController must have public methods by now');
 	}

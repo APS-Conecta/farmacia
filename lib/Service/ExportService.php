@@ -80,7 +80,7 @@ class ExportService {
 	private function labels(array $words): array {
 		$labels = [];
 		foreach ($words as $word) {
-				$labels[$word['id']] = $word['label'];
+			$labels[$word['id']] = $word['label'];
 		}
 
 		return $labels;

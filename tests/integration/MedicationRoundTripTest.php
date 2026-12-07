@@ -45,7 +45,9 @@ final class MedicationRoundTripTest extends IntegrationTestCase {
 
 		$inList = null;
 		foreach ($this->service->listAll() as $row) {
-			if ($row['id'] === $payload['id']) { $inList = $row; }
+			if ($row['id'] === $payload['id']) {
+				$inList = $row;
+			}
 		}
 		self::assertNotNull($inList);
 		self::assertSame([1, 17], $inList['ges']);

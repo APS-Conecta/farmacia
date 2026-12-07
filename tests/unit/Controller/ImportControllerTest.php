@@ -56,10 +56,10 @@ final class ImportControllerTest extends TestCase {
 
 		$request = $this->createStub(IRequest::class);
 		$request->method('getUploadedFile')->willReturn(array_merge([
-				'error' => UPLOAD_ERR_OK,
-				'size' => 100,
-				'tmp_name' => $this->tmp,
-				'name' => 'planilla.csv',
+			'error' => UPLOAD_ERR_OK,
+			'size' => 100,
+			'tmp_name' => $this->tmp,
+			'name' => 'planilla.csv',
 		], $overrides));
 		return $request;
 	}

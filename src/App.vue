@@ -1,5 +1,5 @@
 <template>
-	<NcContent app-name="farmacia">
+	<NcContent appName="farmacia">
 		<!-- The mount-failure card (L2-22): data() that cannot read its
 		     initial state renders THIS, not an eternal «Cargando…». -->
 		<NcNoteCard v-if="stateFailed" type="error" class="farmacia__state-failed">
@@ -8,120 +8,127 @@
 		</NcNoteCard>
 
 		<template v-if="!stateFailed">
-		<NcAppNavigation :aria-label="'Farmacia'">
-			<NcAppNavigationList>
-				<NcAppNavigationItem v-for="lens in lenses"
-					:key="lens.id"
-					:name="lens.name"
-					:active="filter.lens === lens.id"
-					@click="openLens(lens.id)" />
-			</NcAppNavigationList>
+			<NcAppNavigation aria-label="Farmacia">
+				<NcAppNavigationList>
+					<NcAppNavigationItem
+						v-for="lens in lenses"
+						:key="lens.id"
+						:name="lens.name"
+						:active="filter.lens === lens.id"
+						@click="openLens(lens.id)" />
+				</NcAppNavigationList>
 
-			<!-- The affordances, in the navigation footer because the list column
+				<!-- The affordances, in the navigation footer because the list column
 			     (MedicationList) is another slice's file and already locked. The
 			     planilla import leads: it is the bulk path (S4's own words); a
 			     medication the planilla lacks is typed by hand; the two
 			     vocabularies are the words every other screen reads. -->
-			<template #footer>
-				<NcButton class="farmacia-nav__action" variant="secondary" @click="openImport">
-					Importar planilla
-				</NcButton>
-				<NcButton class="farmacia-nav__action" variant="secondary" @click="openExport">
-					Exportar planilla
-				</NcButton>
-				<NcButton class="farmacia-nav__action" variant="secondary" @click="newDraft">
-					Agregar medicamento
-				</NcButton>
-				<NcButton class="farmacia-nav__action"
-					variant="tertiary"
-					aria-label="Gestionar categorías terapéuticas"
-					@click="openVocabulary('categories')">
-					Categorías
-				</NcButton>
-				<NcButton class="farmacia-nav__action"
-					variant="tertiary"
-					aria-label="Gestionar canales de abastece"
-					@click="openVocabulary('abastece')">
-					Abastece
-				</NcButton>
-			</template>
-		</NcAppNavigation>
+				<template #footer>
+					<NcButton class="farmacia-nav__action" variant="secondary" @click="openImport">
+						Importar planilla
+					</NcButton>
+					<NcButton class="farmacia-nav__action" variant="secondary" @click="openExport">
+						Exportar planilla
+					</NcButton>
+					<NcButton class="farmacia-nav__action" variant="secondary" @click="newDraft">
+						Agregar medicamento
+					</NcButton>
+					<NcButton
+						class="farmacia-nav__action"
+						variant="tertiary"
+						aria-label="Gestionar categorías terapéuticas"
+						@click="openVocabulary('categories')">
+						Categorías
+					</NcButton>
+					<NcButton
+						class="farmacia-nav__action"
+						variant="tertiary"
+						aria-label="Gestionar canales de abastece"
+						@click="openVocabulary('abastece')">
+						Abastece
+					</NcButton>
+				</template>
+			</NcAppNavigation>
 
-		<NcAppContent>
-			<MedicationList
-				:medications="medications"
-				:retired-medications="retired"
-				:categories="categories"
-				:filter="filter"
-				:show-retired="showRetired"
-				@update:query="filter.query = $event"
-				@update:show-retired="showRetired = $event"
-				@select="openDraft" />
-		</NcAppContent>
+			<NcAppContent>
+				<MedicationList
+					:medications="medications"
+					:retiredMedications="retired"
+					:categories="categories"
+					:filter="filter"
+					:showRetired="showRetired"
+					@update:query="filter.query = $event"
+					@update:showRetired="showRetired = $event"
+					@select="openDraft" />
+			</NcAppContent>
 
-		<!-- The sectioned sidebar card (the checkpoint's mockup #2): one record,
+			<!-- The sectioned sidebar card (the checkpoint's mockup #2): one record,
 		     five sections, Guardar a real submit. Keyed by draft.id (L2-16): the
 		     sidebar REMOUNTS per record, so a confirm armed on one record can
 		     never cross into the next; null for a new draft remounts it too. -->
-		<NcAppSidebar v-if="draft !== null"
-			:key="draft.id"
-			:name="draft.id === null ? 'Nuevo medicamento' : draft.producto || 'Sin nombre'"
-			@close="closeDraft">
-			<!-- The recovery surface: a retired record opens read-only (the form
+			<NcAppSidebar
+				v-if="draft !== null"
+				:key="draft.id"
+				:name="draft.id === null ? 'Nuevo medicamento' : draft.producto || 'Sin nombre'"
+				@close="closeDraft">
+				<!-- The recovery surface: a retired record opens read-only (the form
 			     hides its actions), and Restaurar is the one thing to do with it.
 			     Territory's NcNoteCard shape. -->
-			<NcNoteCard v-if="selectedIsRetired" type="warning">
-				Este registro está retirado: no aparece en el arsenal.
-				<NcButton variant="primary" :disabled="writing" @click="restore">
-					Restaurar
-				</NcButton>
-			</NcNoteCard>
+				<NcNoteCard v-if="selectedIsRetired" type="warning">
+					Este registro está retirado: no aparece en el arsenal.
+					<NcButton variant="primary" :disabled="writing" @click="restore">
+						Restaurar
+					</NcButton>
+				</NcNoteCard>
 
-			<MedicationDetail
-				:draft="draft"
-				:categories="categories"
-				:abastece="abastece"
-				:saving="writing"
-				:error="error"
-				:retired="selectedIsRetired"
-				@save="save"
-				@retire="retire" />
-		</NcAppSidebar>
+				<MedicationDetail
+					:draft="draft"
+					:categories="categories"
+					:abastece="abastece"
+					:saving="writing"
+					:error="error"
+					:retired="selectedIsRetired"
+					@save="save"
+					@retire="retire" />
+			</NcAppSidebar>
 
-		<!-- The import review and the vocabulary editors (S6's dialog, mounted
+			<!-- The import review and the vocabulary editors (S6's dialog, mounted
 		     at last). App.vue owns every request (the S5 doctrine): both are
 		     props-in, events-out. -->
-		<ImportDialog v-if="importing"
-			:batches="importBatches"
-			:review="importDocument"
-			:categories="categories"
-			:abastece="abastece"
-			:busy="importBusy"
-			:error="importError"
-			@close="closeImport"
-			@upload="uploadPlanilla"
-			@open-batch="reopenBatch"
-			@decide="decideRow"
-			@apply="applyBatch"
-			@discard="discardBatch"
-			@revert="revertBatch" />
+			<ImportDialog
+				v-if="importing"
+				:batches="importBatches"
+				:review="importDocument"
+				:categories="categories"
+				:abastece="abastece"
+				:busy="importBusy"
+				:error="importError"
+				@close="closeImport"
+				@upload="uploadPlanilla"
+				@openBatch="reopenBatch"
+				@decide="decideRow"
+				@apply="applyBatch"
+				@discard="discardBatch"
+				@revert="revertBatch" />
 
-		<!-- The export's said-before screen (S10): what the file carries,
+			<!-- The export's said-before screen (S10): what the file carries,
 		     said before the browser opens a save box — the import dialog's
 		     own doctrine, mirrored. App.vue owns the download too (the S5
 		     doctrine: every request is App.vue's; the navigation included). -->
-		<ExportDialog v-if="exporting"
-			@close="closeExport"
-			@download="downloadExport" />
+			<ExportDialog
+				v-if="exporting"
+				@close="closeExport"
+				@download="downloadExport" />
 
-		<VocabularyDialog v-if="vocabulary !== null"
-			:which="vocabulary"
-			:entries="vocabulary === 'categories' ? categories : abastece"
-			:error="vocabularyError"
-			@close="closeVocabulary"
-			@create="createWord"
-			@rename="renameWord"
-			@remove="removeWord" />
+			<VocabularyDialog
+				v-if="vocabulary !== null"
+				:which="vocabulary"
+				:entries="vocabulary === 'categories' ? categories : abastece"
+				:error="vocabularyError"
+				@close="closeVocabulary"
+				@create="createWord"
+				@rename="renameWord"
+				@remove="removeWord" />
 		</template>
 	</NcContent>
 </template>
@@ -138,9 +145,8 @@ import NcAppSidebar from '@nextcloud/vue/components/NcAppSidebar'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcContent from '@nextcloud/vue/components/NcContent'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
-
-import ImportDialog from './components/ImportDialog.vue'
 import ExportDialog from './components/ExportDialog.vue'
+import ImportDialog from './components/ImportDialog.vue'
 import MedicationDetail from './components/MedicationDetail.vue'
 import MedicationList from './components/MedicationList.vue'
 import VocabularyDialog from './components/VocabularyDialog.vue'
@@ -153,6 +159,8 @@ import { blankDraft, draftFrom, mergeMedication, payload } from './payload.js'
  * or corrupt key left the mount stub unresolved and the page read
  * «Cargando…» forever — indistinguishable from slow. Failure is an
  * answer the template can render, not an exception in a lifecycle hook.
+ *
+ * @param key
  */
 function readState(key) {
 	try {
@@ -177,6 +185,11 @@ const LENSES = [
  */
 const VIEW_KEY = 'farmacia.view'
 
+/**
+ *
+ * @param filter
+ * @param showRetired
+ */
 function keepView(filter, showRetired) {
 	try {
 		window.sessionStorage.setItem(VIEW_KEY, JSON.stringify({ ...filter, showRetired }))
@@ -185,6 +198,9 @@ function keepView(filter, showRetired) {
 	}
 }
 
+/**
+ *
+ */
 function takeView() {
 	try {
 		const raw = window.sessionStorage.getItem(VIEW_KEY)
@@ -331,7 +347,11 @@ export default {
 			this.error = ''
 		},
 
-		/** A row is in exactly one of the two sets; the draft opens from either. */
+		/**
+		 * A row is in exactly one of the two sets; the draft opens from either.
+		 *
+		 * @param id
+		 */
 		openDraft(id) {
 			if (this.writing) {
 				return
@@ -354,7 +374,11 @@ export default {
 			this.error = ''
 		},
 
-		/** One saved payload applied to the two sets (payload.js's pure rule). */
+		/**
+		 * One saved payload applied to the two sets (payload.js's pure rule).
+		 *
+		 * @param data
+		 */
 		applyMerge(data) {
 			const sets = mergeMedication({ medications: this.medications, retired: this.retired }, data)
 			this.medications = sets.medications
@@ -367,6 +391,11 @@ export default {
 		 * record it was sent for. Unlike the import dialog's never-disabled
 		 * Cerrar (decideRow), the sidebar is held: a refused Guardar must stay
 		 * on the form that holds its typed edits.
+		 *
+		 * @param root0
+		 * @param root0.request
+		 * @param root0.label
+		 * @param root0.fallback
 		 */
 		async writeMedication({ request, label, fallback }) {
 			if (this.writing) {
@@ -398,9 +427,9 @@ export default {
 				request: () => isNew
 					? axios.post(generateUrl('/apps/farmacia/medications'), payload(this.draft))
 					: axios.put(
-						generateUrl(`/apps/farmacia/medications/${this.draft.id}`),
-						payload(this.draft),
-					),
+							generateUrl(`/apps/farmacia/medications/${this.draft.id}`),
+							payload(this.draft),
+						),
 				label: 'could not save the medication',
 				fallback: 'No se pudo guardar. Revise la conexión e inténtelo de nuevo.',
 			})
@@ -408,9 +437,7 @@ export default {
 
 		retire() {
 			this.writeMedication({
-				request: () => axios.delete(
-					generateUrl(`/apps/farmacia/medications/${this.draft.id}`),
-				),
+				request: () => axios.delete(generateUrl(`/apps/farmacia/medications/${this.draft.id}`)),
 				label: 'could not retire the medication',
 				fallback: 'No se pudo retirar. Revise la conexión e inténtelo de nuevo.',
 			})
@@ -418,9 +445,7 @@ export default {
 
 		restore() {
 			this.writeMedication({
-				request: () => axios.post(
-					generateUrl(`/apps/farmacia/medications/${this.draft.id}/restore`),
-				),
+				request: () => axios.post(generateUrl(`/apps/farmacia/medications/${this.draft.id}/restore`)),
 				label: 'could not restore the medication',
 				fallback: 'No se pudo restaurar. Revise la conexión e inténtelo de nuevo.',
 			})
@@ -460,6 +485,8 @@ export default {
 		 * Stage the picked planilla. The answer IS the review document — the
 		 * batch with its counters and every judged row — so the dialog
 		 * switches to its review half on the same request.
+		 *
+		 * @param file
 		 */
 		async uploadPlanilla(file) {
 			this.importBusy = true
@@ -485,7 +512,11 @@ export default {
 			}
 		},
 
-		/** Reopen a staged batch — the upload's own answer shape, re-served. */
+		/**
+		 * Reopen a staged batch — the upload's own answer shape, re-served.
+		 *
+		 * @param id
+		 */
 		async reopenBatch(id) {
 			this.importBusy = true
 			this.importError = ''
@@ -515,6 +546,9 @@ export default {
 		 * One review decision, one row. The answer is the row as the review
 		 * now shows it — its disposition re-derived and its note shrunk to
 		 * what is still owed — and it replaces the row in the open document.
+		 *
+		 * @param root0
+		 * @param root0.rowId
 		 */
 		async decideRow({ rowId, ...decision }) {
 			this.importBusy = true
@@ -553,6 +587,8 @@ export default {
 		 * arsenal changed under the app, and the doctrine's own tool for
 		 * that is the reload — nothing merged, nothing diffed, the fresh
 		 * initial state IS the report of what the apply did.
+		 *
+		 * @param id
 		 */
 		async applyBatch(id) {
 			this.importBusy = true
@@ -577,6 +613,8 @@ export default {
 		/**
 		 * A closed review: nothing landed, so nothing reloads — the list of
 		 * runs is the only thing that changed.
+		 *
+		 * @param id
 		 */
 		async discardBatch(id) {
 			this.importBusy = true
@@ -604,6 +642,8 @@ export default {
 		 * was), so the dialog stays open on the refreshed list, where the
 		 * revert's row says it. The arsenal changed, so closing the dialog
 		 * reloads; an answer that lands after Cerrar reloads at once.
+		 *
+		 * @param id
 		 */
 		async revertBatch(id) {
 			this.importBusy = true
@@ -665,6 +705,8 @@ export default {
 		 * — one description of the list, never two that can disagree. The
 		 * fresh list coming back down the `entries` prop is what shows the
 		 * write landed (the S6 dialog's own words).
+		 *
+		 * @param label
 		 */
 		createWord(label) {
 			this.writeWord(() => axios.post(generateUrl(this.wordUrl()), { label }))

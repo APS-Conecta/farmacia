@@ -1,7 +1,7 @@
+import { mount } from '@vue/test-utils'
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest'
 import { nextTick } from 'vue'
-import { mount } from '@vue/test-utils'
 import VocabularyDialog from './VocabularyDialog.vue'
 
 const ENTRIES = [{ id: 1, slug: 'renombrable', label: 'Renombrable' }]

@@ -1,5 +1,5 @@
-import { defineConfig } from 'vitest/config'
 import vue from '@vitejs/plugin-vue'
+import { defineConfig } from 'vitest/config'
 
 // The component-mount tests (L2-21) import the real .vue files, whose
 // @nextcloud/vue children import their .css assets — vite needs to own all

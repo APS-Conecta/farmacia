@@ -82,7 +82,7 @@ final class VocabularyServiceTest extends TestCase {
 	 * this app would read as "not a unique violation" and rethrow.
 	 */
 	private static function uniqueViolation(): DbException {
-		return new class ('duplicate key value violates unique constraint') extends DbException {
+		return new class('duplicate key value violates unique constraint') extends DbException {
 			public function getReason(): ?int {
 				return self::REASON_UNIQUE_CONSTRAINT_VIOLATION;
 			}

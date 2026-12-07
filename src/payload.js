@@ -83,6 +83,8 @@ export function blankDraft() {
  * wants '' to type into, never null), flags are coerced to booleans, and the
  * three child arrays are COPIED — a draft that shared them with the list's
  * row would push every "Quitar" straight into the rendered list.
+ *
+ * @param medication
  */
 export function draftFrom(medication) {
 	return {
@@ -119,6 +121,8 @@ export function draftFrom(medication) {
  * The server is the single judge of every value: it trims, it validates, it
  * dedupes, and its Spanish refusals come back with a 422 the sidebar shows
  * verbatim. Nothing here duplicates that.
+ *
+ * @param draft
  */
 export function payload(draft) {
 	// id rides the URL; updatedAt is stamped by the server; retirement is its

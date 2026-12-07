@@ -1,8 +1,8 @@
+import axios from '@nextcloud/axios'
+import { flushPromises, mount } from '@vue/test-utils'
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
-import { flushPromises, mount } from '@vue/test-utils'
-import axios from '@nextcloud/axios'
 import App from './App.vue'
 import MedicationList from './components/MedicationList.vue'
 import VocabularyDialog from './components/VocabularyDialog.vue'
@@ -426,8 +426,10 @@ describe('App lote undo (#43)', () => {
 
 const KEPT = 'farmacia.view'
 const DEFAULTS = { lens: 'arsenal', query: '', showRetired: false, active: ['Arsenal Farmacológico'] }
-const fails = (name) => () => {
-	throw new window.DOMException(name, name)
+function fails(name) {
+	return () => {
+		throw new window.DOMException(name, name)
+	}
 }
 
 function navItems() {

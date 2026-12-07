@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { blankDraft, draftFrom, payload, FDA_OPTIONS, mergeMedication } from '../src/payload.js'
+import { blankDraft, draftFrom, FDA_OPTIONS, mergeMedication, payload } from '../src/payload.js'
 
 // fileURLToPath, not .pathname — territorio's twins.test.js note, still true.
 // '../', not '../../': farmacia's js suite lives IN src/ (one level deep);

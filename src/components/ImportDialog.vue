@@ -11,7 +11,9 @@
 			<!-- App.vue owns every request in this app (the S5 doctrine), so a
 			     refusal arrives as one prop and is said once, at the top —
 			     the 422-with-a-sentence discipline. -->
-			<NcNoteCard v-if="error !== ''" type="error">{{ error }}</NcNoteCard>
+			<NcNoteCard v-if="error !== ''" type="error">
+				{{ error }}
+			</NcNoteCard>
 
 			<!-- ======== Picking: the file, and the way back to a batch staged
 			     before the page closed. ======== -->
@@ -38,7 +40,8 @@
 				<label class="import-dialog__file">
 					<span>Archivo</span>
 					<!-- pick() also runs on cancel: Chromium reports a re-pick of the same path as cancel. -->
-					<input type="file"
+					<input
+						type="file"
 						accept=".csv,text/csv"
 						:disabled="busy"
 						@change="pick"
@@ -49,7 +52,8 @@
 					{{ file.name }} · {{ Math.round(file.size / 1024) }} KB
 				</p>
 
-				<NcButton class="import-dialog__review"
+				<NcButton
+					class="import-dialog__review"
 					variant="primary"
 					:disabled="file === null || busy"
 					@click="$emit('upload', file)">
@@ -72,7 +76,8 @@
 									{{ BATCH_STATE_LABELS[batch.state] }}<template v-if="batch.isRevert"> · deshace el lote #{{ batch.revertsId }} · {{ revertCounters(batch) }}</template>
 								</span>
 							</span>
-							<NcButton v-if="batch.state === 'staged'"
+							<NcButton
+								v-if="batch.state === 'staged'"
 								variant="tertiary"
 								:disabled="busy"
 								@click="$emit('openBatch', batch.id)">
@@ -83,7 +88,8 @@
 							     undone. A revert batch offers nothing — undoing
 							     an undo is importing the planilla again, which
 							     the server's own sentence says. -->
-							<NcButton v-else-if="batch.state === 'applied' && !batch.undone && !batch.isRevert"
+							<NcButton
+								v-else-if="batch.state === 'applied' && !batch.undone && !batch.isRevert"
 								variant="tertiary"
 								:disabled="busy"
 								@click="$emit('revert', batch.id)">
@@ -120,7 +126,8 @@
 				</NcCheckboxRadioSwitch>
 
 				<ul class="import-dialog__rows">
-					<li v-for="row in shownRows"
+					<li
+						v-for="row in shownRows"
 						:key="row.id"
 						class="import-dialog__row"
 						:class="{ 'import-dialog__row--owing': row.status !== 'staged' }">
@@ -135,10 +142,13 @@
 							parse, which word did not match, why a row will not be
 							touched. The review's own words, never re-derived here.
 						-->
-						<p v-if="row.notes !== null" class="import-dialog__notes">{{ row.notes }}</p>
+						<p v-if="row.notes !== null" class="import-dialog__notes">
+							{{ row.notes }}
+						</p>
 
 						<template v-if="row.status === 'unresolved-vocabulary'">
-							<NcButton v-if="deciding !== row.id"
+							<NcButton
+								v-if="deciding !== row.id"
 								variant="tertiary"
 								:disabled="busy"
 								@click="startDecision(row)">
@@ -149,18 +159,20 @@
 								<!-- Exactly the shape MedicationDetail edits, so the
 								     two ways of saying a category or a channel are
 								     one shape. -->
-								<NcSelect v-if="owed.categoria"
+								<NcSelect
+									v-if="owed.categoria"
 									v-model="categoryChoice"
 									class="import-dialog__field"
-									input-label="Categoría terapéutica"
+									inputLabel="Categoría terapéutica"
 									:options="categories"
 									:clearable="false"
 									label="label" />
 
-								<NcSelect v-if="owed.abastece"
+								<NcSelect
+									v-if="owed.abastece"
 									v-model="abasteceChoice"
 									class="import-dialog__field"
-									input-label="Abastece"
+									inputLabel="Abastece"
 									:options="abastece"
 									multiple
 									label="label" />
@@ -175,7 +187,8 @@
 								</p>
 
 								<div class="import-dialog__decision-actions">
-									<NcButton variant="primary"
+									<NcButton
+										variant="primary"
 										:disabled="busy || !decisionReady"
 										@click="commitDecision(row)">
 										Resolver
@@ -198,13 +211,15 @@
 		     without landing anything. An applied batch offers no Aplicar:
 		     its way back is Deshacer, in «Lotes recientes». -->
 		<template #actions>
-			<NcButton v-if="review !== null && review.batch.state === 'staged'"
+			<NcButton
+				v-if="review !== null && review.batch.state === 'staged'"
 				variant="tertiary"
 				:disabled="busy"
 				@click="$emit('discard', review.batch.id)">
 				Descartar
 			</NcButton>
-			<NcButton v-if="review !== null && review.batch.state === 'staged'"
+			<NcButton
+				v-if="review !== null && review.batch.state === 'staged'"
 				variant="primary"
 				:disabled="busy || pending.length > 0"
 				@click="$emit('apply', review.batch.id)">
@@ -223,8 +238,7 @@ import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwit
 import NcDialog from '@nextcloud/vue/components/NcDialog'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import NcSelect from '@nextcloud/vue/components/NcSelect'
-
-import { BATCH_STATE_LABELS, DISPOSITION_LABELS, counters, decisionFor, decisionReady as ready, pendingRows, revertCounters } from '../import.js'
+import { BATCH_STATE_LABELS, counters, decisionFor, DISPOSITION_LABELS, pendingRows, decisionReady as ready, revertCounters } from '../import.js'
 
 export default {
 	name: 'ImportDialog',
@@ -255,12 +269,16 @@ export default {
 			file: null,
 			/** True shows only the rows the review still owes. */
 			onlyPending: false,
-			/** Which row has its editor open, as the row's id, or null — one
-			 * key, never a flag per kind (CapasPanel's `editing` doctrine). */
+			/**
+			 * Which row has its editor open, as the row's id, or null — one
+			 * key, never a flag per kind (CapasPanel's `editing` doctrine).
+			 */
 			deciding: null,
-			/** The picks of every editor opened this session, keyed by row id
+			/**
+			 * The picks of every editor opened this session, keyed by row id
 			 * and seeded from what the staging already resolved: a refused
-			 * decision must not cost the person their picks. */
+			 * decision must not cost the person their picks.
+			 */
 			decisions: {},
 		}
 	},
@@ -297,12 +315,15 @@ export default {
 			}
 		},
 
-		/** Object options keyed by `label`; the decision keeps the id, the
-		 * select keeps the object — MedicationDetail's computed shape. */
+		/**
+		 * Object options keyed by `label`; the decision keeps the id, the
+		 * select keeps the object — MedicationDetail's computed shape.
+		 */
 		categoryChoice: {
 			get() {
 				return this.categories.find((c) => c.id === this.decisions[this.deciding]?.categoryId) ?? null
 			},
+
 			set(object) {
 				this.decisions[this.deciding].categoryId = object?.id ?? null
 			},
@@ -315,6 +336,7 @@ export default {
 					.map((id) => this.abastece.find((c) => c.id === id))
 					.filter(Boolean)
 			},
+
 			set(objects) {
 				this.decisions[this.deciding].abasteceIds = objects.map((c) => c.id)
 			},

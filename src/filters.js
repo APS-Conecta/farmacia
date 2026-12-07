@@ -11,7 +11,7 @@
  * worrying who else might change it. None of it ever leaves the browser.
  */
 
-import { fold, textMatches, listFor as sharedListFor } from './aps/filters.js'
+import { fold, listFor as sharedListFor, textMatches } from './aps/filters.js'
 
 export { fold }
 
@@ -29,6 +29,10 @@ export function emptyFilter() {
  *
  * ponytail: substring over folded text, no ranking. One CESFAM's vademécum is
  * hundreds of rows in memory; index when search actually feels slow.
+ *
+ * @param medication
+ * @param query
+ * @param categoryLabel
  */
 export function matches(medication, query, categoryLabel) {
 	return textMatches(query, [medication.producto, medication.farmaco, categoryLabel])
@@ -40,6 +44,8 @@ export function matches(medication, query, categoryLabel) {
  * - arsenal: everything
  * - embarazo: FDA set — rows where fdaEmbarazo is set (null/empty = sin dato)
  * - renal: renal-adjusted — rows where ajusteRenal is set
+ *
+ * @param lens
  */
 export function lensPredicate(lens) {
 	switch (lens) {
@@ -59,6 +65,10 @@ export function lensPredicate(lens) {
  * Both narrowings live here so the list and any future counts cannot drift
  * apart — territorio's filterFeatures() doctrine, restated for a single-level
  * vocabulary.
+ *
+ * @param medications
+ * @param filter
+ * @param categoriesById
  */
 export function filterMedications(medications, filter, categoriesById) {
 	const predicate = lensPredicate(filter.lens)
@@ -74,6 +84,13 @@ export function filterMedications(medications, filter, categoriesById) {
  * and a lens is a browsing choice someone forgot they left on. The search
  * DOES reach the retired list: a query is someone saying out loud what they
  * are looking for, and ignoring it would overrule an explicit instruction.
+ *
+ * @param root0
+ * @param root0.medications
+ * @param root0.retiredMedications
+ * @param root0.showRetired
+ * @param root0.filter
+ * @param root0.categoriesById
  */
 export function listFor({ medications, retiredMedications, showRetired, filter, categoriesById }) {
 	return sharedListFor({
@@ -85,7 +102,11 @@ export function listFor({ medications, retiredMedications, showRetired, filter, 
 	})
 }
 
-/** A Map of category id → category object, for O(1) label lookup. */
+/**
+ * A Map of category id → category object, for O(1) label lookup.
+ *
+ * @param categories
+ */
 export function indexCategories(categories) {
 	return new Map(categories.map((c) => [c.id, c]))
 }

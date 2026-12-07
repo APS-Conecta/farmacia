@@ -24,7 +24,8 @@
 			     and there is nothing irreversible to warn about — retiring keeps
 			     the record and its children, and it can be restored. -->
 			<template v-if="draft.id !== null">
-				<NcButton v-if="!confirmingRetire"
+				<NcButton
+					v-if="!confirmingRetire"
 					variant="tertiary"
 					@click="confirmingRetire = true">
 					Retirar del arsenal
@@ -52,17 +53,26 @@
 		<fieldset class="medication-detail__section">
 			<legend>Identidad</legend>
 
-			<NcTextField v-model="draft.codigo" class="medication-detail__field" label="Código" required />
-			<NcTextField v-model="draft.producto" class="medication-detail__field" label="Producto" required />
+			<NcTextField
+				v-model="draft.codigo"
+				class="medication-detail__field"
+				label="Código"
+				required />
+			<NcTextField
+				v-model="draft.producto"
+				class="medication-detail__field"
+				label="Producto"
+				required />
 			<NcTextField v-model="draft.farmaco" class="medication-detail__field" label="Fármaco (DCI)" />
 			<NcTextField v-model="draft.mg" class="medication-detail__field" label="Mg" />
 			<NcTextField v-model="draft.presentacion" class="medication-detail__field" label="Presentación" />
 
 			<!-- Object options ({id, label}) keyed by `label`; the draft keeps the
 			     id, and the select keeps the object — mapped through a computed. -->
-			<NcSelect v-model="category"
+			<NcSelect
+				v-model="category"
 				class="medication-detail__field"
-				input-label="Categoría terapéutica"
+				inputLabel="Categoría terapéutica"
 				:options="categories"
 				:clearable="false"
 				label="label" />
@@ -71,9 +81,10 @@
 		<fieldset class="medication-detail__section">
 			<legend>Cobertura</legend>
 
-			<NcSelect v-model="abasteceSelection"
+			<NcSelect
+				v-model="abasteceSelection"
 				class="medication-detail__field"
-				input-label="Abastece"
+				inputLabel="Abastece"
 				:options="abastece"
 				multiple
 				label="label" />
@@ -85,8 +96,9 @@
 		     standalone flag is not a data set, and the names only ever bought
 		     a console error on every sidebar open (surfaced by the L2-21
 		     mount tests). -->
-			<NcCheckboxRadioSwitch :model-value="draft.trazador"
-				@update:model-value="draft.trazador = $event">
+			<NcCheckboxRadioSwitch
+				:modelValue="draft.trazador"
+				@update:modelValue="draft.trazador = $event">
 				Trazador (uso monitorio / epidemiológico)
 			</NcCheckboxRadioSwitch>
 
@@ -97,17 +109,21 @@
 				dedupe comes back with the saved payload.
 			-->
 			<div class="medication-detail__list">
-				<p class="medication-detail__list-title">GES</p>
+				<p class="medication-detail__list-title">
+					GES
+				</p>
 				<div v-for="(ges, index) in draft.ges" :key="index" class="medication-detail__row">
 					<span>{{ ges }}</span>
-					<NcButton variant="tertiary"
+					<NcButton
+						variant="tertiary"
 						:aria-label="`Quitar el GES ${ges}`"
 						@click="draft.ges.splice(index, 1)">
 						Quitar
 					</NcButton>
 				</div>
 				<div class="medication-detail__adder">
-					<NcTextField v-model="newGes"
+					<NcTextField
+						v-model="newGes"
 						label="Agregar número GES"
 						inputmode="numeric"
 						@keydown.enter.prevent="addGes" />
@@ -121,17 +137,21 @@
 			</div>
 
 			<div class="medication-detail__list">
-				<p class="medication-detail__list-title">Restricciones</p>
+				<p class="medication-detail__list-title">
+					Restricciones
+				</p>
 				<div v-for="(restriction, index) in draft.restricciones" :key="index" class="medication-detail__row">
 					<span>{{ restriction }}</span>
-					<NcButton variant="tertiary"
+					<NcButton
+						variant="tertiary"
 						:aria-label="`Quitar «${restriction}»`"
 						@click="draft.restricciones.splice(index, 1)">
 						Quitar
 					</NcButton>
 				</div>
 				<div class="medication-detail__adder">
-					<NcTextField v-model="newRestriction"
+					<NcTextField
+						v-model="newRestriction"
 						label="Agregar restricción"
 						@keydown.enter.prevent="addRestriction" />
 					<NcButton variant="tertiary" :disabled="newRestriction.trim() === ''" @click="addRestriction">
@@ -156,17 +176,19 @@
 		<fieldset class="medication-detail__section">
 			<legend>Seguridad</legend>
 
-			<NcCheckboxRadioSwitch :model-value="draft.riesgoColinergicoAm"
-				@update:model-value="draft.riesgoColinergicoAm = $event">
+			<NcCheckboxRadioSwitch
+				:modelValue="draft.riesgoColinergicoAm"
+				@update:modelValue="draft.riesgoColinergicoAm = $event">
 				Riesgo colinérgico en adulto mayor
 			</NcCheckboxRadioSwitch>
 
 			<!-- Primitive options: NcSelect binds the letter itself, and clearing
 			     it yields null — mapped to '' (sin dato), never to a safe-sounding
 			     category the record does not have. -->
-			<NcSelect v-model="fda"
+			<NcSelect
+				v-model="fda"
 				class="medication-detail__field"
-				input-label="Categoría FDA en embarazo"
+				inputLabel="Categoría FDA en embarazo"
 				:options="FDA_OPTIONS" />
 			<p class="medication-detail__hint">
 				Vacío = sin dato (no lo mismo que segura).
@@ -196,7 +218,6 @@ import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import NcSelect from '@nextcloud/vue/components/NcSelect'
 import NcTextArea from '@nextcloud/vue/components/NcTextArea'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
-
 import { FDA_OPTIONS } from '../payload.js'
 
 export default {
@@ -242,6 +263,7 @@ export default {
 			get() {
 				return this.categories.find((c) => c.id === this.draft.categoryId) ?? null
 			},
+
 			set(object) {
 				this.draft.categoryId = object?.id ?? null
 			},
@@ -254,6 +276,7 @@ export default {
 					.map((id) => this.abastece.find((c) => c.id === id))
 					.filter(Boolean)
 			},
+
 			set(objects) {
 				this.draft.abastece = objects.map((c) => c.id)
 			},
@@ -264,6 +287,7 @@ export default {
 			get() {
 				return this.draft.fdaEmbarazo || null
 			},
+
 			set(letter) {
 				this.draft.fdaEmbarazo = letter ?? ''
 			},

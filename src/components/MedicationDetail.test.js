@@ -1,7 +1,7 @@
+import { mount } from '@vue/test-utils'
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest'
 import { defineComponent, h, nextTick } from 'vue'
-import { mount } from '@vue/test-utils'
 import MedicationDetail from './MedicationDetail.vue'
 import { draftFrom, FDA_OPTIONS } from '../payload.js'
 

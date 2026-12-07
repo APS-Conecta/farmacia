@@ -9,12 +9,9 @@ const CATEGORIES = [
 const byId = indexCategories(CATEGORIES)
 
 const MEDICATIONS = [
-	{ id: 1, codigo: 'F-001', producto: 'Paracetamol 500 mg', farmaco: 'paracetamol',
-		categoryId: 1, fdaEmbarazo: 'B', ajusteRenal: null, retired: false },
-	{ id: 2, codigo: 'F-002', producto: 'Fluoxetina 20 mg', farmaco: 'fluoxetina',
-		categoryId: 3, fdaEmbarazo: null, ajusteRenal: 'Reducir dosis al 50%', retired: false },
-	{ id: 3, codigo: 'F-003', producto: 'Diazepam 10 mg', farmaco: null,
-		categoryId: 3, fdaEmbarazo: 'D', ajusteRenal: null, retired: true },
+	{ id: 1, codigo: 'F-001', producto: 'Paracetamol 500 mg', farmaco: 'paracetamol', categoryId: 1, fdaEmbarazo: 'B', ajusteRenal: null, retired: false },
+	{ id: 2, codigo: 'F-002', producto: 'Fluoxetina 20 mg', farmaco: 'fluoxetina', categoryId: 3, fdaEmbarazo: null, ajusteRenal: 'Reducir dosis al 50%', retired: false },
+	{ id: 3, codigo: 'F-003', producto: 'Diazepam 10 mg', farmaco: null, categoryId: 3, fdaEmbarazo: 'D', ajusteRenal: null, retired: true },
 ]
 
 describe('fold', () => {
@@ -84,16 +81,16 @@ describe('lensPredicate', () => {
 
 	it('embarazo keeps only FDA set', () => {
 		const p = lensPredicate('embarazo')
-		expect(p(MEDICATIONS[0])).toBe(true)   // B
-		expect(p(MEDICATIONS[1])).toBe(false)  // null
-		expect(p(MEDICATIONS[2])).toBe(true)   // D
+		expect(p(MEDICATIONS[0])).toBe(true) // B
+		expect(p(MEDICATIONS[1])).toBe(false) // null
+		expect(p(MEDICATIONS[2])).toBe(true) // D
 	})
 
 	it('renal keeps only renal-adjusted', () => {
 		const p = lensPredicate('renal')
-		expect(p(MEDICATIONS[0])).toBe(false)  // null
-		expect(p(MEDICATIONS[1])).toBe(true)   // "Reducir dosis..."
-		expect(p(MEDICATIONS[2])).toBe(false)  // null
+		expect(p(MEDICATIONS[0])).toBe(false) // null
+		expect(p(MEDICATIONS[1])).toBe(true) // "Reducir dosis..."
+		expect(p(MEDICATIONS[2])).toBe(false) // null
 	})
 })
 

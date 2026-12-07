@@ -75,7 +75,7 @@ class ImportRow extends Entity {
 			'lineNumber' => $this->getLineNumber(),
 			'codigo' => $this->getCodigo(),
 			'payload' => json_decode($this->getPayload(), true),
-				'disposition' => $this->getDisposition(),
+			'disposition' => $this->getDisposition(),
 			'beforeValues' => $this->getBeforeValues() === null
 				? null
 				: json_decode($this->getBeforeValues(), true),
