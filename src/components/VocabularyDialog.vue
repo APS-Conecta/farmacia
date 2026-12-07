@@ -170,7 +170,9 @@ export default {
 		// person typed it — the error prop shows at the top of the dialog:
 		// "a refusal must not cost the person their text" (L2-20).
 		error(message) {
-			if (message !== '') this.lastWrite = null
+			if (message !== '') {
+				this.lastWrite = null
+			}
 		},
 		entries() {
 			const write = this.lastWrite

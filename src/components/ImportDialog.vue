@@ -75,7 +75,7 @@
 							<NcButton v-if="batch.state === 'staged'"
 								variant="tertiary"
 								:disabled="busy"
-								@click="$emit('open-batch', batch.id)">
+								@click="$emit('openBatch', batch.id)">
 								Revisar
 							</NcButton>
 							<!-- The undo door (territorio's ImportDialog shape):
@@ -244,7 +244,7 @@ export default {
 		error: { type: String, default: '' },
 	},
 
-	emits: ['close', 'upload', 'open-batch', 'decide', 'apply', 'discard', 'revert'],
+	emits: ['close', 'upload', 'openBatch', 'decide', 'apply', 'discard', 'revert'],
 
 	data() {
 		return {

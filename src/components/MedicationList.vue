@@ -6,7 +6,7 @@
 			</span>
 			<NcButton variant="tertiary"
 				:pressed="showRetired"
-				@click="$emit('update:show-retired', !showRetired)">
+				@click="$emit('update:showRetired', !showRetired)">
 				{{ showRetired ? 'Ver activos' : 'Ver retirados' }}
 			</NcButton>
 		</div>
@@ -96,7 +96,7 @@ export default {
 		showRetired: { type: Boolean, required: true },
 	},
 
-	emits: ['select', 'update:query', 'update:show-retired'],
+	emits: ['select', 'update:query', 'update:showRetired'],
 
 	computed: {
 		categoriesById() {

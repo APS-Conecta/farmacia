@@ -426,7 +426,9 @@ describe('App lote undo (#43)', () => {
 
 const KEPT = 'farmacia.view'
 const DEFAULTS = { lens: 'arsenal', query: '', showRetired: false, active: ['Arsenal Farmacológico'] }
-const fails = (name) => () => { throw new window.DOMException(name, name) }
+const fails = (name) => () => {
+	throw new window.DOMException(name, name)
+}
 
 function navItems() {
 	return wrapper.findAllComponents({ name: 'NcAppNavigationItem' })
@@ -470,7 +472,7 @@ describe('the focus-reload keeps the view (#42)', () => {
 		const embarazo = navItems().find((item) => item.props('name') === 'Fármacos en embarazo')
 		await embarazo.get('.app-navigation-entry-link').trigger('click')
 		wrapper.getComponent(MedicationList).vm.$emit('update:query', 'amoxi')
-		wrapper.getComponent(MedicationList).vm.$emit('update:show-retired', true)
+		wrapper.getComponent(MedicationList).vm.$emit('update:showRetired', true)
 		returnToWindow()
 		expect(reload).toHaveBeenCalledTimes(1)
 

@@ -22,7 +22,7 @@ function dialog(entries = ENTRIES) {
 
 /** Opens the rename field on the first row, the way a person does. NcDialog
  *  teleports, so the button is looked up in the document. */
-async function openRename(wrapper) {
+async function openRename() {
 	const name = [...document.querySelectorAll('.vocabulary-dialog__name')][0]
 	name.click()
 	await nextTick()
@@ -31,7 +31,7 @@ async function openRename(wrapper) {
 describe('VocabularyDialog rename (L2-20)', () => {
 	it('keeps the field open and the typed label when the write is refused', async () => {
 		const wrapper = dialog()
-		await openRename(wrapper)
+		await openRename()
 
 		wrapper.vm.draftLabel = 'Corrección escritada'
 		await wrapper.vm.commitRename(ENTRIES[0])
@@ -45,7 +45,7 @@ describe('VocabularyDialog rename (L2-20)', () => {
 
 	it('closes the field when the rename lands — the fresh entries prop', async () => {
 		const wrapper = dialog()
-		await openRename(wrapper)
+		await openRename()
 
 		wrapper.vm.draftLabel = 'Nuevo nombre'
 		await wrapper.vm.commitRename(ENTRIES[0])
@@ -62,7 +62,7 @@ describe('VocabularyDialog rename (L2-20)', () => {
 
 	it('still closes a rename to the same name — a close, not a round trip', async () => {
 		const wrapper = dialog()
-		await openRename(wrapper)
+		await openRename()
 
 		await wrapper.vm.commitRename(ENTRIES[0])
 
@@ -96,7 +96,7 @@ describe('VocabularyDialog landed writes', () => {
 	it('keeps unsent adder text when a rename lands', async () => {
 		wrapper = dialog()
 		wrapper.vm.newLabel = 'Antihipertensivos'
-		await openRename(wrapper)
+		await openRename()
 		wrapper.vm.draftLabel = 'Nuevo nombre'
 		await wrapper.vm.commitRename(ENTRIES[0])
 
@@ -108,7 +108,7 @@ describe('VocabularyDialog landed writes', () => {
 
 	it('keeps an open rename and its text when an add lands', async () => {
 		wrapper = dialog()
-		await openRename(wrapper)
+		await openRename()
 		wrapper.vm.draftLabel = 'Corrección'
 		wrapper.vm.newLabel = '  X  '
 		await wrapper.vm.commitAdd()

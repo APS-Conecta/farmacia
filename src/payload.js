@@ -123,6 +123,7 @@ export function draftFrom(medication) {
 export function payload(draft) {
 	// id rides the URL; updatedAt is stamped by the server; retirement is its
 	// own guarded action. Everything else is the record's editable content.
+	// eslint-disable-next-line no-unused-vars -- the rest pattern leaves these three fields out of the payload.
 	const { id, updatedAt, retired, ...fields } = draft
 
 	return fields
