@@ -12,7 +12,8 @@ The CESFAM's medication vademécum, a Nextcloud app: the formulary with its clin
 - **Gate before opening a PR** — what `ci.yml` and `release.yml` run. This repo uses **npm**, not pnpm:
   `git clone --depth 1 https://github.com/APS-Conecta/aps-common.git ../aps-common` if it is missing — aps-common is
   private, so if the clone fails, skip the steps that need it and list them as not run; never edit a workflow to work around it;
-  `make aps-drift`; `npm ci`; `npm run lint-js`; `npm test`; `npm run build`, then assert `js/farmacia-main.js` and its
+  `make aps-drift`; `npm ci`; `npm run lint-js`; the org's shared style check at the commit the `style` job of
+  `.github/workflows/ci.yml` pins; `npm test`; `npm run build`, then assert `js/farmacia-main.js` and its
   `.LICENSE.txt` exist (never committed — the release packs them); then
   `make test` — after `npm test`, since it copies a node:test file into `vendor/` that `npm test` would then fail on;
   `make instance-up && make smoke`, then `make instance-clean`.

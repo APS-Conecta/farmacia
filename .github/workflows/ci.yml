@@ -1,7 +1,7 @@
 # farmacia's own CI — the org template for a suite app: the unit suite in the bare-PHP
 # container, the js suite (the release workflow builds and packs the bundle on every
-# pull request, .github/workflows/release.yml), aps-drift, and the smoke suite against
-# a REAL provisioned instance — the wiring no unit test can see.
+# pull request, .github/workflows/release.yml), aps-drift, the org's shared style check,
+# and the smoke suite against a REAL provisioned instance — the wiring no unit test can see.
 name: CI
 
 on:
@@ -70,6 +70,13 @@ jobs:
             || { echo "::error::npm run build produced no js/farmacia-main.js — the release packer would refuse this tree"; exit 1; }
           test -s js/farmacia-main.js.LICENSE.txt \
             || { echo "::error::npm run build produced no .LICENSE.txt notice — THIRD-PARTY-NOTICES.md names the file"; exit 1; }
+
+  # The org's shared style check over the whole app: no literal colour or colour name, no font
+  # family but the theme's, no font size in px and no plain <button>. Pinned by commit SHA, as its header asks.
+  style:
+    uses: APS-Conecta/.github/.github/workflows/style-check.yml@03da17339fc00acc905379dc9afc27f1a44f4060 # 2026-12-07
+    permissions:
+      contents: read
 
   smoke:
     name: Smoke — the wiring no unit test can see (compose instance)

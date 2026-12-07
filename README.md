@@ -62,12 +62,13 @@ Para desarrollar, este repositorio trae su propia instancia de prueba (`compose.
 
 - `make test`: la suite unitaria de PHPUnit en un contenedor PHP básico, sin Nextcloud.
 - `npm test` y `npm run lint-js`: Vitest y ESLint sobre `src/`.
+- La revisión de estilo compartida de la organización: el job `style` de `.github/workflows/ci.yml` la llama, fijada por el SHA de un commit.
 - `make instance-up && make smoke`: el cableado contra la instancia desechable (los pasos 1 y 2 de arriba).
 - La suite de integración corre dentro de esa instancia contra su PostgreSQL real, con el objetivo `integration` del Makefile (necesita antes `make deps` y `make instance-up`; ningún job de CI la ejecuta).
 - `make aps-drift`: las copias vendorizadas de `aps-common` están al día (`make aps-sync` las refresca).
 - `npm run build`: genera `js/farmacia-main.js` (el bundle no se confirma; el flujo de release lo compila y CI falla si la compilación no produce bundle).
 
-El CI (`.github/workflows/ci.yml`) ejecuta la comprobación de deriva de aps-common, el lint, las suites unitarias, la comprobación del bundle, `make test` y `make smoke` sobre una instancia en frío; el flujo de release (`.github/workflows/release.yml`) compila y empaqueta en cada PR. Una trampa ya pagada: **reiniciar los procesos web después de `occ app:enable`**. Guardan las rutas y el estado de la aplicación en APCu durante una hora, y toda ruta responde 404 hasta que se reinician; `make instance-up` lo hace solo.
+El CI (`.github/workflows/ci.yml`) ejecuta la comprobación de deriva de aps-common, el lint, la revisión de estilo compartida, las suites unitarias, la comprobación del bundle, `make test` y `make smoke` sobre una instancia en frío; el flujo de release (`.github/workflows/release.yml`) compila y empaqueta en cada PR. Una trampa ya pagada: **reiniciar los procesos web después de `occ app:enable`**. Guardan las rutas y el estado de la aplicación en APCu durante una hora, y toda ruta responde 404 hasta que se reinician; `make instance-up` lo hace solo.
 
 ## Licencia
 
