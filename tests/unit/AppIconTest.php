@@ -12,7 +12,9 @@ use SimpleXMLElement;
 /**
  * The icon pair is a contract, not decoration (territorio pins the same rules):
  * each file is a single-tint glyph naming its surface, parseable as XML — an
- * SVG that fails to parse is served with a 200 and renders nothing.
+ * SVG that fails to parse is served with a 200 and renders nothing. The glyph
+ * is one Material Design Icons path, the icon set @nextcloud/vue uses, in
+ * MDI's 24-unit viewBox.
  */
 class AppIconTest extends TestCase {
 	private const APP_DIR = __DIR__ . '/../..';
@@ -26,12 +28,14 @@ class AppIconTest extends TestCase {
 	}
 
 	/** @dataProvider iconProvider */
-	public function testIconIsASingleTintGlyph(string $file, string $tint): void {
+	public function testIconIsOneSingleTintMaterialDesignGlyph(string $file, string $tint): void {
 		$path = self::APP_DIR . '/img/' . $file;
 		self::assertFileExists($path);
 		$xml = @simplexml_load_file($path);
 		self::assertInstanceOf(SimpleXMLElement::class, $xml, "$file must parse as XML");
 		self::assertSame('svg', $xml->getName(), "$file's root element must be the svg itself, not a wrapper");
+		self::assertSame('0 0 24 24', (string)$xml['viewBox'], "$file must keep Material Design Icons' 24-unit viewBox");
+		self::assertCount(1, $xml->path, "$file must be one glyph: a single path");
 		$source = (string)file_get_contents($path);
 		self::assertStringContainsString($tint, $source, "$file must be the $tint single-tint glyph");
 		self::assertStringContainsString('Surface:', $source, "$file must name its surface in a comment");

@@ -67,12 +67,14 @@
 				</template>
 
 				<template v-else>
-					<button class="vocabulary-dialog__name"
+					<NcButton class="vocabulary-dialog__name"
+					variant="tertiary"
+					alignment="start"
 					:title="`Renombrar «${entry.label}»`"
 					:aria-label="`Renombrar «${entry.label}»`"
 					@click="startRename(entry)">
 						{{ entry.label }}
-					</button>
+					</NcButton>
 					<NcButton variant="tertiary"
 					:aria-label="`Quitar «${entry.label}»`"
 					@click="startRemove(entry)">
@@ -251,17 +253,6 @@ export default {
 
 .vocabulary-dialog__name {
 	flex: 1;
-	text-align: left;
-	background: none;
-	border: none;
-	color: inherit;
-	font: inherit;
-	cursor: text;
-	overflow-wrap: anywhere;
-}
-
-.vocabulary-dialog__name:hover {
-	text-decoration: underline;
 }
 
 .vocabulary-dialog__confirm {
