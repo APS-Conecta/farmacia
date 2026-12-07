@@ -21,6 +21,8 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- CI runs the org's shared style check, pinned by commit SHA; the vocabulary dialog's rename
+  button is an `NcButton`, and the app icon is the Material Design Icons `pill` glyph (#120).
 - **First signed release (0.12.0).** Releases are built and signed by the org's shared
   workflow (instalador #31), called from `.github/workflows/release.yml` pinned by commit
   SHA: a pull request builds the frontend and packs the tarball; a `v*` tag — which must

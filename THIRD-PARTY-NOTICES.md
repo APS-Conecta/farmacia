@@ -34,6 +34,11 @@ same way epidemiologia's notices put it. And **`aps/common` is not third-party**
 organisation's own subtree, vendored by `make aps-sync` and AGPL-3.0-or-later like this app, so
 it needs no notice of its own.
 
+## App icon
+
+`img/app.svg` and `img/app-dark.svg` draw the Material Design Icons `pill` glyph, its path copied
+from `vue-material-design-icons`' `Pill.vue` (MIT, in the table above).
+
 ## Copyleft components
 
 `@nextcloud/vue` is AGPL-3.0-or-later and is compiled into `js/farmacia-main.js`; the three
