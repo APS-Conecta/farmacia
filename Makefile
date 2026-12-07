@@ -1,7 +1,9 @@
 # Local dev/test for farmacia.
 #
 # Two harnesses, on purpose (territorio's shape):
-#   `make test`       — units in a bare PHP container, no Nextcloud. Fast, the default.
+#   `make test`       — units in a bare PHP container, no Nextcloud, after `make style`. Fast, the default.
+#   `make style`      — rule 13 of «Estándares de código»: each language's standard tool, as shipped.
+#   `make format`     — writes what those tools fix.
 #   `make instance-*` — a throwaway Nextcloud 34 + PostgreSQL 18 (compose.dev.yaml)
 #                       for what the bare container cannot run: mappers, the seed,
 #                       occ. NOT the gestion stack — none of its .env or data.
@@ -14,7 +16,7 @@ DOCKER := docker run --rm -v "$(CURDIR)":/app -v "$(APS)":/aps-common -w /app $(
 COMPOSE := docker compose -f compose.dev.yaml
 OCC := $(COMPOSE) exec --user www-data nextcloud php occ
 
-.PHONY: test build-test-image deps test-integration integration instance-up instance-occ instance-down instance-clean openapi smoke clean aps-sync aps-drift
+.PHONY: test style format build-test-image deps test-integration integration instance-up instance-occ instance-down instance-clean openapi smoke clean aps-sync aps-drift
 
 build-test-image:
 	docker build -q -f Dockerfile.test -t $(IMG) . >/dev/null
@@ -23,8 +25,27 @@ build-test-image:
 deps: build-test-image
 	$(DOCKER) composer install --no-interaction --no-progress
 
-test: build-test-image
-	$(DOCKER) sh -c "composer install --no-interaction --no-progress -q && vendor/bin/phpunit --configuration phpunit.xml --testdox"
+test: style
+	$(DOCKER) vendor/bin/phpunit --configuration phpunit.xml --testdox
+
+# One code style per language (rule 13): JS and Vue with Nextcloud's ESLint config (eslint.config.mjs, on the host:
+# npm ci first), PHP with Nextcloud's coding standard through php-cs-fixer (.php-cs-fixer.dist.php) and shell with
+# shellcheck, the last two in the test image. Every check runs before the target fails, so one run names every line
+# to change.
+STYLE := status=0; \
+	vendor/bin/php-cs-fixer check --diff || status=1; \
+	shellcheck scripts/*.sh .githooks/pre-commit || status=1; \
+	exit $$status
+
+style: deps
+	npm run lint-js; status=$$?; \
+	$(DOCKER) sh -c '$(STYLE)' || status=1; \
+	exit $$status
+
+# shellcheck fixes nothing: what it finds is changed by hand.
+format: deps
+	-npm run lint-js -- --fix
+	$(DOCKER) vendor/bin/php-cs-fixer fix
 
 # Round-trip the mappers and the seed against the throwaway instance's real
 # PostgreSQL. Needs `make deps` and `make instance-up` first.

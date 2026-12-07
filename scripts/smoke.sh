@@ -69,7 +69,7 @@ cleanup() {
 }
 trap cleanup EXIT
 
-printf '\nFarmacia — checking %s\n\n' "$CONTAINER"
+printf '\nFarmacia — checking %s\n\n' $CONTAINER
 
 occ app:enable "$APP" >/dev/null 2>&1
 expect "$(occ app:list --enabled)" " $APP:" \
