@@ -74,7 +74,7 @@
 
 <script>
 import NcAppContentList from '@nextcloud/vue/components/NcAppContentList'
-import NcButton from '@nextcloud/vue/components/NcButton';
+import NcButton from '@nextcloud/vue/components/NcButton'
 import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
 import NcListItem from '@nextcloud/vue/components/NcListItem'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
