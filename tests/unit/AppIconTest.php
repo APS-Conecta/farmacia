@@ -11,10 +11,10 @@ use SimpleXMLElement;
 
 /**
  * The icon pair is a contract, not decoration (territorio pins the same rules):
- * each file is one single-tint Material Design Icons glyph, the icon set
- * @nextcloud/vue uses, in MDI's 24-unit viewBox, naming its surface and
- * parseable as XML — an SVG that fails to parse is served with a 200 and
- * renders nothing.
+ * each file is a single-tint glyph naming its surface, parseable as XML — an
+ * SVG that fails to parse is served with a 200 and renders nothing. The glyph
+ * is one Material Design Icons path, the icon set @nextcloud/vue uses, in
+ * MDI's 24-unit viewBox.
  */
 class AppIconTest extends TestCase {
 	private const APP_DIR = __DIR__ . '/../..';

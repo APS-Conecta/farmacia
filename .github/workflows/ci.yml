@@ -71,8 +71,9 @@ jobs:
           test -s js/farmacia-main.js.LICENSE.txt \
             || { echo "::error::npm run build produced no .LICENSE.txt notice — THIRD-PARTY-NOTICES.md names the file"; exit 1; }
 
-  # The org's shared style check over the whole app: no literal colour or colour name, no font
-  # family but the theme's, no font size in px and no plain <button>. Pinned by commit SHA, as its header asks.
+  # The org's shared style check over the whole app: no literal colour or CSS colour name outside a
+  # var() fallback, no font family but var() calls or a CSS-wide keyword, no font size in px and no
+  # plain <button>. Pinned by commit SHA, as its header asks.
   style:
     uses: APS-Conecta/.github/.github/workflows/style-check.yml@03da17339fc00acc905379dc9afc27f1a44f4060 # 2026-12-07
     permissions:
