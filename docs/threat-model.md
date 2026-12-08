@@ -10,7 +10,7 @@ work.*
   (`abastece`), plus staged CSV imports. Tables: `farmacia_medication`, `farmacia_category`,
   `farmacia_abastece`, `farmacia_medication_abastece`, `farmacia_medication_ges`,
   `farmacia_medication_restriction`, `farmacia_import`, `farmacia_import_row` (`lib/Migration/`).
-- **No patient data and no stock.** The README says so (`README.md`, Qué es).
+- **No patient data, no quantities and no expiry dates.** The README says so (`README.md`, Qué hace).
 
 ## What an attacker wants
 
