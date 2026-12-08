@@ -6,7 +6,7 @@
 #   `make format`     — writes what those tools fix.
 #   `make instance-*` — a throwaway Nextcloud 34 + PostgreSQL 18 (compose.dev.yaml)
 #                       for what the bare container cannot run: mappers, the seed,
-#                       occ. NOT the gestion stack — none of its .env or data.
+#                       occ. NOT the suite's (gestion-aio) stack — none of its .env or data.
 #
 # Slices add their gates here (openapi, smoke) as they land.
 

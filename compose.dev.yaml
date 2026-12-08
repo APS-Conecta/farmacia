@@ -1,12 +1,13 @@
 # Throwaway Nextcloud instance for developing this app.
 #
-# NOT the gestion instance: it shares none of its .env, provisioning or data. It
+# NOT the suite's (gestion-aio) instance: it shares none of its .env, provisioning or data. It
 # exists to run what the bare `make test` harness cannot — mappers, the seed,
 # occ — without touching the real stack. Throw it away whenever it gets in the
 # way (`make instance-clean`).
 #
-# Same images as gestion/compose.yaml, to share layers and test against the
-# real versions. Loopback only, on 8090, clear of the other dev stacks.
+# Nextcloud 34 and PostgreSQL 18, the major versions of gestion-aio's own
+# nextcloud and postgresql images, to test against the real versions. Loopback
+# only, on 8090, clear of the other dev stacks.
 name: farmacia-dev
 
 services:
