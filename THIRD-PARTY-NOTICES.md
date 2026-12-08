@@ -44,8 +44,8 @@ from `vue-material-design-icons`' `Pill.vue` (MIT, in the table above).
 `@nextcloud/vue` is AGPL-3.0-or-later and is compiled into `js/farmacia-main.js`; the three
 Nextcloud packages under GPL-3.0-or-later are likewise linked into it. This is why this app is
 AGPL-3.0-or-later and could not be licensed otherwise: the obligation is inherited from what it
-links, not chosen — the org-wide record is
-[ADR-0006 de la suite](https://github.com/APS-Conecta/instalador/blob/main/docs/adr/0006-agpl-across-the-org.md).
+links, not chosen — the org-wide record is the site's
+[aviso legal](https://aps-conecta.github.io/documentation/aviso.html).
 
 `js/farmacia-main.js.LICENSE.txt` carries an SPDX identifier and a copyright line per component,
 **not the licence texts**: MIT asks for the text itself, so what ships is short of that. The
