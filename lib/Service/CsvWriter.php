@@ -71,8 +71,8 @@ class CsvWriter {
 	 * break, and never otherwise — the reader answers it by construction.
 	 *
 	 * @param list<array<string, mixed>> $rows payload rows (toClient plus the
-	 *        children) with categoriaLabel and abasteceLabels attached by
-	 *        ExportService — the writer speaks cells, not vocabulary lookups
+	 *                                         children) with categoriaLabel and abasteceLabels attached by
+	 *                                         ExportService — the writer speaks cells, not vocabulary lookups
 	 */
 	public function write(array $rows): string {
 		$lines = [self::line(array_keys(self::COLUMNS))];

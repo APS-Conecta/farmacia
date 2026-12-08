@@ -37,7 +37,7 @@ export const BATCH_STATE_LABELS = {
  * ImportService say the same thing.
  *
  * @param {object} batch ImportBatch::toClient()
- * @returns {string}
+ * @return {string}
  */
 export function counters(batch) {
 	const parts = [
@@ -62,7 +62,7 @@ export function counters(batch) {
  * actualizar» would misread it.
  *
  * @param {object} batch ImportBatch::toClient() of a revert batch
- * @returns {string}
+ * @return {string}
  */
 export function revertCounters(batch) {
 	const undone = `${batch.updated} deshechos`
@@ -77,7 +77,7 @@ export function revertCounters(batch) {
  * stage's own status decides — never a re-derivation of the payload here.
  *
  * @param {Array} rows ImportRow::toClient() list
- * @returns {Array}
+ * @return {Array}
  */
 export function pendingRows(rows) {
 	return rows.filter((row) => row.status === 'unresolved-vocabulary')
@@ -92,7 +92,7 @@ export function pendingRows(rows) {
  *
  * @param {object} row ImportRow::toClient()
  * @param {object} choice the editor's picks: { categoryId, abasteceIds }
- * @returns {object} the POST body: { categoryId? , abastece? }
+ * @return {object} the POST body: { categoryId? , abastece? }
  */
 export function decisionFor(row, choice) {
 	const pending = row.payload?.pending ?? {}

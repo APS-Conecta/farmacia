@@ -1,6 +1,6 @@
+import { mount } from '@vue/test-utils'
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest'
-import { mount } from '@vue/test-utils'
 import ExportDialog from './ExportDialog.vue'
 
 describe('ExportDialog', () => {

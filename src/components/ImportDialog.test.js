@@ -1,7 +1,7 @@
+import { enableAutoUnmount, mount } from '@vue/test-utils'
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { nextTick, reactive } from 'vue'
-import { enableAutoUnmount, mount } from '@vue/test-utils'
 import ImportDialog from './ImportDialog.vue'
 import { BATCH_STATE_LABELS, revertCounters } from '../import.js'
 

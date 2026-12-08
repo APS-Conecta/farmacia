@@ -10,6 +10,7 @@
 /vendor/aps/common/*
 !/vendor/aps/common/src/
 /.phpunit.cache/
+/.php-cs-fixer.cache
 /composer.phar
 /tools/
 # build — js/ is built, not committed: the release workflow builds it before packing

@@ -58,11 +58,11 @@ En una máquina con Docker, junto a una copia de [`aps-common`](https://github.c
 
 `make instance-clean` elimina la instancia y su base de datos.
 
-Para desarrollar, este repositorio trae su propia instancia de prueba (`compose.dev.yaml`, `Dockerfile.test`): `make instance-up` la levanta y `make fix-mount-perms` repara un montaje que quedó de solo lectura. La suite instala la aplicación desde su release firmada; el clon es solo para desarrollar.
+Para desarrollar, este repositorio trae su propia instancia de prueba (`compose.dev.yaml`, `Dockerfile.test`): `make instance-up` la levanta. La suite instala la aplicación desde su release firmada; el clon es solo para desarrollar.
 
-- `make test`: la suite unitaria de PHPUnit en un contenedor PHP básico, sin Nextcloud.
-- `npm test` y `npm run lint-js`: Vitest y ESLint sobre `src/`.
-- La revisión de estilo compartida de la organización: el job `style` de `.github/workflows/ci.yml` la llama, fijada por el SHA de un commit.
+- `make test`: la suite unitaria de PHPUnit en un contenedor PHP básico, sin Nextcloud, después de `make style`, que revisa el estilo de cada lenguaje con su herramienta estándar (regla 13 de «Estándares de código»): ESLint con la configuración de Nextcloud (`npm run lint-js`), PHP-CS-Fixer con el estándar de código de Nextcloud y ShellCheck. `make format` escribe lo que esas herramientas corrigen; las copias de `aps-common` quedan fuera.
+- `npm test`: Vitest.
+- La revisión de estilo compartida de la organización, el job `style` de `.github/workflows/ci.yml` (fijado por el SHA de un commit), es la única comprobación del tema: la aplicación lee solo las variables CSS de Nextcloud, y la marca la pone el tema de la suite. El comentario inicial de su `style-check.yml` dice qué rechaza en las hojas de estilo y las plantillas.
 - `make instance-up && make smoke`: el cableado contra la instancia desechable (los pasos 1 y 2 de arriba).
 - La suite de integración corre dentro de esa instancia contra su PostgreSQL real, con el objetivo `integration` del Makefile (necesita antes `make deps` y `make instance-up`; ningún job de CI la ejecuta).
 - `make aps-drift`: las copias vendorizadas de `aps-common` están al día (`make aps-sync` las refresca).

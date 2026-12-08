@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { BATCH_STATE_LABELS, DISPOSITION_LABELS, counters, decisionFor, decisionReady, pendingRows, revertCounters } from '../src/import.js'
+import { BATCH_STATE_LABELS, counters, decisionFor, decisionReady, DISPOSITION_LABELS, pendingRows, revertCounters } from '../src/import.js'
 
 const BATCH = {
 	created: 5,

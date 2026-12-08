@@ -21,6 +21,9 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- **One code style per language, checked in the static gates** (#121): `make style`, the first step of `make test`,
+  runs Nextcloud's ESLint config, Nextcloud's coding standard through php-cs-fixer and shellcheck; `make format`
+  writes what they fix. The org's shared style check is the only theme check.
 - CI runs the org's shared style check, pinned by commit SHA; the vocabulary dialog's rename
   button is an `NcButton`, and the app icon is the Material Design Icons `pill` glyph (#120).
 - **First signed release (0.12.0).** Releases are built and signed by the org's shared

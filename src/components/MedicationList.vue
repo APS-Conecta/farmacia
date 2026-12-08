@@ -4,9 +4,10 @@
 			<span class="medication-list__count">
 				{{ displayed.length }} {{ displayed.length === 1 ? 'medicamento' : 'medicamentos' }}
 			</span>
-			<NcButton variant="tertiary"
+			<NcButton
+				variant="tertiary"
 				:pressed="showRetired"
-				@click="$emit('update:show-retired', !showRetired)">
+				@click="$emit('update:showRetired', !showRetired)">
 				{{ showRetired ? 'Ver activos' : 'Ver retirados' }}
 			</NcButton>
 		</div>
@@ -17,19 +18,21 @@
 			FeatureList comment, copied because the reason is not territorio's alone.
 		-->
 		<div class="medication-list__search">
-			<NcTextField :model-value="filter.query"
+			<NcTextField
+				:modelValue="filter.query"
 				type="search"
 				label="Buscar"
-				:show-trailing-button="filter.query !== ''"
-				trailing-button-label="Limpiar la búsqueda"
-				@update:model-value="$emit('update:query', $event)"
-				@trailing-button-click="$emit('update:query', '')" />
+				:showTrailingButton="filter.query !== ''"
+				trailingButtonLabel="Limpiar la búsqueda"
+				@update:modelValue="$emit('update:query', $event)"
+				@trailingButtonClick="$emit('update:query', '')" />
 		</div>
 
 		<!-- Three empty states: search with no results, genuinely empty arsenal,
 		     empty retired list. "Nothing matched" is a different fact from "there
 		     is nothing here" — territorio's FeatureList lesson. -->
-		<NcEmptyContent v-if="displayed.length === 0 && filter.query !== ''"
+		<NcEmptyContent
+			v-if="displayed.length === 0 && filter.query !== ''"
 			:name="`Nada coincide con «${filter.query}»`"
 			description="Pruebe con menos palabras, o limpie la búsqueda.">
 			<template #icon>
@@ -37,7 +40,8 @@
 			</template>
 		</NcEmptyContent>
 
-		<NcEmptyContent v-else-if="displayed.length === 0 && !showRetired"
+		<NcEmptyContent
+			v-else-if="displayed.length === 0 && !showRetired"
 			name="Todavía no hay medicamentos"
 			description="Importe la planilla del CESFAM o agregue el primer medicamento.">
 			<template #icon>
@@ -45,7 +49,8 @@
 			</template>
 		</NcEmptyContent>
 
-		<NcEmptyContent v-else-if="displayed.length === 0"
+		<NcEmptyContent
+			v-else-if="displayed.length === 0"
 			name="No hay medicamentos retirados"
 			description="Lo que se retira del arsenal aparece aquí y se puede restaurar.">
 			<template #icon>
@@ -53,10 +58,11 @@
 			</template>
 		</NcEmptyContent>
 
-		<NcListItem v-for="m in displayed"
+		<NcListItem
+			v-for="m in displayed"
 			:key="m.id"
 			:name="m.producto"
-			:force-display-actions="false"
+			:forceDisplayActions="false"
 			@click="$emit('select', m.id)">
 			<template #subname>
 				{{ categoryLabel(m) }}
@@ -80,7 +86,6 @@ import NcListItem from '@nextcloud/vue/components/NcListItem'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
 import MagnifyIcon from 'vue-material-design-icons/Magnify.vue'
 import PillIcon from 'vue-material-design-icons/Pill.vue'
-
 import { indexCategories, listFor } from '../filters.js'
 
 export default {
@@ -96,7 +101,7 @@ export default {
 		showRetired: { type: Boolean, required: true },
 	},
 
-	emits: ['select', 'update:query', 'update:show-retired'],
+	emits: ['select', 'update:query', 'update:showRetired'],
 
 	computed: {
 		categoriesById() {

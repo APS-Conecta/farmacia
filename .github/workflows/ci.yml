@@ -1,5 +1,5 @@
-# farmacia's own CI — the org template for a suite app: the unit suite in the bare-PHP
-# container, the js suite (the release workflow builds and packs the bundle on every
+# farmacia's own CI — the org template for a suite app: the code style and the unit suite in the
+# bare-PHP container, the js suite (the release workflow builds and packs the bundle on every
 # pull request, .github/workflows/release.yml), aps-drift, the org's shared style check,
 # and the smoke suite against a REAL provisioned instance — the wiring no unit test can see.
 name: CI
@@ -46,6 +46,12 @@ jobs:
       # `rm -rf` in aps-sync dies with "Permission denied" (2026-09-27, every
       # main run since the step landed). On a dev box we are root and never saw it.
       - run: make aps-drift
+      # make test starts with make style, which runs ESLint on the host.
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: package.json
+          cache: npm
+      - run: npm ci
       - run: make test
 
   js:
