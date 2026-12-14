@@ -364,7 +364,7 @@ class ImportService {
 			}
 			$folded = VocabularyService::slugFor((string)$payload[$key]);
 			if ($folded !== '' && $folded !== 'si' && $folded !== 'no') {
-				$problems[] = sprintf('la celda %s dice «%s»: escriba Sí o No', $column, (string)$payload[$key]);
+				$problems[] = sprintf('la celda %s dice «%s»: escribe Sí o No', $column, (string)$payload[$key]);
 			}
 		}
 
@@ -435,7 +435,7 @@ class ImportService {
 			$incoming = $this->derivedRestrictions($payload['restricciones']);
 			if ($incoming !== $stored['restricciones']
 				&& CsvGrammar::split(CsvGrammar::join($stored['restricciones'])) === $incoming) {
-				$problems[] = 'una restricción guardada contiene «|», el separador de la planilla: corríjala en el medicamento y vuelva a importar';
+				$problems[] = 'una restricción guardada contiene «|», el separador de la planilla: corrígela en el medicamento y vuelve a importar';
 			}
 		}
 
@@ -488,15 +488,15 @@ class ImportService {
 
 		if (array_key_exists('categoria', $pending)) {
 			$notes[] = $pending['categoria'] !== null
-				? sprintf('la categoría «%s» no existe: declárela en la revisión', (string)$pending['categoria'])
-				: 'la fila es nueva y no trae Categoría: declárela en la revisión';
+				? sprintf('la categoría «%s» no existe: declárala en la revisión', (string)$pending['categoria'])
+				: 'la fila es nueva y no trae Categoría: declárala en la revisión';
 		}
 
 		if (array_key_exists('abastece', $pending)) {
 			$labels = array_map(static fn (string $label): string => '«' . $label . '»', $pending['abastece']);
 			$notes[] = count($labels) === 1
-				? sprintf('el canal %s no existe: declárelo en la revisión', $labels[0])
-				: sprintf('los canales %s no existen: declárelos en la revisión', implode(' y ', $labels));
+				? sprintf('el canal %s no existe: decláralo en la revisión', $labels[0])
+				: sprintf('los canales %s no existen: decláralos en la revisión', implode(' y ', $labels));
 		}
 
 		return $notes === [] ? null : implode('; ', $notes);

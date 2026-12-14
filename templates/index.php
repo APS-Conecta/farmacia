@@ -7,4 +7,4 @@ declare(strict_types=1);
  * never-mounted half, which had nothing at all to say for itself).
  */
 ?>
-<div id="farmacia">Si este mensaje no desaparece, la aplicación no pudo cargar: avise al administrador.</div>
+<div id="farmacia">Si este mensaje no desaparece, la aplicación no pudo cargar: avisa al administrador.</div>

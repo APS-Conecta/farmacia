@@ -134,7 +134,7 @@ final class ApplyRevertTest extends IntegrationTestCase {
 			$this->registerByCodigo('AR-RENAME');
 			self::fail('the apply must refuse an update whose record no longer resolves');
 		} catch (InvalidImportException $e) {
-			self::assertSame('La línea 2 actualizaría el código «AR-RENAME», que ya no está en el arsenal: importe la planilla de nuevo.', $e->getMessage());
+			self::assertSame('La línea 2 actualizaría el código «AR-RENAME», que ya no está en el arsenal: importa la planilla de nuevo.', $e->getMessage());
 		}
 
 		try {

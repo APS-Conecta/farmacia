@@ -186,7 +186,7 @@ class ApplyService {
 		// nothing; the planilla — still wherever the person keeps it — is the
 		// honest way back.
 		if ($original->getRevertsId() !== null) {
-			throw new InvalidImportException('Un deshacer no se puede deshacer: importe la planilla de nuevo.');
+			throw new InvalidImportException('Un deshacer no se puede deshacer: importa la planilla de nuevo.');
 		}
 		if ($this->batches->isUndone($batchId)) {
 			throw new InvalidImportException('Ese lote ya está deshecho.');
@@ -316,7 +316,7 @@ class ApplyService {
 			return $this->medications->findByCodigo($row->getCodigo());
 		} catch (DoesNotExistException $e) {
 			throw new InvalidImportException(sprintf(
-				'La línea %d actualizaría el código «%s», que ya no está en el arsenal: importe la planilla de nuevo.',
+				'La línea %d actualizaría el código «%s», que ya no está en el arsenal: importa la planilla de nuevo.',
 				$row->getLineNumber(),
 				$row->getCodigo(),
 			), 0, $e);

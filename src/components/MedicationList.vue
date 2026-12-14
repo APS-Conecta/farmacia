@@ -34,7 +34,7 @@
 		<NcEmptyContent
 			v-if="displayed.length === 0 && filter.query !== ''"
 			:name="`Nada coincide con «${filter.query}»`"
-			description="Pruebe con menos palabras, o limpie la búsqueda.">
+			description="Prueba con menos palabras, o limpia la búsqueda.">
 			<template #icon>
 				<MagnifyIcon :size="64" />
 			</template>
@@ -43,7 +43,7 @@
 		<NcEmptyContent
 			v-else-if="displayed.length === 0 && !showRetired"
 			name="Todavía no hay medicamentos"
-			description="Importe la planilla del CESFAM o agregue el primer medicamento.">
+			description="Importa la planilla del CESFAM o agrega el primer medicamento.">
 			<template #icon>
 				<PillIcon :size="64" />
 			</template>

@@ -70,28 +70,28 @@ La habilitación crea las tablas y siembra las 16 categorías terapéuticas; los
 
 ## Inicio rápido de desarrollo
 
-1. Clonar `aps-common` junto a este repositorio: `git clone --depth 1 https://github.com/APS-Conecta/aps-common.git ../aps-common`.
-2. Comprobar que las copias de `aps-common` están al día: `make aps-drift`.
-3. Instalar las dependencias de JavaScript: `npm ci`.
-4. Correr las pruebas de JavaScript: `npm test`.
-5. Compilar `js/farmacia-main.js` y su aviso de licencias `js/farmacia-main.js.LICENSE.txt`: `npm run build`.
-6. Revisar el estilo de JavaScript, PHP y shell, y correr las pruebas unitarias de PHP: `make test`.
-7. Levantar la instancia desechable de Nextcloud 34 y PostgreSQL 18 en `http://localhost:8090` (`admin` / `admin`), que habilita la aplicación y reinicia los procesos web: `make instance-up`.
-8. Revisar el cableado contra la instancia: `make smoke`.
-9. Borrar la instancia y su base de datos: `make instance-clean`.
+1. Clona `aps-common` junto a este repositorio: `git clone --depth 1 https://github.com/APS-Conecta/aps-common.git ../aps-common`.
+2. Comprueba que las copias de `aps-common` están al día: `make aps-drift`.
+3. Instala las dependencias de JavaScript: `npm ci`.
+4. Corre las pruebas de JavaScript: `npm test`.
+5. Compila `js/farmacia-main.js` y su aviso de licencias `js/farmacia-main.js.LICENSE.txt`: `npm run build`.
+6. Revisa el estilo de JavaScript, PHP y shell, y corre las pruebas unitarias de PHP: `make test`.
+7. Levanta la instancia desechable de Nextcloud 34 y PostgreSQL 18 en `http://localhost:8090` (`admin` / `admin`), que habilita la aplicación y reinicia los procesos web: `make instance-up`.
+8. Revisa el cableado contra la instancia: `make smoke`.
+9. Borra la instancia y su base de datos: `make instance-clean`.
 
 ## Publicación de versiones
 
-1. Fijar la versión nueva, por ejemplo `0.14.0`, en `appinfo/info.xml` y en `package.json`:
+1. Fija la versión nueva, por ejemplo `0.14.0`, en `appinfo/info.xml` y en `package.json`:
 
    ```bash
    sed -i 's|<version>[^<]*</version>|<version>0.14.0</version>|' appinfo/info.xml
    npm version 0.14.0 --no-git-tag-version
    ```
 
-2. Regenerar `openapi.json`, que copia la versión de `info.xml`, con la instancia levantada: `make openapi`.
-3. Fusionar el cambio en `main` por pull request.
-4. Crear la etiqueta sobre `main` y subirla:
+2. Regenera `openapi.json`, que copia la versión de `info.xml`, con la instancia levantada: `make openapi`.
+3. Fusiona el cambio en `main` por pull request.
+4. Crea la etiqueta sobre `main` y súbela:
 
    ```bash
    git switch main && git pull
@@ -99,7 +99,7 @@ La habilitación crea las tablas y siembra las 16 categorías terapéuticas; los
    git push origin v0.14.0
    ```
 
-5. Aprobar la ejecución que espera en el entorno `release`. `.github/workflows/release.yml` comprueba que la etiqueta sea `v` más la versión de `info.xml`, firma `SHA256SUMS` y publica `farmacia.tar.gz`, `info.xml`, `SHA256SUMS` y `SHA256SUMS.minisig`.
+5. Aprueba la ejecución que espera en el entorno `release`. `.github/workflows/release.yml` comprueba que la etiqueta sea `v` más la versión de `info.xml`, firma `SHA256SUMS` y publica `farmacia.tar.gz`, `info.xml`, `SHA256SUMS` y `SHA256SUMS.minisig`.
 
 ## Documentación
 

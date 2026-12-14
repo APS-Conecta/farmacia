@@ -12,7 +12,9 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 - **`AGENTS.md` carries the org's shared agent rules, and CI checks them** (#133): the block rendered from
   APS-Conecta/.github opens the file above this repo's own rules, `docs/agents/` is rendered with it, and
   `.github/workflows/aps-agent-rules.yml` runs the org's agent rules check on every pull request and push to `main`.
-- The mount-failure card, the fallback messages and `occ farmacia:import` speak in «tú»; CI runs the org's voice check (#136).
+- The mount-failure card, the page template, the fallback messages, the list's empty states, the import dialog's hint,
+  the server's refusals and import notes, `occ farmacia:import` and the README's steps speak in «tú»; CI runs the
+  org's voice check (#136).
 
 ## [0.14.0] - 2026-12-08
 
