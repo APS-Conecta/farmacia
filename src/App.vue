@@ -3,8 +3,8 @@
 		<!-- The mount-failure card (L2-22): data() that cannot read its
 		     initial state renders THIS, not an eternal «Cargando…». -->
 		<NcNoteCard v-if="stateFailed" type="error" class="farmacia__state-failed">
-			No se pudieron cargar los datos de la aplicación. Recargue la página;
-			si persiste, avise al administrador.
+			No se pudieron cargar los datos de la aplicación. Recarga la página;
+			si persiste, avisa al administrador.
 		</NcNoteCard>
 
 		<template v-if="!stateFailed">
@@ -431,7 +431,7 @@ export default {
 							payload(this.draft),
 						),
 				label: 'could not save the medication',
-				fallback: 'No se pudo guardar. Revise la conexión e inténtelo de nuevo.',
+				fallback: 'No se pudo guardar. Revisa la conexión e inténtalo de nuevo.',
 			})
 		},
 
@@ -439,7 +439,7 @@ export default {
 			this.writeMedication({
 				request: () => axios.delete(generateUrl(`/apps/farmacia/medications/${this.draft.id}`)),
 				label: 'could not retire the medication',
-				fallback: 'No se pudo retirar. Revise la conexión e inténtelo de nuevo.',
+				fallback: 'No se pudo retirar. Revisa la conexión e inténtalo de nuevo.',
 			})
 		},
 
@@ -447,7 +447,7 @@ export default {
 			this.writeMedication({
 				request: () => axios.post(generateUrl(`/apps/farmacia/medications/${this.draft.id}/restore`)),
 				label: 'could not restore the medication',
-				fallback: 'No se pudo restaurar. Revise la conexión e inténtelo de nuevo.',
+				fallback: 'No se pudo restaurar. Revisa la conexión e inténtalo de nuevo.',
 			})
 		},
 
@@ -473,7 +473,7 @@ export default {
 				request: () => axios.get(generateUrl('/apps/farmacia/import/batches')),
 				label: 'could not read the import batches',
 				onError: 'importError',
-				fallback: 'No se pudo leer la lista de lotes. Revise la conexión e inténtelo de nuevo.',
+				fallback: 'No se pudo leer la lista de lotes. Revisa la conexión e inténtalo de nuevo.',
 			})
 
 			if (data !== null) {
@@ -500,7 +500,7 @@ export default {
 					request: () => axios.post(generateUrl('/apps/farmacia/import'), upload),
 					label: 'could not stage the planilla',
 					onError: 'importError',
-					fallback: 'No se pudo leer el archivo. Revise la conexión e inténtelo de nuevo.',
+					fallback: 'No se pudo leer el archivo. Revisa la conexión e inténtalo de nuevo.',
 				})
 
 				if (data !== null) {
@@ -531,7 +531,7 @@ export default {
 					// server's bare 'no existe' never beats the sentence that names it.
 					fallback: async (exception) => exception?.response?.status === 404
 						? 'El lote ya no existe.'
-						: await messageFrom(exception, 'No se pudo abrir el lote. Revise la conexión e inténtelo de nuevo.'),
+						: await messageFrom(exception, 'No se pudo abrir el lote. Revisa la conexión e inténtalo de nuevo.'),
 				})
 
 				if (data !== null) {
@@ -562,7 +562,7 @@ export default {
 					),
 					label: 'could not record the review decision',
 					onError: 'importError',
-					fallback: 'No se pudo guardar la decisión. Revise la conexión e inténtelo de nuevo.',
+					fallback: 'No se pudo guardar la decisión. Revisa la conexión e inténtalo de nuevo.',
 				})
 
 				// The dialog may have closed while the request flew (Cerrar is
@@ -599,7 +599,7 @@ export default {
 					request: () => axios.post(generateUrl(`/apps/farmacia/import/${id}/apply`)),
 					label: 'could not apply the import batch',
 					onError: 'importError',
-					fallback: 'No se pudo aplicar. Revise la conexión e inténtelo de nuevo.',
+					fallback: 'No se pudo aplicar. Revisa la conexión e inténtalo de nuevo.',
 				})
 
 				if (data !== null) {
@@ -625,7 +625,7 @@ export default {
 					request: () => axios.post(generateUrl(`/apps/farmacia/import/${id}/discard`)),
 					label: 'could not discard the import batch',
 					onError: 'importError',
-					fallback: 'No se pudo descartar. Revise la conexión e inténtelo de nuevo.',
+					fallback: 'No se pudo descartar. Revisa la conexión e inténtalo de nuevo.',
 				})
 
 				if (data !== null) {
@@ -654,7 +654,7 @@ export default {
 					request: () => axios.post(generateUrl(`/apps/farmacia/import/${id}/revert`)),
 					label: 'could not revert the import batch',
 					onError: 'importError',
-					fallback: 'No se pudo deshacer. Revise la conexión e inténtelo de nuevo.',
+					fallback: 'No se pudo deshacer. Revisa la conexión e inténtalo de nuevo.',
 				})
 
 				if (data !== null) {
@@ -735,7 +735,7 @@ export default {
 				request,
 				label: 'could not write the vocabulary',
 				onError: 'vocabularyError',
-				fallback: 'No se pudo guardar. Revise la conexión e inténtelo de nuevo.',
+				fallback: 'No se pudo guardar. Revisa la conexión e inténtalo de nuevo.',
 				isCurrent: () => this.vocabulary === which,
 			})
 

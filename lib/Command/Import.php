@@ -90,7 +90,7 @@ class Import extends Command {
 		}
 
 		if (!$input->getOption('apply')) {
-			$output->writeln('Revise el lote en Farmacia: Importar planilla.');
+			$output->writeln('Revisa el lote en Farmacia: Importar planilla.');
 
 			return Command::SUCCESS;
 		}
