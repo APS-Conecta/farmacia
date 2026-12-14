@@ -175,7 +175,7 @@ final class MedicationRoundTripTest extends IntegrationTestCase {
 		$this->service->retire($id);
 
 		$this->expectException(InvalidMedicationException::class);
-		$this->expectExceptionMessage('El registro está retirado. Restáurelo antes de editarlo.');
+		$this->expectExceptionMessage('El registro está retirado. Restáuralo antes de editarlo.');
 		$this->service->update($id, ['producto' => 'Edición invisible']);
 	}
 

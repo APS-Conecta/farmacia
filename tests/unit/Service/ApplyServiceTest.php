@@ -232,7 +232,7 @@ final class ApplyServiceTest extends TestCase {
 			$this->service->apply(11);
 			self::fail('a código that stopped resolving must refuse the apply');
 		} catch (InvalidImportException $e) {
-			self::assertSame('La línea 7 actualizaría el código «F-404», que ya no está en el arsenal: importe la planilla de nuevo.', $e->getMessage());
+			self::assertSame('La línea 7 actualizaría el código «F-404», que ya no está en el arsenal: importa la planilla de nuevo.', $e->getMessage());
 		}
 	}
 
@@ -241,13 +241,13 @@ final class ApplyServiceTest extends TestCase {
 		$this->wireRows(self::row('update', 'F-001', line: 3));
 		$this->medications->method('findByCodigo')->willReturn(self::stored('F-001'));
 		$this->medicationService->method('update')
-			->willThrowException(new \OCA\Farmacia\Exception\InvalidMedicationException('El registro está retirado. Restáurelo antes de editarlo.'));
+			->willThrowException(new \OCA\Farmacia\Exception\InvalidMedicationException('El registro está retirado. Restáuralo antes de editarlo.'));
 
 		try {
 			$this->service->apply(11);
 			self::fail('a service refusal must refuse the apply naming the row');
 		} catch (InvalidImportException $e) {
-			self::assertSame('La línea 3 no se pudo aplicar: El registro está retirado. Restáurelo antes de editarlo.', $e->getMessage());
+			self::assertSame('La línea 3 no se pudo aplicar: El registro está retirado. Restáuralo antes de editarlo.', $e->getMessage());
 		}
 	}
 
@@ -292,7 +292,7 @@ final class ApplyServiceTest extends TestCase {
 			$this->service->revert(11, 'tester');
 			self::fail('undoing an undo must be refused');
 		} catch (InvalidImportException $e) {
-			self::assertSame('Un deshacer no se puede deshacer: importe la planilla de nuevo.', $e->getMessage());
+			self::assertSame('Un deshacer no se puede deshacer: importa la planilla de nuevo.', $e->getMessage());
 		}
 	}
 

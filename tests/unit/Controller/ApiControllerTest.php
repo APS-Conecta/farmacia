@@ -211,12 +211,12 @@ final class ApiControllerTest extends TestCase {
 
 	public function testARefusedUpdateIsUnprocessable(): void {
 		$this->medications->method('update')
-			->willThrowException(new InvalidMedicationException('El registro está retirado. Restáurelo antes de editarlo.'));
+			->willThrowException(new InvalidMedicationException('El registro está retirado. Restáuralo antes de editarlo.'));
 
 		$refused = $this->controller->update(3);
 
 		self::assertSame(Http::STATUS_UNPROCESSABLE_ENTITY, $refused->getStatus());
-		self::assertSame('El registro está retirado. Restáurelo antes de editarlo.', $refused->getData()['message']);
+		self::assertSame('El registro está retirado. Restáuralo antes de editarlo.', $refused->getData()['message']);
 	}
 
 	public function testAnUpdateThatIsGoneIsNotFound(): void {
