@@ -75,7 +75,7 @@ La habilitación crea las tablas y siembra las 16 categorías terapéuticas; los
 3. Instala las dependencias de JavaScript: `npm ci`.
 4. Corre las pruebas de JavaScript: `npm test`.
 5. Compila `js/farmacia-main.js` y su aviso de licencias `js/farmacia-main.js.LICENSE.txt`: `npm run build`.
-6. Revisa el estilo de JavaScript, PHP y shell, y correr las pruebas unitarias de PHP: `make test`.
+6. Revisa el estilo de JavaScript, PHP y shell, y corre las pruebas unitarias de PHP: `make test`.
 7. Levanta la instancia desechable de Nextcloud 34 y PostgreSQL 18 en `http://localhost:8090` (`admin` / `admin`), que habilita la aplicación y reinicia los procesos web: `make instance-up`.
 8. Revisa el cableado contra la instancia: `make smoke`.
 9. Borra la instancia y su base de datos: `make instance-clean`.
