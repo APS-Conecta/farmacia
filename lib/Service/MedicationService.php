@@ -123,7 +123,7 @@ class MedicationService {
 		$medication = $this->medications->find($id);
 
 		if ($medication->getRetired()) {
-			throw new InvalidMedicationException('El registro está retirado. Restáurelo antes de editarlo.');
+			throw new InvalidMedicationException('El registro está retirado. Restáuralo antes de editarlo.');
 		}
 
 		$before = $medication->comparable();
@@ -362,7 +362,7 @@ class MedicationService {
 		if ($value === null || (is_string($value) && trim($value) === '')) {
 			return [];
 		}
-		throw new InvalidMedicationException(sprintf('El campo «%1$s» es una lista: envíe cada valor en una clave «%1$s[]=» repetida.', $key));
+		throw new InvalidMedicationException(sprintf('El campo «%1$s» es una lista: envía cada valor en una clave «%1$s[]=» repetida.', $key));
 	}
 
 	private function childrenOf(Medication $medication): array {

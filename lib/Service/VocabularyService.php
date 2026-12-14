@@ -129,7 +129,7 @@ class VocabularyService {
 				$count,
 				$word->getLabel(),
 				$count === 1 ? 'medicamento clasificado ahí' : 'medicamentos clasificados ahí',
-				'Reclasifíquelos',
+				'Reclasifícalos',
 			);
 			$this->categories->delete($word);
 
@@ -148,7 +148,7 @@ class VocabularyService {
 				$count,
 				$word->getLabel(),
 				$count === 1 ? 'medicamento que proviene de este canal' : 'medicamentos que provienen de este canal',
-				'Quítelo de cada medicamento',
+				'Quítalo de cada medicamento',
 			);
 			$this->channels->delete($word);
 
@@ -256,7 +256,7 @@ class VocabularyService {
 	 * what somebody is looking at.
 	 *
 	 * @param string $what how the counted things are named, already singular or plural
-	 * @param string $tail the next step, already conjugated («Reclasifíquelos…»)
+	 * @param string $tail the next step, already conjugated («Reclasifícalos…»)
 	 */
 	private function refuseIfInUse(int $count, string $label, string $what, string $tail): void {
 		if ($count === 0) {
@@ -265,7 +265,7 @@ class VocabularyService {
 
 		throw new InvalidVocabularyException(sprintf(
 			'No se puede quitar «%s»: hay %d %s, incluidos los retirados. '
-			. 'Para verlos, pulse «Ver retirados» en la lista. %s y vuelva a intentarlo.',
+			. 'Para verlos, pulsa «Ver retirados» en la lista. %s y vuelve a intentarlo.',
 			$label,
 			$count,
 			$what,

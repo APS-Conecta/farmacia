@@ -181,8 +181,8 @@
 								</p>
 
 								<p class="import-dialog__hint">
-									Si falta la palabra, ciérrelo con «Cerrar», declárela en el
-									pie del menú («Categorías» o «Abastece») y vuelva a abrir
+									Si falta la palabra, ciérralo con «Cerrar», declárala en el
+									pie del menú («Categorías» o «Abastece») y vuelve a abrir
 									este lote desde «Lotes recientes».
 								</p>
 
