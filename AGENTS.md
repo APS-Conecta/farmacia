@@ -36,6 +36,5 @@ These shared rules are written once in APS-Conecta/.github. The rules of this re
 - Generated files: `openapi.json` comes from `ApiController` through `scripts/openapi.sh` (`make smoke` fails on
   drift); aps-common's copies `src/aps/`, `vendor/aps/common/src/` and `tests/stubs/OC/Hooks/Emitter.php` change
   only through `make aps-sync`.
-- Text a person reads is a literal, written the way the surrounding code does; this app uses no `t()` /
-  `$l->t()`, so do not introduce them.
+- Text a person reads is a string literal; this app uses no `t()` / `$l->t()`, so do not introduce them.
 - `Medication*` (classes and tables) is this repo's code spelling of *Medicamento*: keep it.
