@@ -7,6 +7,12 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- **`AGENTS.md` carries the org's shared agent rules, and CI checks them** (#133): the block rendered from
+  APS-Conecta/.github opens the file above this repo's own rules, `docs/agents/` is rendered with it, and
+  `.github/workflows/aps-agent-rules.yml` runs the org's agent rules check on every pull request and push to `main`.
+
 ## [0.14.0] - 2026-12-08
 
 ### Changed
