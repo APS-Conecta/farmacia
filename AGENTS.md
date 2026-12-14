@@ -23,10 +23,10 @@ These shared rules are written once in APS-Conecta/.github. The rules of this re
 
 ## This repo
 
-- Gate: what `ci.yml`, `release.yml` and `aps-agent-rules.yml` run. This repo uses npm, not pnpm:
+- Gate: what `ci.yml`, `release.yml`, `aps-agent-rules.yml` and `aps-voice-check.yml` run. This repo uses npm, not pnpm:
   `git clone --depth 1 https://github.com/APS-Conecta/aps-common.git ../aps-common` if it is missing;
   `make aps-drift`; `npm ci`; the org's shared style check at the commit the `style` job of
-  `.github/workflows/ci.yml` pins; the org's agent rules check at the commit
+  `.github/workflows/ci.yml` pins; the org's voice check at the commit and over the paths `aps-voice-check.yml` names; the org's agent rules check at the commit
   `.github/workflows/aps-agent-rules.yml` pins; `npm test`; `npm run build`, then assert `js/farmacia-main.js`
   and its `.LICENSE.txt` exist; then `make test` — after `npm test`, since it copies a node:test file into
   `vendor/` that `npm test` would then fail on; `make instance-up && make smoke`, then `make instance-clean`.

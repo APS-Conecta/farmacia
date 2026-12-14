@@ -195,7 +195,7 @@ describe('a refused Guardar stays on the form it was sent from (#40)', () => {
 		{
 			refusal: 'no response',
 			exception: new Error('Network Error'),
-			sentence: 'No se pudo guardar. Revise la conexión e inténtelo de nuevo.',
+			sentence: 'No se pudo guardar. Revisa la conexión e inténtalo de nuevo.',
 		},
 	])('$refusal renders only on that form', async ({ exception, sentence }) => {
 		await select('Amoxicilina')
