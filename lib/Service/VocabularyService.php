@@ -157,9 +157,8 @@ class VocabularyService {
 	}
 
 	/**
-	 * The org's third copy of these five lines (MedicationMapper's public
-	 * one, territorio's DuplicateService) — the M1-promotion candidate, noted
-	 * here so the canon wave finds it.
+	 * A copy of MedicationMapper's public transactionally(): the M1-promotion
+	 * candidate, noted here so the canon wave finds it.
 	 *
 	 * @param callable(): T $work
 	 * @return T
