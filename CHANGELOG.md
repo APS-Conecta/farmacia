@@ -16,6 +16,12 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
   the server's refusals and import notes, `occ farmacia:import` and the README's steps speak in «tú»; CI runs the
   org's voice check (#136).
 
+### Fixed
+
+- **`make test` and `make deps` refuse an `APS` path without aps-common's sources** (#118): in a checkout where
+  `../aps-common` does not exist, Docker created the path empty and composer wiped the committed
+  `vendor/aps/common/src`. Both now stop before Docker runs and name the path, the check `make aps-sync` makes.
+
 ## [0.14.0] - 2026-12-08
 
 ### Changed
