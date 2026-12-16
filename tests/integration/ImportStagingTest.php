@@ -111,7 +111,7 @@ final class ImportStagingTest extends IntegrationTestCase {
 		self::assertSame(['applied', 1, 1], [$applied['batch']['state'], $applied['batch']['skipped'], $applied['batch']['updated']]);
 
 		$untouched = Server::get(MedicationMapper::class)->find($retired);
-		self::assertSame([true, 'Producto de prueba'], [$untouched->getRetired(), $untouched->getProducto()], 'la importación nunca toca un registro retirado');
+		self::assertSame([true, 'Producto de prueba'], [$untouched->getRetired(), $untouched->getProducto()], 'the import never touches a retired row');
 		self::assertSame('Producto cambiado', Server::get(MedicationMapper::class)->find($live)->getProducto());
 	}
 
