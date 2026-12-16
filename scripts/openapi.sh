@@ -9,8 +9,9 @@
 #
 # The generator is a *dev* dependency, fetched into tools/ like the unit
 # container's composer and gitignored the same way (the .gitignore fence
-# already carries /tools/). The app itself keeps no PHP dependencies and no
-# composer autoloader at runtime — that property is deliberate and unchanged.
+# already carries /tools/), both at a pinned version: CI's smoke runs this
+# script. The app itself keeps no PHP dependencies and no composer
+# autoloader at runtime — that property is deliberate and unchanged.
 #
 # Usage: scripts/openapi.sh     (override with FARMACIA_CONTAINER=…)
 set -euo pipefail
@@ -23,17 +24,30 @@ APP=/var/www/html/custom_apps/farmacia
 # touches Nextcloud's own files, so root-in-container is only the generator's).
 run() { docker exec -w "$APP" -u root "$CONTAINER" "$@"; }
 
+COMPOSER_VERSION=2.11.4
+# What getcomposer.org publishes at /download/2.11.4/composer.phar.sha256sum.
+COMPOSER_SHA256=564e8ef1c09f08d3e3244b652e61379ee5153a8ea014debce0490ac9f81ec8de
+EXTRACTOR_VERSION=v1.9.1
+
 if ! run test -f tools/composer.phar; then
-	printf 'Downloading Composer…\n'
+	printf 'Downloading Composer %s…\n' "$COMPOSER_VERSION"
 	run mkdir -p tools
-	run sh -c 'curl -sSL -o tools/composer.phar https://getcomposer.org/composer-stable.phar'
+	run sh -c "curl -sSL -o tools/composer.phar 'https://getcomposer.org/download/$COMPOSER_VERSION/composer.phar'"
+fi
+
+# On every run, a composer.phar already in tools/ included: nothing runs one
+# that is not the pinned build.
+if ! run sh -c "echo '$COMPOSER_SHA256  tools/composer.phar' | sha256sum -c --status"; then
+	printf 'tools/composer.phar is not Composer %s (sha256 mismatch): delete it and run again\n' \
+		"$COMPOSER_VERSION" >&2
+	exit 1
 fi
 
 if ! run test -f tools/openapi/vendor/bin/generate-spec; then
 	printf 'Installing nextcloud/openapi-extractor…\n'
 	run mkdir -p tools/openapi
-	run sh -c 'cd tools/openapi && COMPOSER_HOME=/tmp/composer php ../composer.phar \
-		require --quiet --no-interaction nextcloud/openapi-extractor'
+	run sh -c "cd tools/openapi && COMPOSER_HOME=/tmp/composer php ../composer.phar \
+		require --quiet --no-interaction nextcloud/openapi-extractor:$EXTRACTOR_VERSION"
 fi
 
 printf 'Generating openapi.json…\n'

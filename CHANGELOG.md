@@ -16,6 +16,13 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
   the server's refusals and import notes, `occ farmacia:import` and the README's steps speak in «tú»; CI runs the
   org's voice check (#136).
 
+### Fixed
+
+- **`scripts/openapi.sh` runs only the pinned Composer and extractor** (#117): it downloaded whatever
+  `composer-stable.phar` was that day and ran it unchecked, inside CI's smoke too. It now fetches Composer 2.11.4,
+  checks `tools/composer.phar` against its published sha256 on every run and stops on a mismatch, and requires
+  `nextcloud/openapi-extractor` v1.9.1. `openapi.json` regenerates unchanged.
+
 ## [0.14.0] - 2026-12-08
 
 ### Changed
