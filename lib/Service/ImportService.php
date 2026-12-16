@@ -479,7 +479,7 @@ class ImportService {
 
 	/**
 	 * The status stage and decision derive a judged row from: a row the
-	 * importación will not touch (skipped) is staged whatever a pending
+	 * import will not touch (skipped) is staged whatever a pending
 	 * vocabulary key still owes — it takes no decisions and no writes.
 	 *
 	 * @param array<string, mixed> $pending
