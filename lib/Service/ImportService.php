@@ -276,9 +276,9 @@ class ImportService {
 
 		// The decision settles vocabulary, never cells: the validation at
 		// stage time still holds, and what moves is the triage (nothing
-		// pending) and the disposition, re-derived against the record as it
-		// stands NOW — a medication retired between the upload and the
-		// decision reads skipped here, not at the apply.
+		// pending or a skipped row) and the disposition, re-derived against
+		// the record as it stands NOW — a medication retired between the
+		// upload and the decision reads skipped here, not at the apply.
 		$pending = $payload['pending'] ?? [];
 		// ONE record, not the vademécum (L2-08): a 400-row planilla with 30
 		// vocabulary decisions re-read every medication — live, retired and
@@ -315,7 +315,7 @@ class ImportService {
 
 		$row->setPayload((string)json_encode($payload, JSON_UNESCAPED_UNICODE));
 		$row->setDisposition($disposition);
-		$row->setStatus($pending === [] ? 'staged' : 'unresolved-vocabulary');
+		$row->setStatus($this->statusFor($disposition, $pending));
 		$row->setNotes($disposition === 'skipped'
 			? 'el registro está retirado: la importación no lo toca'
 			: $this->pendingNotes($pending));
@@ -465,7 +465,7 @@ class ImportService {
 			$disposition = $this->differs($stored, $this->derivedInput($payload)) ? 'update' : 'unchanged';
 		}
 
-		$status = ($disposition === 'skipped' || $pending === []) ? 'staged' : 'unresolved-vocabulary';
+		$status = $this->statusFor($disposition, $pending);
 
 		return [
 			'payload' => $payload,
@@ -475,6 +475,17 @@ class ImportService {
 				? 'el registro está retirado: la importación no lo toca'
 				: $this->pendingNotes($pending),
 		];
+	}
+
+	/**
+	 * The status stage and decision derive a judged row from: a row the
+	 * importación will not touch (skipped) is staged whatever a pending
+	 * vocabulary key still owes — it takes no decisions and no writes.
+	 *
+	 * @param array<string, mixed> $pending
+	 */
+	private function statusFor(string $disposition, array $pending): string {
+		return ($disposition === 'skipped' || $pending === []) ? 'staged' : 'unresolved-vocabulary';
 	}
 
 	/**

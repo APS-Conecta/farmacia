@@ -18,6 +18,9 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **A row a decision re-derives as skipped reads staged, as at stage time** (#68): a partial decision on a row
+  whose medication was retired after the upload left the lote behind an `unresolved-vocabulary` row nothing could
+  clear — only «Descartar» freed it; `judge()` and `decide()` now share one status rule, `statusFor()`.
 - **`scripts/openapi.sh` runs only the pinned Composer and extractor** (#117): it downloaded whatever
   `composer-stable.phar` was that day and ran it unchecked, inside CI's smoke too. It now fetches Composer 2.11.4,
   checks `tools/composer.phar` against its published sha256 on every run and stops on a mismatch, and requires
