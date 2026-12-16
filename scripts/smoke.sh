@@ -16,7 +16,8 @@
 #   - the contract refuses what it cannot understand (400 gestación, 404
 #     categoría) rather than answering 200-empty
 #   - the icon serves, the .htaccess holes stay shut, the bundle builds, and
-#     openapi.json regenerates without drift
+#     openapi.json regenerates without drift, from a composer.phar that must be
+#     the pinned build
 #
 # Output of every command is captured before it is matched, never piped into
 # `grep -q` (epi's SIGPIPE lesson), and every curl carries --max-time — nothing
@@ -233,6 +234,19 @@ if scripts/openapi.sh >/dev/null 2>&1; then
 		fail "openapi.json drifted from ApiController — run scripts/openapi.sh and commit the result"
 		printf '%s\n' "$drift" | sed 's/^/        /'
 	fi
+	# A composer.phar already in tools/ that is not the pinned build stops the
+	# script before anything runs it (#117). Swapped inside the container: root
+	# owns tools/ there. The pinned one is put back either way.
+	docker exec -u root -w "/var/www/html/custom_apps/$APP" "$CONTAINER" \
+		sh -c 'cp tools/composer.phar /tmp/composer.phar.pinned && printf x >> tools/composer.phar'
+	if refused="$(scripts/openapi.sh 2>&1)"; then
+		fail "scripts/openapi.sh ran with a composer.phar that is not the pinned build"
+	else
+		expect "$refused" "sha256" "scripts/openapi.sh refuses a composer.phar that is not the pinned build" \
+			"scripts/openapi.sh failed, but not on the composer.phar checksum"
+	fi
+	docker exec -u root -w "/var/www/html/custom_apps/$APP" "$CONTAINER" \
+		mv /tmp/composer.phar.pinned tools/composer.phar
 else
 	fail "scripts/openapi.sh did not run — the extractor needs the instance up (and, on a first run, the network); a contract that cannot regenerate cannot be checked"
 fi
