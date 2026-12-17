@@ -789,6 +789,23 @@ final class ImportServiceTest extends TestCase {
 		}
 	}
 
+	public function testANonUtf8ActorIsRefusedAndNoLoteIsInserted(): void {
+		$this->wire();
+		$this->medications->method('findAll')->willReturn([]);
+		$this->medications->method('findRetired')->willReturn([]);
+		$this->csv->method('read')->willReturn([self::readRow(2, self::fullCells('F-009'))]);
+		$this->batches->expects(self::never())->method('insert');
+		$actor = "Mar\xEDa";
+		self::assertFalse(mb_check_encoding($actor, 'UTF-8'), 'the fixture is Latin-1, not valid UTF-8');
+
+		try {
+			$this->service->stage('csv', 'planilla.csv', $actor);
+			self::fail('an actor that is not valid UTF-8 must be refused before a lote is staged');
+		} catch (InvalidImportException $e) {
+			self::assertSame('El actor debe ser texto UTF-8 válido.', $e->getMessage());
+		}
+	}
+
 	public function testASixtyFourCharacterAccentedActorStagesAsGiven(): void {
 		$this->wire();
 		$this->medications->method('findAll')->willReturn([]);
@@ -812,6 +829,20 @@ final class ImportServiceTest extends TestCase {
 		$doc = $this->service->stage('csv', 'planilla.csv', null);
 
 		self::assertNull($doc['batch']['actor'], 'a null actor records that nobody was behind the run');
+	}
+
+	public function testANonUtf8FileNameStagesScrubbed(): void {
+		$this->wire();
+		$this->medications->method('findAll')->willReturn([]);
+		$this->medications->method('findRetired')->willReturn([]);
+		$this->csv->method('read')->willReturn([self::readRow(2, self::fullCells('F-009'))]);
+		$filename = "planilla_a\xF1o.csv";
+		self::assertFalse(mb_check_encoding($filename, 'UTF-8'), 'the fixture is Latin-1, not valid UTF-8');
+
+		$doc = $this->service->stage('csv', $filename, 'occ');
+
+		self::assertSame('occ', $doc['batch']['actor'], 'the command\'s default actor stages exactly as given');
+		self::assertSame('planilla_a?o.csv', $doc['batch']['originalFilename'], 'the lote\'s file-name label is scrubbed to valid UTF-8 on every supported PHP version');
 	}
 
 	/** A staged batch, as the review reopens it. */
