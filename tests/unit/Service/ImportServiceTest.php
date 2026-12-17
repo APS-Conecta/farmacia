@@ -147,6 +147,17 @@ final class ImportServiceTest extends TestCase {
 		$this->abastece->method('forIds')->willReturn([(int)$medication->getId() => $abastece]);
 	}
 
+	/** A stored record a fullCells row matches cell for cell: the sí/no cells are the only ones that can move the disposition. */
+	private function wireMatchingStored(): Medication {
+		$stored = self::medication('F-001');
+		$stored->setProducto('Producto de prueba');
+		$stored->setFarmaco('paracetamol');
+		$stored->setMg('500');
+		$stored->setFdaEmbarazo('B');
+		$this->wireStored($stored, [17], ['Solo receta retenida'], [7, 8]);
+		return $stored;
+	}
+
 	/** One planilla row, as the reader hands it over. */
 	private static function readRow(int $line, array $cells): array {
 		return ['line' => $line, 'cells' => $cells];
@@ -204,12 +215,7 @@ final class ImportServiceTest extends TestCase {
 
 	public function testAMatchingStoredMedicationStagesAsUnchanged(): void {
 		$this->wire();
-		$stored = self::medication('F-001');
-		$stored->setProducto('Producto de prueba');
-		$stored->setFarmaco('paracetamol');
-		$stored->setMg('500');
-		$stored->setFdaEmbarazo('B');
-		$this->wireStored($stored, [17], ['Solo receta retenida'], [7, 8]);
+		$stored = $this->wireMatchingStored();
 
 		$cells = self::fullCells('F-001');
 		$cells['categoria'] = 'Otros';
@@ -301,6 +307,90 @@ final class ImportServiceTest extends TestCase {
 		self::assertSame('invalid', $doc['rows'][0]['status']);
 		self::assertStringContainsString('la celda FDA embarazo dice «Q»', (string)$doc['rows'][0]['notes']);
 		self::assertSame(1, $doc['batch']['unsupported']);
+	}
+
+	/** @return array<string, array{string, string}> a cell the one flag rule cannot read, and the sí/no column it sits in */
+	public static function misreadFlagCells(): array {
+		return [
+			'?' => ['?', 'riesgoColinergicoAm'],
+			'-' => ['-', 'trazador'],
+			'¿?' => ['¿?', 'riesgoColinergicoAm'],
+			'Sí.' => ['Sí.', 'trazador'],
+			'¿Sí?' => ['¿Sí?', 'riesgoColinergicoAm'],
+		];
+	}
+
+	/**
+	 * The clinical-safety worst case: a Trazador or Riesgo colinérgico AM
+	 * cell the one flag rule cannot read — a «?» a pharmacist meant as
+	 * unsure, a «-» as no data, a yes with punctuation around it — stages the
+	 * review's own sentence and never an update, or applying the lote would
+	 * store No and clear the stored Sí the cell did not say. The apply's skip
+	 * of an unsupported row is pinned by ApplyServiceTest's
+	 * testApplyLeavesTheRowsThatNeverLandAlone.
+	 * @dataProvider misreadFlagCells
+	 */
+	public function testAMisreadFlagCellStagesTheSentenceSoTheLoteNeverClearsAStoredSi(string $cell, string $key): void {
+		$this->wire();
+		// The stored Sí sits exactly in the column the row misreads, so the
+		// flag cell is the only thing that can move the disposition.
+		$stored = $this->wireMatchingStored();
+		$stored->setTrazador($key === 'trazador');
+		$stored->setRiesgoColinergicoAm($key === 'riesgoColinergicoAm');
+		$cells = self::fullCells('F-001');
+		$cells['categoria'] = 'Otros';
+		$cells[$key] = $cell;
+		$this->csv->method('read')->willReturn([self::readRow(2, $cells)]);
+
+		$doc = $this->service->stage('csv', 'planilla.csv', null);
+
+		$column = $key === 'trazador' ? 'Trazador' : 'Riesgo colinérgico AM';
+		self::assertSame('unsupported', $doc['rows'][0]['disposition'], 'a cell the flag rule cannot read never lands as an update');
+		self::assertSame('invalid', $doc['rows'][0]['status']);
+		self::assertSame(
+			sprintf('la celda %s dice «%s»: escribe Sí o No', $column, $cell),
+			(string)$doc['rows'][0]['notes'],
+		);
+		self::assertSame(1, $doc['batch']['unsupported']);
+	}
+
+	/** @return array<string, array{string, bool}> a cell a clinic types, and the flag the one rule reads it as */
+	public static function planillaFlagSpellings(): array {
+		return [
+			'Sí' => ['Sí', true],
+			'SI' => ['SI', true],
+			'padded sí' => [' sí ', true],
+			'1' => ['1', true],
+			'true' => ['true', true],
+			'No' => ['No', false],
+			'no' => ['no', false],
+			'0' => ['0', false],
+			'false' => ['false', false],
+			'empty is no' => ['', false],
+		];
+	}
+
+	/**
+	 * The planilla's sí/no cells read the one flag rule the OCS writes read
+	 * (MedicationService::flag): a cell a clinic types the way the API
+	 * accepts it stages without a word and means the flag it would mean over
+	 * OCS — the stored record carries the opposite flag, so the disposition
+	 * is an update exactly when the cell reads as the flag.
+	 * @dataProvider planillaFlagSpellings
+	 */
+	public function testAFlagCellMeansTheFlagItReadsThroughTheOneRule(string $cell, bool $flag): void {
+		$this->wire();
+		$stored = $this->wireMatchingStored();
+		$stored->setTrazador(!$flag);
+		$cells = self::fullCells('F-001');
+		$cells['categoria'] = 'Otros';
+		$cells['trazador'] = $cell;
+		$this->csv->method('read')->willReturn([self::readRow(2, $cells)]);
+
+		$doc = $this->service->stage('csv', 'planilla.csv', null);
+
+		self::assertNull($doc['rows'][0]['notes']);
+		self::assertSame('update', $doc['rows'][0]['disposition'], 'the cell reads as the flag, against the stored opposite');
 	}
 
 	public function testAGesCellBeyondTheColumnStagesInvalidAndTheRestStillStage(): void {

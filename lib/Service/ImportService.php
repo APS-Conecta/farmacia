@@ -369,14 +369,12 @@ class ImportService {
 			}
 		}
 
-		// The sí/no cells, folded with the repo's own rule so «Sí», «SI» and
-		// «si» are one answer and anything else is a sentence, not a guess.
+		// The sí/no cells, read with the one flag rule every door reads
+		// (MedicationService::flag) so «Sí», «SI» and «1» are one answer and a
+		// cell the rule cannot spell — a «?» a pharmacist meant as unsure, a
+		// «-» as no data — is a sentence, not a guess.
 		foreach (['trazador' => 'Trazador', 'riesgoColinergicoAm' => 'Riesgo colinérgico AM'] as $key => $column) {
-			if (!array_key_exists($key, $payload)) {
-				continue;
-			}
-			$folded = VocabularyService::slugFor((string)$payload[$key]);
-			if ($folded !== '' && $folded !== 'si' && $folded !== 'no') {
+			if (array_key_exists($key, $payload) && MedicationService::flag($payload[$key]) === null) {
 				$problems[] = sprintf('la celda %s dice «%s»: escribe Sí o No', $column, (string)$payload[$key]);
 			}
 		}
@@ -676,11 +674,12 @@ class ImportService {
 			}
 		}
 
-		if (array_key_exists('trazador', $payload)) {
-			$input['trazador'] = VocabularyService::slugFor((string)$payload['trazador']) === 'si';
-		}
-		if (array_key_exists('riesgoColinergicoAm', $payload)) {
-			$input['riesgoColinergicoAm'] = VocabularyService::slugFor((string)$payload['riesgoColinergicoAm']) === 'si';
+		foreach (['trazador', 'riesgoColinergicoAm'] as $key) {
+			// The stage refused a cell the flag rule cannot read, so this
+			// derivation only ever meets a cell that read as a flag.
+			if (array_key_exists($key, $payload)) {
+				$input[$key] = MedicationService::flag($payload[$key]) ?? false;
+			}
 		}
 		if (array_key_exists('fdaEmbarazo', $payload)) {
 			$input['fdaEmbarazo'] = strtoupper(trim((string)$payload['fdaEmbarazo'])) ?: null;
