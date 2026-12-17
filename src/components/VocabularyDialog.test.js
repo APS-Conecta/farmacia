@@ -29,6 +29,11 @@ async function openRename() {
 	await nextTick()
 }
 
+// NcDialog teleports into the document: unmount here so a failing test
+// cannot leave its DOM for the next one to query.
+let wrapper
+afterEach(() => wrapper?.unmount())
+
 describe('VocabularyDialog rename (L2-20)', () => {
 	it('keeps the field open and the typed label when the write is refused', async () => {
 		const wrapper = dialog()
@@ -89,11 +94,6 @@ describe('VocabularyDialog rename (L2-20)', () => {
 })
 
 describe('VocabularyDialog landed writes', () => {
-	// NcDialog teleports into the document: unmount here so a failing test
-	// cannot leave its DOM for the next one to query.
-	let wrapper
-	afterEach(() => wrapper.unmount())
-
 	it('keeps unsent adder text when a rename lands', async () => {
 		wrapper = dialog()
 		wrapper.vm.newLabel = 'Antihipertensivos'
@@ -175,11 +175,6 @@ describe('VocabularyDialog landed writes', () => {
 })
 
 describe('VocabularyDialog busy writes (#71)', () => {
-	// NcDialog teleports into the document: unmount here so a failing test
-	// cannot leave its DOM for the next one to query.
-	let wrapper
-	afterEach(() => wrapper.unmount())
-
 	/** The button the teleported dialog shows, by its text. */
 	function buttonInDialog(text) {
 		return [...document.querySelectorAll('button')]
