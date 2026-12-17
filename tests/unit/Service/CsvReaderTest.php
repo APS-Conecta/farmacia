@@ -81,6 +81,12 @@ final class CsvReaderTest extends TestCase {
 		self::assertSame('Cardiovasculares', $rows[0]['cells']['categoria']);
 	}
 
+	public function testALoneAjusteRenalERCHeadingStillReadsTheField(): void {
+		$rows = $this->reader->read("Código;Ajuste renal ERC\nF-001;Evitar si TFG < 30\n");
+
+		self::assertSame('Evitar si TFG < 30', $rows[0]['cells']['ajusteRenal']);
+	}
+
 	public function testTwoHeadingsForOneFieldAreRefusedNamingBoth(): void {
 		$this->expectException(InvalidImportException::class);
 		$this->expectExceptionMessage('Las columnas «Fármaco» y «Fármaco (DCI)» son el mismo campo; deja solo una.');
