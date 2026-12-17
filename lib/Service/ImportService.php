@@ -408,7 +408,13 @@ class ImportService {
 			$slug = VocabularyService::slugFor((string)$payload['categoria']);
 			$categoryId = $slug === '' ? null : ($categories[$slug] ?? null);
 			if ($categoryId === null) {
-				$pending['categoria'] = (string)$payload['categoria'];
+				// A cell blank after trim carries no Categoría terapéutica, the
+				// same as a missing column: one representation for "no category",
+				// so the review never names an empty label as a category that
+				// does not exist.
+				$pending['categoria'] = trim((string)$payload['categoria']) === ''
+					? null
+					: (string)$payload['categoria'];
 			}
 		} elseif ($stored === null) {
 			// A new record whose row carries no Categoría cannot be created
@@ -532,7 +538,7 @@ class ImportService {
 		if (array_key_exists('categoria', $pending)) {
 			$notes[] = $pending['categoria'] !== null
 				? sprintf('la categoría «%s» no existe: declárala en la revisión', (string)$pending['categoria'])
-				: 'la fila es nueva y no trae Categoría: declárala en la revisión';
+				: 'la fila no trae Categoría: declárala en la revisión';
 		}
 
 		if (array_key_exists('abastece', $pending)) {

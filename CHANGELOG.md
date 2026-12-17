@@ -23,6 +23,10 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
   `RoundTripTest` cases right after the smoke (the empty-arsenal canary among them). The trap now
   deletes that row and its `ges`/`restriction`/`abastece` children, keyed by the run's código, on
   every exit path; the checks that read the row run before the trap.
+- **The import dialog's picked-file hint never rounds a non-empty planilla down to `0 KB`** (#83):
+  the size rounded to the nearest kilobyte, so a planilla under 512 bytes — a CSV holding a single
+  medicamento — showed `planilla.csv · 0 KB`, the same hint an empty file gets. The hint rounds up
+  (`Math.ceil`): a non-empty file shows at least `1 KB`, and only an empty file shows `0 KB`.
 - **A planilla with two headings for one field is refused instead of letting the later column win** (#79): the
   reader folds several heading spellings onto one payload key («Fármaco»/«Fármaco (DCI)», «Riesgo
   colinérgico»/«Riesgo colinérgico AM», «Ajuste renal»/«Ajuste renal ERC», «Categoría»/«Categoría
@@ -32,6 +36,13 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
   file at heading time, before any row is read or staged, with «Las columnas «Fármaco» y «Fármaco
   (DCI)» son el mismo campo; deja solo una.», naming both headings as the file spells them; a planilla
   with one heading per field reads exactly as before.
+- **An empty Categoría cell stages the row as owing its category decision, not as a category that does not exist** (#78):
+  the staging judge recorded a cell blank after trim in the pending map as the empty label, so both a stored and a new
+  código got the review note «la categoría «» no existe: declárala en la revisión» — a false sentence: the row carries no
+  Categoría, it does not name one the vocabulary lacks. A blank cell is recorded like a missing Categoría column (one
+  representation for «no category»: the pending `categoria` is `null`), and the note for both says «la fila no trae
+  Categoría: declárala en la revisión»; a non-empty label that folds to no known category keeps its own «no existe»
+  sentence.
 - **A multi-value cell over the write's list cap stages invalid instead of failing the whole lote at
   Aplicar** (#77): the staging judge checked each GES number's range and the single-value cells'
   widths but never counted a cell's values, so a GES or Restricciones cell holding 201 distinct

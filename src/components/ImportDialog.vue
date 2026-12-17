@@ -48,8 +48,9 @@
 						@cancel="pick">
 				</label>
 
+				<!-- Ceil, not round: a non-empty planilla must never show the empty file's 0 KB. -->
 				<p v-if="file !== null" class="import-dialog__hint">
-					{{ file.name }} · {{ Math.round(file.size / 1024) }} KB
+					{{ file.name }} · {{ Math.ceil(file.size / 1024) }} KB
 				</p>
 
 				<NcButton
