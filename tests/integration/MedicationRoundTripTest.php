@@ -147,12 +147,18 @@ final class MedicationRoundTripTest extends IntegrationTestCase {
 		} catch (InvalidMedicationException $e) {
 			self::assertSame($sentence, $e->getMessage());
 		} finally {
-			// Guard, not the red proof: create() already writes inside a
-			// transaction, so a refusal must leave no row behind.
-			$leaked = array_values(array_filter($this->service->listAll(), static fn ($r): bool => $r['codigo'] === 'Array' || $r['codigo'] === 'F-201'));
-			$this->created = array_merge($this->created, array_column($leaked, 'id'));
-			self::assertSame([], $leaked, 'a refused create must write nothing');
+			$this->assertRefusedCreateWritesNothing('Array', 'F-201');
 		}
+	}
+
+	/**
+	 * Guard, not the red proof: create() already writes inside a
+	 * transaction, so a refusal must leave no row behind.
+	 */
+	private function assertRefusedCreateWritesNothing(string ...$codigos): void {
+		$leaked = array_values(array_filter($this->service->listAll(), static fn ($r): bool => in_array($r['codigo'], $codigos, true)));
+		$this->created = array_merge($this->created, array_column($leaked, 'id'));
+		self::assertSame([], $leaked, 'a refused create must write nothing');
 	}
 
 	/** @return array<string, array{string, string}> field, the refusal sentence naming it */
@@ -358,11 +364,7 @@ final class MedicationRoundTripTest extends IntegrationTestCase {
 				'ges' => [$number],
 			]);
 		} finally {
-			// Guard, not the red proof: create() already writes inside a
-			// transaction, so a refusal must leave no row behind.
-			$leaked = array_values(array_filter($this->service->listAll(), static fn ($r): bool => $r['codigo'] === 'F-115'));
-			$this->created = array_merge($this->created, array_column($leaked, 'id'));
-			self::assertSame([], $leaked, 'a refused create must write nothing');
+			$this->assertRefusedCreateWritesNothing('F-115');
 		}
 	}
 
