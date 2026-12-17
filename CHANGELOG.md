@@ -24,6 +24,10 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
   GES number or a Restricción the person never typed for that medicamento. The draft itself now carries the sidebar's
   mount key: `draftFrom()` keys a stored record by its id (retire and restore still patch in place, #46), and each
   `blankDraft()` keys itself apart.
+- **Renaming a vocabulary word to a label with no letter or number is refused, like adding** (#74): the
+  import resolves a word by the fold of its label, so a label that folds to nothing would name no word on
+  the way back — `VocabularyService::cleanLabel()` throws «El nombre necesita alguna letra o algún
+  número.», which `addWord()` and `renameWord()` both meet.
 - **Removing a Categoría terapéutica or a Canal de abastece no longer races a concurrent Medicamento
   save** (#70): the save checked its `categoryId` and `abastece` ids with plain reads before its write
   transaction opened, and the remove's count-and-delete transaction took no lock, so the two could
