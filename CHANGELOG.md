@@ -18,6 +18,13 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **Every reload the app makes keeps the lente, search and Ver retirados** (#94): the reloads
+  after a successful «Aplicar», after a «Deshacer» closed with «Cerrar», and for a «Deshacer»
+  answer that lands after «Cerrar» reloaded with nothing kept, so the page came back on Arsenal
+  Farmacológico with an empty search and Ver retirados off, whatever the person was looking at —
+  only the focus-reload (#42) kept the view. All of them go through one app-root reload that
+  saves the tab's view first (keepView): the kept view stays per tab, used once, and a storage
+  failure still means the default view and never blocks the reload.
 - **A Planilla cell the sí/no rule cannot read stages the sentence, not a stored No** (#89): the
   Trazador and Riesgo colinérgico AM cells were read with the vocabulary slug rule, which strips
   every character from «?» and «-», so a cell a pharmacist meant as unsure or as no data read as a
