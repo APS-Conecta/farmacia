@@ -18,6 +18,10 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **The import dialog's picked-file hint never rounds a non-empty planilla down to `0 KB`** (#83):
+  the size rounded to the nearest kilobyte, so a planilla under 512 bytes — a CSV holding a single
+  medicamento — showed `planilla.csv · 0 KB`, the same hint an empty file gets. The hint rounds up
+  (`Math.ceil`): a non-empty file shows at least `1 KB`, and only an empty file shows `0 KB`.
 - **`occ farmacia:import` refuses a blank `--actor` instead of staging a lote with no author** (#81):
   `--actor=` and `--actor "   "` staged a batch whose author was the empty string (or the spaces
   themselves), and the command still answered «Lote #N en revisión — …» and exited 0.
