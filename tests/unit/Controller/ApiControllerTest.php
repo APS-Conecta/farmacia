@@ -34,6 +34,7 @@ final class ApiControllerTest extends TestCase {
 	private LoggerInterface&MockObject $logger;
 	private ApiController $controller;
 	private array $rows = self::ROWS;
+	private array $params = [];
 
 	/** Two rows and their two categories: the minimum a narrowing can disagree about. */
 	private const ROWS = [
@@ -48,7 +49,7 @@ final class ApiControllerTest extends TestCase {
 
 	protected function setUp(): void {
 		$request = $this->createStub(IRequest::class);
-		$request->method('getParams')->willReturn([]);
+		$request->method('getParams')->willReturnCallback(fn (): array => $this->params);
 
 		$this->medications = $this->createMock(MedicationService::class);
 		$this->medications->method('listAll')->willReturnCallback(fn (): array => $this->rows);
@@ -183,6 +184,22 @@ final class ApiControllerTest extends TestCase {
 
 		self::assertSame(Http::STATUS_UNPROCESSABLE_ENTITY, $refused->getStatus());
 		self::assertSame('El medicamento necesita un código.', $refused->getData()['message']);
+	}
+
+	public function testACodigoSentAsAnArrayIsRefusedNotCreated(): void {
+		// `codigo[]=X`, form-encoded: PHP's request parser hands the route
+		// `['codigo' => ['X']]`, and the service's refusal must reach the
+		// consumer as 422 with the sentence — never 201 with a stored «Array».
+		$this->params = ['codigo' => ['F-1'], 'producto' => 'Producto', 'categoryId' => 7];
+		$this->medications->method('create')->willReturnCallback(static function (array $input): array {
+			self::assertSame(['F-1'], $input['codigo'], 'the array the form parser built reaches the service unchanged');
+			throw new InvalidMedicationException('El código tiene que ser un texto.');
+		});
+
+		$refused = $this->controller->create();
+
+		self::assertSame(Http::STATUS_UNPROCESSABLE_ENTITY, $refused->getStatus());
+		self::assertSame('El código tiene que ser un texto.', $refused->getData()['message']);
 	}
 
 	public function testShowServesOneMedication(): void {
