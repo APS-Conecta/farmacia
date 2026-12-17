@@ -19,19 +19,20 @@ naturally with it.
 **Retiring sets a flag; nothing is ever deleted.**
 
 - `DELETE /medications/{id}` maps to `MedicationController::destroy()`
-  (`farmacia/lib/Controller/MedicationController.php:37-39`), which calls
-  `MedicationService::retire()` (`farmacia/lib/Service/MedicationService.php:160`) — never a
+  (`farmacia/lib/Controller/MedicationController.php`), which calls
+  `MedicationService::retire()` (`farmacia/lib/Service/MedicationService.php`) — never a
   mapper's `delete`. The `retired` column is a boolean on the record itself
-  (`farmacia/lib/Db/Medication.php:71`, typed at `:81`), and the children — GES, restrictions,
+  (`Medication::$retired` in `farmacia/lib/Db/Medication.php`), and the children — GES, restrictions,
   channels — stay exactly as they are.
-- `POST /medications/{id}/restore` (`farmacia/lib/Controller/MedicationController.php:42-44`,
-  `MedicationService::restore()` at `farmacia/lib/Service/MedicationService.php:169`) clears the
-  flag; the record returns with everything it had.
+- `POST /medications/{id}/restore` (`MedicationController::restore()` in
+  `farmacia/lib/Controller/MedicationController.php`, `MedicationService::restore()` in
+  `farmacia/lib/Service/MedicationService.php`) clears the flag; the record returns
+  with everything it had.
 - The import honours it: a planilla row for a retired record is judged `skipped` with the
   sentence «el registro está retirado: la importación no lo toca» — an import must not undo a
   local retirement. And the revert of an applied batch retires what that batch created, never
   deletes it, so «Ver retirados» offers everything back
-  (`farmacia/lib/Service/ApplyService.php:39-52`).
+  (the `ApplyService` docblock, `farmacia/lib/Service/ApplyService.php`).
 
 ## Consequences
 

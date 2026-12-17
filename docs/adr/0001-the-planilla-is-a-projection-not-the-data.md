@@ -21,7 +21,7 @@ narrowed copy quietly stopped being the record of truth.
 
 **The database is the source of truth; the planilla is a projection.** Concretely:
 
-- `ExportService::export()` (`farmacia/lib/Service/ExportService.php:29`) writes the whole live
+- `ExportService::export()` (`farmacia/lib/Service/ExportService.php`) writes the whole live
   arsenal through the one definition every consumer reads (`MedicationService::listAll`), the
   vocabulary labels the planilla speaks, and the writer's dialect. Nothing is filtered, because a
   narrowed copy would quietly stop being the vademécum. Retired records are deliberately absent —
@@ -29,8 +29,8 @@ narrowed copy quietly stopped being the record of truth.
 - `ImportService::stage()` writes no medication: it reads the file, resolves its words and judges
   every row (`create`, `update`, `unchanged`, `skipped`, `duplicate`, `unsupported`), storing the
   judgement in `farmacia_import` / `farmacia_import_row` with the file's hash, its actor and its
-  counters (`ImportBatch`, `farmacia/lib/Db/ImportBatch.php:59`).
-- `ApplyService::apply()` (`farmacia/lib/Service/ApplyService.php:63`) is the only place the
+  counters (`ImportBatch`, `farmacia/lib/Db/ImportBatch.php`).
+- `ApplyService::apply()` (`farmacia/lib/Service/ApplyService.php`) is the only place the
   medication tables move, in one transaction over the whole walk: a batch that fails at row 300
   rolls back to the review the person approved. `revert()` walks the same rows back, using the
   before-images captured at apply time, and is itself a batch (`reverts_id`).

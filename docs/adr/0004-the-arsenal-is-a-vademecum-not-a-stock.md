@@ -19,7 +19,7 @@ a reference quietly becomes a stock system nobody maintains.
 
 **The arsenal is a vademécum: no quantities, no expiry dates, no lots, no orders — and the
 schema says so.** `farmacia_medication`'s columns
-(`farmacia/lib/Migration/Version000100Date20260917000000.php:64-108`) are the reference's own:
+(`changeSchema()` in `farmacia/lib/Migration/Version000100Date20260917000000.php`) are the reference's own:
 `codigo`, `producto`, `farmaco`, `mg`, `presentacion`, `programa`, `trazador`, `indicacion`,
 `dosificacion`, `precauciones`, `observaciones`, `riesgo_colinergico_am`, `fda_embarazo`,
 `ajuste_renal`, `category_id`, `retired`, `updated_at`. There is no quantity column, no expiry

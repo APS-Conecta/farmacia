@@ -15,15 +15,15 @@ three places for the same medication to disagree with itself.
 
 **One dataset, three initial filters.** The three lenses are navigation items over one arsenal:
 
-- `farmacia/src/filters.js:4-8` states the rule in its own docblock: a lens is an initial filter.
-  `lensPredicate()` (`farmacia/src/filters.js:44`) is a pure predicate per lens — `arsenal`
+- `farmacia/src/filters.js` states the rule in its own docblock: a lens is an initial filter.
+  `lensPredicate()` (`farmacia/src/filters.js`) is a pure predicate per lens — `arsenal`
   keeps everything, `embarazo` keeps rows with an FDA category set, `renal` keeps rows with a
   renal adjustment set — and `filterMedications()` applies lens + search in one place so the list
   and any future count cannot drift apart.
-- `openLens()` (`farmacia/src/App.vue:313-319`) resets the whole filter object to
+- `openLens()` (`farmacia/src/App.vue`) resets the whole filter object to
   `{ lens: id, query: '' }`: choosing a lens is a fresh start, not a narrowing stacked on a
   forgotten search.
-- The retired screen deliberately ignores the lens (`listFor`, `farmacia/src/filters.js:78`):
+- The retired screen deliberately ignores the lens (`listFor`, `farmacia/src/filters.js`):
   it is a recovery screen, and a highlighted lens there would advertise a narrowing that never
   happened. The search does reach it — a query is someone saying what they are looking for.
 
