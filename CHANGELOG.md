@@ -18,6 +18,14 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **`api-update`'s description in `openapi.json` states the edit's payload rules** (#99): the
+  operation carried a one-line summary only, so a consumer that read it learned that an unsent
+  field is kept but not that a bare `ges=`, `restricciones=` or `abastece=` clears the stored
+  list. The description states the absent-key rule, the bare-list-key clear, the repeated
+  `key[]=…` encoding, the 422 refusals and the `trazador` / `riesgoColinergicoAm` yes/no
+  spellings; `api-create` keeps the rules a new record needs and drops the update-only clearing
+  clause. The spec is regenerated through `scripts/openapi.sh`, and `ApiContractTest` reads the
+  rules off the generated document.
 - **A repeated id in a bulk child read returns that medication's children once** (#93):
   `forIds()` on the GES, restricción and canal de abastece mappers split the medication ids in
   chunks of 1000 without removing duplicates, so a Medicamento whose id landed in two chunks read
