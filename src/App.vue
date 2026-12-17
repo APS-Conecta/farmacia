@@ -9,12 +9,14 @@
 
 		<template v-if="!stateFailed">
 			<NcAppNavigation aria-label="Farmacia">
+				<!-- A Lente is highlighted only over the live arsenal: the retired
+				     screen ignores it (ADR-0002), so none is highlighted there. -->
 				<NcAppNavigationList>
 					<NcAppNavigationItem
 						v-for="lens in lenses"
 						:key="lens.id"
 						:name="lens.name"
-						:active="filter.lens === lens.id"
+						:active="!showRetired && filter.lens === lens.id"
 						@click="openLens(lens.id)" />
 				</NcAppNavigationList>
 

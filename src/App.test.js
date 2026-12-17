@@ -24,8 +24,10 @@ vi.mock('@nextcloud/router', async (importOriginal) => ({
 	generateUrl: (path) => path,
 }))
 
-const A = { id: 1, codigo: 'F-001', producto: 'Amoxicilina', categoryId: 1, retired: false }
-const B = { id: 2, codigo: 'F-002', producto: 'Losartán', categoryId: 1, retired: false }
+// Amoxicilina carries an FDA category, Losartán does not: the embarazo
+// Lente narrows the arsenal to the row that has one (#73).
+const A = { id: 1, codigo: 'F-001', producto: 'Amoxicilina', categoryId: 1, fdaEmbarazo: 'C', retired: false }
+const B = { id: 2, codigo: 'F-002', producto: 'Losartán', categoryId: 1, fdaEmbarazo: null, retired: false }
 const C = { id: 3, codigo: 'F-003', producto: 'Clorfenamina', categoryId: 1, retired: true }
 
 const STATE = {
@@ -578,6 +580,12 @@ function navItems() {
 	return wrapper.findAllComponents({ name: 'NcAppNavigationItem' })
 }
 
+/** Picks a lente the way a person does: its navigation entry's link. */
+async function pickLens(name) {
+	const item = navItems().find((candidate) => candidate.props('name') === name)
+	await item.get('.app-navigation-entry-link').trigger('click')
+}
+
 /** What the person sees: the list's lente, search and Ver retirados, and the highlighted lente. */
 function view() {
 	const { filter, showRetired } = wrapper.getComponent(MedicationList).props()
@@ -613,8 +621,7 @@ describe('the focus-reload keeps the view (#42)', () => {
 	})
 
 	it('keeps the lente, search and Ver retirados across the focus-reload, once', async () => {
-		const embarazo = navItems().find((item) => item.props('name') === 'Fármacos en embarazo')
-		await embarazo.get('.app-navigation-entry-link').trigger('click')
+		await pickLens('Fármacos en embarazo')
 		wrapper.getComponent(MedicationList).vm.$emit('update:query', 'amoxi')
 		wrapper.getComponent(MedicationList).vm.$emit('update:showRetired', true)
 		returnToWindow()
@@ -622,6 +629,7 @@ describe('the focus-reload keeps the view (#42)', () => {
 
 		await remount()
 		expect(view()).toMatchObject({ lens: 'embarazo', query: 'amoxi', showRetired: true })
+		expect(view().active).toEqual([])
 		await remount()
 		expect(view()).toEqual(DEFAULTS)
 	})
@@ -658,6 +666,30 @@ describe('the focus-reload keeps the view (#42)', () => {
 		returnToWindow()
 		expect(reload).not.toHaveBeenCalled()
 		expect(window.sessionStorage.getItem(KEPT)).toBeNull()
+	})
+})
+
+describe('the lente highlight over the retired screen (#73)', () => {
+	it('no lente is highlighted while Ver retirados is on; both come back with Ver activos', async () => {
+		await pickLens('Fármacos en embarazo')
+		expect(view()).toEqual({ lens: 'embarazo', query: '', showRetired: false, active: ['Fármacos en embarazo'] })
+		expect(rowNames()).toEqual(['Amoxicilina'])
+
+		await click('Ver retirados')
+		expect(view()).toEqual({ lens: 'embarazo', query: '', showRetired: true, active: [] })
+		expect(rowNames()).toEqual(['Clorfenamina'])
+
+		await click('Ver activos')
+		expect(view()).toEqual({ lens: 'embarazo', query: '', showRetired: false, active: ['Fármacos en embarazo'] })
+		expect(rowNames()).toEqual(['Amoxicilina'])
+	})
+
+	it('picking a lente while Ver retirados is on returns to the active list, highlighted', async () => {
+		await pickLens('Fármacos en embarazo')
+		await click('Ver retirados')
+		await pickLens('Arsenal Farmacológico')
+		expect(view()).toEqual(DEFAULTS)
+		expect(rowNames()).toEqual(['Amoxicilina', 'Losartán'])
 	})
 })
 
