@@ -18,6 +18,11 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **The smoke removes the medication it created when it exits** (#85): its EXIT trap revoked the
+  throwaway token but kept the row, so on one instance the integration suite failed three
+  `RoundTripTest` cases right after the smoke (the empty-arsenal canary among them). The trap now
+  deletes that row and its `ges`/`restriction`/`abastece` children, keyed by the run's código, on
+  every exit path; the checks that read the row run before the trap.
 - **A planilla with two headings for one field is refused instead of letting the later column win** (#79): the
   reader folds several heading spellings onto one payload key («Fármaco»/«Fármaco (DCI)», «Riesgo
   colinérgico»/«Riesgo colinérgico AM», «Ajuste renal»/«Ajuste renal ERC», «Categoría»/«Categoría
