@@ -81,7 +81,7 @@
 			     Territory's NcNoteCard shape. -->
 				<NcNoteCard v-if="selectedIsRetired" type="warning">
 					Este registro está retirado: no aparece en el arsenal.
-					<NcButton variant="primary" :disabled="writing" @click="restore">
+					<NcButton variant="primary" :disabled="writeInFlight" @click="restore">
 						Restaurar
 					</NcButton>
 				</NcNoteCard>
@@ -90,7 +90,8 @@
 					:draft="draft"
 					:categories="categories"
 					:abastece="abastece"
-					:saving="writing"
+					:writing="writeInFlight"
+					:saving="saveInFlight"
 					:error="error"
 					:retired="selectedIsRetired"
 					@save="save"
@@ -254,8 +255,10 @@ export default {
 			// The draft IS the selection: one sidebar, one record, no
 			// selectedId to keep in step with it.
 			draft: null,
-			// One write at a time; the sidebar stays on its record while it flies.
-			writing: false,
+			// One write at a time; the sidebar stays on its record while it
+			// flies. The write in flight ('save', 'retire' or 'restore'), null
+			// when none is (#97).
+			writing: null,
 			error: '',
 			// The import review: one flag for the dialog, one document for
 			// the review half of it (null while picking), one list for the
@@ -304,6 +307,16 @@ export default {
 	computed: {
 		selectedIsRetired() {
 			return this.draft?.retired ?? false
+		},
+
+		/** A Medicamento write in flight, whichever of Guardar, Retirar and Restaurar it is. */
+		writeInFlight() {
+			return this.writing !== null
+		},
+
+		/** The write in flight is a Guardar: only a Guardar reads «Guardando…» (#97). */
+		saveInFlight() {
+			return this.writing === 'save'
 		},
 
 		/** Any initial-state key that failed its read (L2-22). */
@@ -453,12 +466,13 @@ export default {
 		 * @param root0.request
 		 * @param root0.label
 		 * @param root0.fallback
+		 * @param root0.kind
 		 */
-		async writeMedication({ request, label, fallback }) {
+		async writeMedication({ request, label, fallback, kind }) {
 			if (this.writing) {
 				return
 			}
-			this.writing = true
+			this.writing = kind
 			this.error = ''
 
 			try {
@@ -474,7 +488,7 @@ export default {
 					this.draft = draftFrom(data)
 				}
 			} finally {
-				this.writing = false
+				this.writing = null
 			}
 		},
 
@@ -489,6 +503,7 @@ export default {
 						),
 				label: 'could not save the medication',
 				fallback: 'No se pudo guardar. Revisa la conexión e inténtalo de nuevo.',
+				kind: 'save',
 			})
 		},
 
@@ -497,6 +512,7 @@ export default {
 				request: () => axios.delete(generateUrl(`/apps/farmacia/medications/${this.draft.id}`)),
 				label: 'could not retire the medication',
 				fallback: 'No se pudo retirar. Revisa la conexión e inténtalo de nuevo.',
+				kind: 'retire',
 			})
 		},
 
@@ -505,6 +521,7 @@ export default {
 				request: () => axios.post(generateUrl(`/apps/farmacia/medications/${this.draft.id}/restore`)),
 				label: 'could not restore the medication',
 				fallback: 'No se pudo restaurar. Revisa la conexión e inténtalo de nuevo.',
+				kind: 'restore',
 			})
 		},
 

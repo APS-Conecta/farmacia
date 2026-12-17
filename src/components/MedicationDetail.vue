@@ -16,7 +16,7 @@
 			Guardar. Restaurar lives in the NcNoteCard above this component.
 		-->
 		<div v-if="!retired" class="medication-detail__actions">
-			<NcButton variant="primary" :disabled="saving" type="submit">
+			<NcButton variant="primary" :disabled="writing" type="submit">
 				{{ saving ? 'Guardando…' : 'Guardar' }}
 			</NcButton>
 
@@ -36,7 +36,7 @@
 						Se retira del arsenal y de la lista. No se borra: conserva sus
 						datos y se puede restaurar.
 					</p>
-					<NcButton variant="error" :disabled="saving" @click="$emit('retire')">
+					<NcButton variant="error" :disabled="writing" @click="$emit('retire')">
 						Retirar
 					</NcButton>
 					<NcButton variant="tertiary" @click="confirmingRetire = false">
@@ -240,6 +240,11 @@ export default {
 		categories: { type: Array, required: true },
 		abastece: { type: Array, required: true },
 		retired: { type: Boolean, default: false },
+		// Any Medicamento write in flight, whichever of Guardar, Retirar and
+		// Restaurar it is: Guardar and the armed Retirar wait for it.
+		writing: { type: Boolean, default: false },
+		// A Guardar is the write in flight: only it reads «Guardando…», so a
+		// Retirar in flight must not promise a save that is not happening (#97).
 		saving: { type: Boolean, default: false },
 		error: { type: String, default: '' },
 	},
