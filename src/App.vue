@@ -276,6 +276,11 @@ export default {
 			// The vocabulary editor: 'categories' | 'abastece' | null.
 			vocabulary: null,
 			vocabularyError: '',
+			// The live opening of the dialog: openVocabulary ends the previous
+			// one (a reopen is a new dialog, even of the same vocabulary), and a
+			// write captures the opening it flies for, so a refusal that lands
+			// after that opening ended shows nowhere — only the log line stays.
+			vocabularyOpening: 0,
 			// One vocabulary write at a time, `writing`'s doctrine: the `busy` prop.
 			vocabularyBusy: false,
 			// Whether the window has left since mount — the focus-reload's
@@ -729,6 +734,7 @@ export default {
 		},
 
 		openVocabulary(which) {
+			this.vocabularyOpening += 1
 			this.vocabulary = which
 			this.vocabularyError = ''
 		},
@@ -778,8 +784,10 @@ export default {
 				return
 			}
 			this.vocabularyBusy = true
-			// Fixed at send time: the same tick in which wordUrl() builds the endpoint.
+			// Fixed at send time: the same tick in which wordUrl() builds the
+			// endpoint, and the dialog opening this write flies for.
 			const which = this.vocabulary
+			const opening = this.vocabularyOpening
 			this.vocabularyError = ''
 
 			try {
@@ -788,7 +796,7 @@ export default {
 					label: 'could not write the vocabulary',
 					onError: 'vocabularyError',
 					fallback: 'No se pudo guardar. Revisa la conexión e inténtalo de nuevo.',
-					isCurrent: () => this.vocabulary === which,
+					isCurrent: () => this.vocabulary === which && this.vocabularyOpening === opening,
 				})
 
 				if (data !== null) {
