@@ -23,6 +23,12 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
   reading as a refusal of text the person had not sent. A refusal from an ended opening is dropped
   (the log line stays) and a reopened dialog starts with no error; a late answer still replaces
   the list of the vocabulary it was sent for.
+- **The `openapi.json` description of `GET /api/v1/medicamentos` reads `no medications`, not
+  `no * medications`** (#84): the `ApiController::index()` docblock split the quoted phrase
+  across two lines, and the OpenAPI generator joins a split with the continuation line's
+  leading ` * `. The docblock is reflowed with its wording unchanged, the spec regenerated
+  through `scripts/openapi.sh`, and `ApiContractTest` walks every string value of the spec
+  and fails on any docblock continuation marker.
 - **The smoke removes the medication it created when it exits** (#85): its EXIT trap revoked the
   throwaway token but kept the row, so on one instance the integration suite failed three
   `RoundTripTest` cases right after the smoke (the empty-arsenal canary among them). The trap now
@@ -32,6 +38,12 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
   the size rounded to the nearest kilobyte, so a planilla under 512 bytes — a CSV holding a single
   medicamento — showed `planilla.csv · 0 KB`, the same hint an empty file gets. The hint rounds up
   (`Math.ceil`): a non-empty file shows at least `1 KB`, and only an empty file shows `0 KB`.
+- **`occ farmacia:import` refuses a blank `--actor` instead of staging a lote with no author** (#81):
+  `--actor=` and `--actor "   "` staged a batch whose author was the empty string (or the spaces
+  themselves), and the command still answered «Lote #N en revisión — …» and exited 0.
+  `ImportService::stage()` refuses a non-null actor that is empty after trim with «El actor no
+  puede quedar en blanco.», beside the 64-character limit and before the batch or any row is
+  inserted; a null actor (the browser upload) and every non-blank actor stage exactly as before.
 - **A planilla with two headings for one field is refused instead of letting the later column win** (#79): the
   reader folds several heading spellings onto one payload key («Fármaco»/«Fármaco (DCI)», «Riesgo
   colinérgico»/«Riesgo colinérgico AM», «Ajuste renal»/«Ajuste renal ERC», «Categoría»/«Categoría

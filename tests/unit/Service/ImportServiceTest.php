@@ -768,6 +768,27 @@ final class ImportServiceTest extends TestCase {
 		}
 	}
 
+	/** @return array<string, array{string}> the actors that name no person: an empty string and one of spaces */
+	public static function blankActors(): array {
+		return ['empty' => [''], 'spaces' => ['   ']];
+	}
+
+	/** @dataProvider blankActors */
+	public function testABlankActorIsRefusedAndNoLoteIsInserted(string $actor): void {
+		$this->wire();
+		$this->medications->method('findAll')->willReturn([]);
+		$this->medications->method('findRetired')->willReturn([]);
+		$this->csv->method('read')->willReturn([self::readRow(2, self::fullCells('F-009'))]);
+		$this->batches->expects(self::never())->method('insert');
+
+		try {
+			$this->service->stage('csv', 'planilla.csv', $actor);
+			self::fail('a blank actor must be refused before a lote is staged');
+		} catch (InvalidImportException $e) {
+			self::assertSame('El actor no puede quedar en blanco.', $e->getMessage());
+		}
+	}
+
 	public function testASixtyFourCharacterAccentedActorStagesAsGiven(): void {
 		$this->wire();
 		$this->medications->method('findAll')->willReturn([]);
@@ -780,6 +801,17 @@ final class ImportServiceTest extends TestCase {
 		$doc = $this->service->stage('csv', 'planilla.csv', $actor);
 
 		self::assertSame($actor, $doc['batch']['actor']);
+	}
+
+	public function testANullActorStagesALoteWithNoAuthor(): void {
+		$this->wire();
+		$this->medications->method('findAll')->willReturn([]);
+		$this->medications->method('findRetired')->willReturn([]);
+		$this->csv->method('read')->willReturn([self::readRow(2, self::fullCells('F-009'))]);
+
+		$doc = $this->service->stage('csv', 'planilla.csv', null);
+
+		self::assertNull($doc['batch']['actor'], 'a null actor records that nobody was behind the run');
 	}
 
 	/** A staged batch, as the review reopens it. */
