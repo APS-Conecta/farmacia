@@ -23,6 +23,12 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
   reading as a refusal of text the person had not sent. A refusal from an ended opening is dropped
   (the log line stays) and a reopened dialog starts with no error; a late answer still replaces
   the list of the vocabulary it was sent for.
+- **A repeated id in a bulk child read returns that medication's children once** (#93):
+  `forIds()` on the GES, restricción and canal de abastece mappers split the medication ids in
+  chunks of 1000 without removing duplicates, so a Medicamento whose id landed in two chunks read
+  its GES numbers, restricciones or canales de abastece twice. The ids are deduplicated before
+  the chunking, so the map matches the single-`IN` query it replaced: each child once, in row-id
+  order.
 - **The `openapi.json` description of `GET /api/v1/medicamentos` reads `no medications`, not
   `no * medications`** (#84): the `ApiController::index()` docblock split the quoted phrase
   across two lines, and the OpenAPI generator joins a split with the continuation line's
