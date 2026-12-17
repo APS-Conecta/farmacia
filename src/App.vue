@@ -259,6 +259,11 @@ export default {
 			importBatches: [],
 			importBusy: false,
 			importError: '',
+			// The live opening of the dialog: openImport and closeImport each
+			// end the previous one, and a Revisar request captures the opening
+			// it flies for, so an answer that lands after that opening ended
+			// (closed, or closed and reopened) is dropped.
+			importOpening: 0,
 			// An undo landed: the arsenal changed under the dialog, so closing it reloads.
 			importReverted: false,
 			// The export's said-before screen: one flag, nothing to hold.
@@ -455,9 +460,12 @@ export default {
 		},
 
 		openImport() {
+			this.importOpening += 1
 			this.importing = true
 			this.importError = ''
 			this.importDocument = null
+			// A stale flight's busy never reaches the new opening.
+			this.importBusy = false
 			this.loadBatches()
 		},
 
@@ -465,6 +473,9 @@ export default {
 			this.importing = false
 			this.importDocument = null
 			this.importError = ''
+			// busy ends with the opening: a late answer's finally will not clear it.
+			this.importBusy = false
+			this.importOpening += 1
 			if (this.importReverted) {
 				window.location.reload()
 			}
@@ -494,6 +505,9 @@ export default {
 		async uploadPlanilla(file) {
 			this.importBusy = true
 			this.importError = ''
+			// Fixed at send time, writeWord's doctrine: the opening this
+			// request flies for.
+			const opening = this.importOpening
 
 			try {
 				const upload = new FormData()
@@ -504,14 +518,21 @@ export default {
 					label: 'could not stage the planilla',
 					onError: 'importError',
 					fallback: 'No se pudo leer el archivo. Revisa la conexión e inténtalo de nuevo.',
+					isCurrent: () => this.importOpening === opening,
 				})
 
-				if (data !== null) {
+				// runRequest's isCurrent drops only the refusal sentence: the
+				// writes happen here, so they check the opening themselves.
+				if (data !== null && this.importOpening === opening) {
 					this.importDocument = data
 					this.importBatches.unshift(data.batch)
 				}
 			} finally {
-				this.importBusy = false
+				// The busy write checks the opening too: a late answer
+				// releases no newer flight's busy.
+				if (this.importOpening === opening) {
+					this.importBusy = false
+				}
 			}
 		},
 
@@ -523,6 +544,9 @@ export default {
 		async reopenBatch(id) {
 			this.importBusy = true
 			this.importError = ''
+			// Fixed at send time, writeWord's doctrine: the opening this
+			// request flies for.
+			const opening = this.importOpening
 
 			try {
 				const data = await this.runRequest({
@@ -535,13 +559,20 @@ export default {
 					fallback: async (exception) => exception?.response?.status === 404
 						? 'El lote ya no existe.'
 						: await messageFrom(exception, 'No se pudo abrir el lote. Revisa la conexión e inténtalo de nuevo.'),
+					isCurrent: () => this.importOpening === opening,
 				})
 
-				if (data !== null) {
+				// runRequest's isCurrent drops only the refusal sentence: the
+				// write happens here, so it checks the opening itself.
+				if (data !== null && this.importOpening === opening) {
 					this.importDocument = data
 				}
 			} finally {
-				this.importBusy = false
+				// The busy write checks the opening too: a late answer
+				// releases no newer flight's busy.
+				if (this.importOpening === opening) {
+					this.importBusy = false
+				}
 			}
 		},
 

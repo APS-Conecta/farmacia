@@ -4,6 +4,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 import App from './App.vue'
+import ImportDialog from './components/ImportDialog.vue'
 import MedicationList from './components/MedicationList.vue'
 import VocabularyDialog from './components/VocabularyDialog.vue'
 
@@ -360,9 +361,9 @@ async function clickInDialog(text) {
 	await flushPromises()
 }
 
-/** Opens the import on a list holding lote 12. */
-async function openImport() {
-	axios.get.mockResolvedValueOnce({ data: [APPLIED] })
+/** Opens the import on a list of runs — lote 12's undo list by default. */
+async function openImport(batches = [APPLIED]) {
+	axios.get.mockResolvedValueOnce({ data: batches })
 	await click('Importar planilla')
 	await flushPromises()
 }
@@ -421,6 +422,147 @@ describe('App lote undo (#43)', () => {
 		await request.resolve(REVERT)
 
 		expect(window.location.reload).toHaveBeenCalledTimes(1)
+	})
+})
+
+// #72: Cerrar is never disabled, so a Revisar request can fly while its
+// opening of the dialog ends — the answer lands only in the opening that
+// asked for it.
+const STAGED = batch({ id: 7, state: 'staged', appliedAt: null, updated: 40 })
+const REVIEW = { batch: STAGED, rows: [] }
+const UPLOAD_SENTENCE = 'El archivo no tiene filas debajo del encabezado.'
+const UPLOAD_REFUSAL = { response: { status: 422, data: { message: UPLOAD_SENTENCE } } }
+
+/** The import dialog, remounted on every open (v-if). */
+function importDialog() {
+	return wrapper.findComponent(ImportDialog)
+}
+
+/** The listed runs a person sees, filtered to what one lote's row says. */
+function batchEntries(what) {
+	return [...document.querySelectorAll('.import-dialog__batch')]
+		.filter((entry) => entry.textContent.includes(what))
+}
+
+/** Sends the picker's Revisar and holds the upload open. */
+async function heldUpload() {
+	const request = hold('post')
+	importDialog().vm.$emit('upload', new window.File(['código,producto\n'], 'planilla.csv'))
+	return request
+}
+
+/** Sends a listed lote's Revisar and holds the reopen open. */
+async function heldReopen(id) {
+	const request = hold('get')
+	importDialog().vm.$emit('openBatch', id)
+	return request
+}
+
+/** Cerrar, then Importar planilla again on the list the server serves now. */
+async function reopenImport(batches) {
+	await clickInDialog('Cerrar')
+	await openImport(batches)
+}
+
+describe('a late Revisar answer lands only in the dialog that asked (#72)', () => {
+	it('an upload answered after a close and reopen stays out of the new picker', async () => {
+		await openImport()
+		const request = await heldUpload()
+		await reopenImport([APPLIED, STAGED])
+
+		await request.resolve(REVIEW)
+
+		expect(importDialog().props('review')).toBe(null)
+		expect(document.body.textContent).not.toContain('Lote #7 en revisión')
+		// The reopened list already read the lote the upload staged.
+		expect(importDialog().props('batches')).toEqual([APPLIED, STAGED])
+		expect(batchEntries('Lote #7')).toHaveLength(1)
+	})
+
+	it('a refused upload answered after a reopen leaves the new picker with no error', async () => {
+		await openImport()
+		const request = await heldUpload()
+		await reopenImport([APPLIED])
+
+		await request.reject(UPLOAD_REFUSAL)
+
+		expect(importDialog().props('error')).toBe('')
+		expect(document.body.textContent).not.toContain(UPLOAD_SENTENCE)
+		// isCurrent's own doctrine: the sentence is dropped, the log line stays.
+		expect(console.error).toHaveBeenCalledWith('farmacia: could not stage the planilla (422)', expect.anything())
+	})
+
+	it('a reopen of a listed lote answered after a close and reopen stays out of the new picker', async () => {
+		await openImport([STAGED])
+		const request = await heldReopen(7)
+		await reopenImport([APPLIED, STAGED])
+
+		await request.resolve(REVIEW)
+
+		expect(importDialog().props('review')).toBe(null)
+		expect(document.body.textContent).not.toContain('Lote #7 en revisión')
+	})
+
+	it('the reopened picker is not busy while the old answer is still held', async () => {
+		await openImport()
+		const request = await heldUpload()
+		await reopenImport([APPLIED, STAGED])
+
+		// The stale flight's busy never reaches the new opening's picker.
+		expect(importDialog().props('busy')).toBe(false)
+
+		await request.resolve(REVIEW)
+	})
+
+	it('answering the old request leaves the reopened dialog busy until its own flight answers', async () => {
+		await openImport()
+		const request = await heldUpload()
+		await reopenImport([APPLIED, STAGED])
+		const fresh = await heldReopen(7)
+
+		await request.resolve(REVIEW)
+
+		// The new opening's own flight is still in the air.
+		expect(importDialog().props('busy')).toBe(true)
+
+		await fresh.resolve(REVIEW)
+
+		expect(importDialog().props('busy')).toBe(false)
+		expect(importDialog().props('review')).toEqual(REVIEW)
+	})
+
+	it('an upload answered while its dialog is open lands its review and lists its lote', async () => {
+		await openImport()
+		const request = await heldUpload()
+
+		await request.resolve(REVIEW)
+
+		expect(importDialog().props('review')).toEqual(REVIEW)
+		expect(document.body.textContent).toContain('Lote #7 en revisión')
+		// The upload's own lote joins the top of the list of runs.
+		expect(importDialog().props('batches')).toEqual([STAGED, APPLIED])
+		// Its own answer still releases the busy its flight set.
+		expect(importDialog().props('busy')).toBe(false)
+	})
+
+	it('a reopen answered while its dialog is open lands its review', async () => {
+		await openImport([STAGED])
+		const request = await heldReopen(7)
+
+		await request.resolve(REVIEW)
+
+		expect(importDialog().props('review')).toEqual(REVIEW)
+		expect(document.body.textContent).toContain('Lote #7 en revisión')
+	})
+
+	it('a refusal answered while its dialog is open shows its sentence', async () => {
+		await openImport()
+		const request = await heldUpload()
+
+		await request.reject(UPLOAD_REFUSAL)
+
+		expect(importDialog().props('error')).toBe(UPLOAD_SENTENCE)
+		expect(document.body.textContent).toContain(UPLOAD_SENTENCE)
 	})
 })
 
