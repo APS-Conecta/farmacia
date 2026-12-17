@@ -18,7 +18,9 @@ use OCA\Farmacia\Exception\InvalidImportException;
  * A heading matches on its folded slug (VocabularyService::slugFor), so
  * «Código», «codigo» and «CODIGO » are one column, the byte-order mark a
  * spreadsheet writes in front of UTF-8 folds out with the punctuation, and a
- * hand-typed planilla missing its accents still finds its columns.
+ * hand-typed planilla missing its accents still finds its columns. Two
+ * headings that fold onto one field are a clash, and the reader refuses
+ * the file naming both: column order never picks which cell a field keeps.
  *
  * The reader's rows are CELLS, not judgements: values arrive trimmed and
  * with the multi-value cells split (CsvGrammar), the sí/no and FDA cells
@@ -55,7 +57,10 @@ class CsvReader {
 	 * Some fields accept two spellings: the canonical heading the export
 	 * emits and the shorter one a hand-typed planilla is likely to carry
 	 * («Fármaco» for «Fármaco (DCI)», «Riesgo colinérgico» for «Riesgo
-	 * colinérgico AM»). The export's canonical set, which the round-trip
+	 * colinérgico AM» — one or the other, never both: a planilla that
+	 * carries both is refused (columns()), because column order picking the
+	 * winner would stage the later cell's clears as if the file meant them.
+	 * The export's canonical set, which the round-trip
 	 * turns on: Código, Producto, Fármaco (DCI), Mg, Presentación,
 	 * Categoría, Trazador, GES, Restricciones, Abastece, Programa,
 	 * Indicación, Dosificación, Precauciones, Observaciones, Riesgo
@@ -99,7 +104,7 @@ class CsvReader {
 	 * line (a quoted cell can hold a line break).
 	 *
 	 * @return list<array{line: int, cells: array<string, mixed>}>
-	 * @throws InvalidImportException when the file cannot be read at all
+	 * @throws InvalidImportException when the file cannot be read at all, or two of its headings are one field
 	 */
 	public function read(string $csv): array {
 		$parsed = self::parsed(self::utf8($csv));
@@ -153,14 +158,31 @@ class CsvReader {
 	/**
 	 * Column index → the payload key, for the columns this reader knows.
 	 *
+	 * Two headings that fold onto one payload key are a clash the file
+	 * states itself, not a tie to break by column order: whichever column
+	 * lost would hand the field to the later one's cell — an empty «Fármaco
+	 * (DCI)» beside a filled «Fármaco» would read as a clear the planilla
+	 * never meant. The reader refuses the file naming both headings as the
+	 * file spells them, before any row is read or staged.
+	 *
 	 * @param list<?string> $headings
 	 * @return array<int, string>
+	 * @throws InvalidImportException when two headings fold onto one payload key
 	 */
 	private static function columns(array $headings): array {
 		$columns = [];
+		$spelled = [];
 		foreach ($headings as $index => $heading) {
 			$known = self::COLUMNS[VocabularyService::slugFor((string)$heading)] ?? null;
 			if ($known !== null) {
+				if (isset($spelled[$known])) {
+					throw new InvalidImportException(sprintf(
+						'Las columnas «%s» y «%s» son el mismo campo; deja solo una.',
+						$spelled[$known],
+						(string)$heading,
+					));
+				}
+				$spelled[$known] = (string)$heading;
 				$columns[$index] = $known;
 			}
 		}

@@ -22,6 +22,15 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
   the size rounded to the nearest kilobyte, so a planilla under 512 bytes — a CSV holding a single
   medicamento — showed `planilla.csv · 0 KB`, the same hint an empty file gets. The hint rounds up
   (`Math.ceil`): a non-empty file shows at least `1 KB`, and only an empty file shows `0 KB`.
+- **A planilla with two headings for one field is refused instead of letting the later column win** (#79): the
+  reader folds several heading spellings onto one payload key («Fármaco»/«Fármaco (DCI)», «Riesgo
+  colinérgico»/«Riesgo colinérgico AM», «Ajuste renal»/«Ajuste renal ERC», «Categoría»/«Categoría
+  terapéutica», and a heading repeated verbatim), and `row()` assigned the cells in column order, so a
+  later column overwrote the earlier one even when its cell was empty — an empty «Fármaco (DCI)»
+  beside a filled «Fármaco» staged a clear of the stored fármaco. `CsvReader::columns()` refuses the
+  file at heading time, before any row is read or staged, with «Las columnas «Fármaco» y «Fármaco
+  (DCI)» son el mismo campo; deja solo una.», naming both headings as the file spells them; a planilla
+  with one heading per field reads exactly as before.
 - **A multi-value cell over the write's list cap stages invalid instead of failing the whole lote at
   Aplicar** (#77): the staging judge checked each GES number's range and the single-value cells'
   widths but never counted a cell's values, so a GES or Restricciones cell holding 201 distinct

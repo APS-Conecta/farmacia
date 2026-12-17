@@ -713,6 +713,23 @@ final class ImportServiceTest extends TestCase {
 		}
 	}
 
+	public function testAClashingHeadingRefusalStagesNoLote(): void {
+		$this->batches->expects(self::never())->method('insert');
+		// The real reader: the case is the path from the clashing headings to
+		// the refusal, not the reader's own fold.
+		$service = new ImportService(
+			new CsvReader(), $this->categories, $this->channels, $this->medications,
+			$this->ges, $this->restrictions, $this->abastece, $this->batches, $this->rows,
+		);
+
+		try {
+			$service->stage("Código;Fármaco;Fármaco (DCI)\nF-001;paracetamol;\n", 'planilla.csv', null);
+			self::fail('two headings for one field must be refused before a lote is staged');
+		} catch (InvalidImportException $e) {
+			self::assertSame('Las columnas «Fármaco» y «Fármaco (DCI)» son el mismo campo; deja solo una.', $e->getMessage());
+		}
+	}
+
 	public function testAnActorOverSixtyFourCharactersIsRefusedAndNoLoteIsInserted(): void {
 		$this->wire();
 		$this->medications->method('findAll')->willReturn([]);
