@@ -317,6 +317,7 @@ final class ImportServiceTest extends TestCase {
 			'¿?' => ['¿?', 'riesgoColinergicoAm'],
 			'Sí.' => ['Sí.', 'trazador'],
 			'¿Sí?' => ['¿Sí?', 'riesgoColinergicoAm'],
+			'ill-formed UTF-8' => ["S\xED", 'trazador'],
 		];
 	}
 
