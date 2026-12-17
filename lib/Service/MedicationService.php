@@ -20,7 +20,15 @@ use OCP\DB\Exception as DbException;
 
 class MedicationService {
 	private const FDA_CATEGORIES = ['A', 'B', 'C', 'D', 'X'];
-	private const LIST_CAP = 200;
+
+	/**
+	 * The most distinct values one multi-value list keeps, whichever side
+	 * counts it: cap() refuses past it at the write, and the staging judge
+	 * reads it so a row the apply would refuse for the whole lote is already
+	 * invalid at the review.
+	 */
+	public const LIST_CAP = 200;
+
 	private const CODIGO_MAX = 128;
 	private const PRODUCTO_MAX = 255;
 

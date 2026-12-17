@@ -18,6 +18,15 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **A multi-value cell over the write's list cap stages invalid instead of failing the whole lote at
+  Aplicar** (#77): the staging judge checked each GES number's range and the single-value cells'
+  widths but never counted a cell's values, so a GES or Restricciones cell holding 201 distinct
+  values, or an Abastece cell whose kept channels pass 200, staged create or pending — and Aplicar
+  refused the whole lote inside its one transaction («Una lista no puede pasar de 200 …»), leaving
+  Descartar as the only way out. The judge counts the same deduplicated lists the write keeps
+  (derived GES, derived restricciones, and Abastece's matched ids plus pending labels, each counted
+  once) against `MedicationService::LIST_CAP`, now public and read by both sides, and its review
+  note names the column and the cap in cap()'s own words.
 - **A new draft over an open one no longer keeps the abandoned one's typed adder text** (#76): the sidebar keyed its
   mount by `draft.id`, and every id-less draft keys at `null`, so a second «Agregar medicamento» patched
   `MedicationDetail` in place with its `newGes`/`newRestriction` still typed — one click on «Agregar» could attach a
