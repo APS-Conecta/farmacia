@@ -1022,3 +1022,80 @@ describe('App vocabulary writes: a late answer after Cerrar (#87)', () => {
 		expect(wrapper.vm.abastece).toEqual(STATE.abastece)
 	})
 })
+
+describe('the focus-reload waits for a write still in flight after Cerrar (#95)', () => {
+	let reload
+
+	beforeEach(() => {
+		reload = vi.fn()
+		vi.stubGlobal('location', { reload })
+		window.sessionStorage.clear()
+	})
+
+	afterEach(() => {
+		vi.restoreAllMocks()
+		vi.unstubAllGlobals()
+	})
+
+	it('a vocabulary write still unanswered after Cerrar holds the reload, then replaces its own list', async () => {
+		const request = await heldWrite(CATEGORIES_BUTTON)
+		await closeVocabulary()
+
+		returnToWindow()
+		expect(reload).not.toHaveBeenCalled()
+
+		await request.resolve(CATEGORIES_AFTER)
+
+		expect(wrapper.vm.categories).toEqual(CATEGORIES_AFTER)
+
+		// Nothing is in flight any more: the next return reloads, the
+		// focus-reload's own doctrine (#42).
+		returnToWindow()
+		expect(reload).toHaveBeenCalledTimes(1)
+	})
+
+	it('an import write still unanswered after Cerrar holds the reload until the undo answer lands', async () => {
+		const undo = hold('post')
+		await openImport()
+		await clickInDialog('Deshacer')
+		await clickInDialog('Cerrar')
+
+		returnToWindow()
+		expect(reload).not.toHaveBeenCalled()
+
+		await undo.resolve(REVERT)
+
+		expect(reload).toHaveBeenCalledTimes(1)
+	})
+
+	it('two writes still in flight after Cerrar hold the reload until the last one lands', async () => {
+		const undo = hold('post')
+		await openImport()
+		await clickInDialog('Deshacer')
+		await clickInDialog('Cerrar')
+		// A second write can still leave: Cerrar ends the import's opening,
+		// never its flight. (Two vocabulary writes cannot fly together —
+		// writeWord refuses the second while one is pending, #71 — so the
+		// overlapping pair the product allows is an import write and a
+		// vocabulary write.)
+		const word = await heldWrite(CATEGORIES_BUTTON)
+		await closeVocabulary()
+
+		returnToWindow()
+		expect(reload).not.toHaveBeenCalled()
+
+		// Only the first answer landed: the vocabulary write still flies.
+		await undo.resolve(REVERT)
+		returnToWindow()
+		expect(reload).not.toHaveBeenCalled()
+
+		await word.resolve(CATEGORIES_AFTER)
+
+		expect(wrapper.vm.categories).toEqual(CATEGORIES_AFTER)
+		// The undo's owed reload ran the moment the last flight landed.
+		expect(reload).toHaveBeenCalledTimes(1)
+
+		returnToWindow()
+		expect(reload).toHaveBeenCalledTimes(2)
+	})
+})
