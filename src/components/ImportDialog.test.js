@@ -47,9 +47,14 @@ function findButton(label) {
 		.find((button) => button.textContent.trim() === label)
 }
 
-/** A planilla of `kb` KB; every pick shares one name, as a same-path re-pick does. */
+/** A planilla of `bytes` bytes; every pick shares one name, as a same-path re-pick does. */
+function planillaBytes(bytes) {
+	return new window.File(['x'.repeat(bytes)], 'planilla.csv')
+}
+
+/** A planilla of `kb` KB. */
 function planilla(kb) {
-	return new window.File(['x'.repeat(kb * 1024)], 'planilla.csv')
+	return planillaBytes(kb * 1024)
 }
 
 /** Makes the file input hold `file` and fires `type` on it. */
@@ -129,6 +134,18 @@ describe('ImportDialog picked file', () => {
 
 		expect(wrapper.emitted('upload')[0][0]).toBe(edited)
 		expect(fileHint()).toBe('planilla.csv · 3 KB')
+	})
+
+	it('rounds a 300-byte planilla up to 1 KB, never down to 0 KB', async () => {
+		await choose(planillaBytes(300))
+
+		expect(fileHint()).toBe('planilla.csv · 1 KB')
+	})
+
+	it('shows 0 KB for an empty planilla', async () => {
+		await choose(planillaBytes(0))
+
+		expect(fileHint()).toBe('planilla.csv · 0 KB')
 	})
 
 	it('starts with no file after Descartar', async () => {
