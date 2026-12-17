@@ -65,10 +65,11 @@ expect() {
 
 # Revoke the throwaway credential and remove the medication this run created,
 # however we leave (the trap fires on a failed run too): what reads the
-# instance next — RoundTripTest's empty-arsenal canary, README step 3 —
-# expects the arsenal as `make instance-up` left it. Deleted, not retired:
-# a retired row would stay in the export (#85). The child rows are keyed by
-# medication_id with no foreign keys, so they go before the parent.
+# instance next — RoundTripTest's empty-arsenal canary — expects the arsenal
+# as `make instance-up` left it. Deleted, not retired: a retired row would
+# stay in the instance — the retired list — not as `make instance-up` left
+# it (#85). The child rows are keyed by medication_id with no foreign keys,
+# so they go before the parent.
 cleanup() {
 	if [ -n "${CODIGO:-}" ]; then
 		docker exec "$DB_CONTAINER" psql -U nextcloud -d nextcloud -c \
