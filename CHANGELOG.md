@@ -18,6 +18,13 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **An empty Categoría cell stages the row as owing its category decision, not as a category that does not exist** (#78):
+  the staging judge recorded a cell blank after trim in the pending map as the empty label, so both a stored and a new
+  código got the review note «la categoría «» no existe: declárala en la revisión» — a false sentence: the row carries no
+  Categoría, it does not name one the vocabulary lacks. A blank cell is recorded like a missing Categoría column (one
+  representation for «no category»: the pending `categoria` is `null`), and the note for both says «la fila no trae
+  Categoría: declárala en la revisión»; a non-empty label that folds to no known category keeps its own «no existe»
+  sentence.
 - **A multi-value cell over the write's list cap stages invalid instead of failing the whole lote at
   Aplicar** (#77): the staging judge checked each GES number's range and the single-value cells'
   widths but never counted a cell's values, so a GES or Restricciones cell holding 201 distinct
