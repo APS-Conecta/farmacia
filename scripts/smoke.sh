@@ -63,8 +63,22 @@ expect() {
 	esac
 }
 
-# Revoke the throwaway credential however we leave.
+# Revoke the throwaway credential and remove the medication this run created,
+# however we leave (the trap fires on a failed run too): what reads the
+# instance next — RoundTripTest's empty-arsenal canary — expects the arsenal
+# as `make instance-up` left it. Deleted, not retired: a retired row would
+# stay in the instance — the retired list — not as `make instance-up` left
+# it (#85). The child rows are keyed by medication_id with no foreign keys,
+# so they go before the parent.
 cleanup() {
+	if [ -n "${CODIGO:-}" ]; then
+		docker exec "$DB_CONTAINER" psql -U nextcloud -d nextcloud -c \
+			"delete from oc_farmacia_medication_ges where medication_id in (select id from oc_farmacia_medication where codigo = '$CODIGO');
+			delete from oc_farmacia_medication_restriction where medication_id in (select id from oc_farmacia_medication where codigo = '$CODIGO');
+			delete from oc_farmacia_medication_abastece where medication_id in (select id from oc_farmacia_medication where codigo = '$CODIGO');
+			delete from oc_farmacia_medication where codigo = '$CODIGO'" \
+			>/dev/null 2>&1
+	fi
 	[ -n "${TOKEN_ID:-}" ] && occ user:auth-tokens:delete "$USER_ID" "$TOKEN_ID" >/dev/null 2>&1
 	return 0
 }
@@ -136,8 +150,9 @@ else
 fi
 
 # The código is unique per run: the unique index is the one refusal a re-run
-# would otherwise hit, and the throwaway keeps the row — instance-clean wipes
-# it, which is the trade for proving the write end to end.
+# would otherwise hit, and it is the row's handle — cleanup() removes it on
+# EXIT, after the checks that read it, so the write is still proven end to
+# end and the arsenal is left as `make instance-up` left it (#85).
 CODIGO="farmacia-smoke-$(date +%s)"
 # The flags go form-encoded as the string 'false' (#29): a bare cast stores them as true.
 created="$(web -H "$OCSH" -w ' HTTP %{http_code}' \

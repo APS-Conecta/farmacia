@@ -18,6 +18,11 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **The smoke removes the medication it created when it exits** (#85): its EXIT trap revoked the
+  throwaway token but kept the row, so on one instance the integration suite failed three
+  `RoundTripTest` cases right after the smoke (the empty-arsenal canary among them). The trap now
+  deletes that row and its `ges`/`restriction`/`abastece` children, keyed by the run's código, on
+  every exit path; the checks that read the row run before the trap.
 - **The import dialog's picked-file hint never rounds a non-empty planilla down to `0 KB`** (#83):
   the size rounded to the nearest kilobyte, so a planilla under 512 bytes — a CSV holding a single
   medicamento — showed `planilla.csv · 0 KB`, the same hint an empty file gets. The hint rounds up
