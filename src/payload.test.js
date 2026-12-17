@@ -136,7 +136,7 @@ describe('payload', () => {
 		expect(sent.restricciones).toEqual([])
 	})
 
-	it('never sends id, updatedAt or retired', () => {
+	it('never sends id, key, updatedAt or retired', () => {
 		const sent = payload(draftFrom({
 			id: 9,
 			retired: true,
@@ -146,6 +146,7 @@ describe('payload', () => {
 		}))
 
 		expect(sent).not.toHaveProperty('id')
+		expect(sent).not.toHaveProperty('key')
 		expect(sent).not.toHaveProperty('updatedAt')
 		expect(sent).not.toHaveProperty('retired')
 	})
