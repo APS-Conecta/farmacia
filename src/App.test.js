@@ -511,6 +511,63 @@ describe('the undo reload waits for what the person is holding (#90)', () => {
 	})
 })
 
+// #96: the dialog reopens on the list from its last opening while its
+// own read flies — an undo in that window starts a second read, so the
+// open-time read's answer is superseded and lands nowhere.
+const REFRESHED = [REVERT, { ...APPLIED, undone: true }]
+const LIST_SENTENCE = 'No se pudo leer la lista de lotes. Revisa la conexión e inténtalo de nuevo.'
+
+/** Reopens the dialog on a held list read, then undoes lote 12 on it. */
+async function undoOnAHeldListRead() {
+	await openImport()
+	await clickInDialog('Cerrar')
+	// The reopened dialog's own list read, held open past the undo.
+	const stale = hold('get')
+	await click('Importar planilla')
+	axios.post.mockResolvedValueOnce({ data: REVERT })
+	axios.get.mockResolvedValueOnce({ data: REFRESHED })
+	await clickInDialog('Deshacer')
+	return stale
+}
+
+describe('a late list read does not undo the undo (#96)', () => {
+	it('keeps the undo row and its counts when the open-time read answers last', async () => {
+		const stale = await undoOnAHeldListRead()
+
+		expect(document.body.textContent).toContain('37 deshechos')
+		expect(dialogButton('Deshacer')).toBeUndefined()
+
+		// The list from before the undo answers the open-time read.
+		await stale.resolve([APPLIED])
+
+		expect(document.body.textContent).toContain('37 deshechos')
+		expect(document.body.textContent).toContain('3 sin deshacer')
+		expect(dialogButton('Deshacer')).toBeUndefined()
+	})
+
+	it('drops the refusal sentence of a superseded read, keeping the log line', async () => {
+		const stale = await undoOnAHeldListRead()
+
+		await stale.reject(new Error('the line went down'))
+
+		// isCurrent's own doctrine: the sentence is dropped, the log line stays.
+		expect(importDialog().props('error')).toBe('')
+		expect(document.body.textContent).not.toContain(LIST_SENTENCE)
+		expect(document.body.textContent).toContain('37 deshechos')
+		expect(console.error).toHaveBeenCalledWith('farmacia: could not read the import batches (sin respuesta)', 'the line went down')
+	})
+
+	it('shows the sentence of a read no later read supersedes', async () => {
+		const read = hold('get')
+		await click('Importar planilla')
+
+		await read.reject(new Error('the line went down'))
+
+		expect(importDialog().props('error')).toBe(LIST_SENTENCE)
+		expect(document.body.textContent).toContain(LIST_SENTENCE)
+	})
+})
+
 // #72: Cerrar is never disabled, so a Revisar request can fly while its
 // opening of the dialog ends — the answer lands only in the opening that
 // asked for it.
