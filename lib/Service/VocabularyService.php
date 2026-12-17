@@ -204,9 +204,6 @@ class VocabularyService {
 	private function addWord(CategoryMapper|ChannelMapper $mapper, string $class, string $label, string $kind): void {
 		$clean = $this->cleanLabel($label);
 		$slug = self::slugFor($clean);
-		if ($slug === '') {
-			throw new InvalidVocabularyException('El nombre necesita alguna letra o algún número.');
-		}
 
 		$word = new $class();
 		$word->setSlug($slug);
@@ -240,15 +237,14 @@ class VocabularyService {
 	/**
 	 * The planilla finds a word again by the fold of its label, so a label
 	 * is refused when its fold answers to another word: that word's slug,
-	 * or the fold of its label, which the slug index cannot see. '' answers
-	 * to no word, and the word's own slug answers to itself, exactly as
-	 * ImportService resolves.
+	 * or the fold of its label, which the slug index cannot see. The word's
+	 * own slug answers to itself, exactly as ImportService resolves.
 	 *
 	 * @param ?string $own the slug of the word being renamed, null for an add
 	 */
 	private function refuseIfNameTaken(CategoryMapper|ChannelMapper $mapper, string $label, ?string $own, string $kind): void {
 		$fold = self::slugFor($label);
-		if ($fold === '' || $fold === $own) {
+		if ($fold === $own) {
 			return;
 		}
 		foreach ($mapper->findAll() as $word) {
@@ -293,6 +289,11 @@ class VocabularyService {
 	 * two values — the word is refused where it is typed rather than
 	 * corrupted where it is exported. Both vocabularies: one rule, stated
 	 * once, over both tables.
+	 *
+	 * The fold refusal holds for both doors: the import resolves a word
+	 * by the fold of its label, so a label with no letter or number would
+	 * name no word on the way back — neither the add door nor the rename
+	 * door stores one, and both refuse it with one sentence, stated here.
 	 */
 	private function cleanLabel(string $label): string {
 		$clean = trim($label);
@@ -304,6 +305,9 @@ class VocabularyService {
 		}
 		if (str_contains($clean, '|')) {
 			throw new InvalidVocabularyException('El nombre no puede contener «|»: es el separador con el que la planilla une varios valores en una celda.');
+		}
+		if (self::slugFor($clean) === '') {
+			throw new InvalidVocabularyException('El nombre necesita alguna letra o algún número.');
 		}
 
 		return $clean;

@@ -421,17 +421,29 @@ final class VocabularyServiceTest extends TestCase {
 		self::assertSame('DÉNTAL', $dental->getLabel());
 	}
 
-	public function testARenameThatFoldsToNothingIsNotReportedAsTaken(): void {
-		// The planilla resolves an empty fold to no word at all, so nothing
-		// can be misrouted and «Ya existe…» would be false.
+	public function testARenameToALabelThatFoldsToNothingIsRefusedForBothVocabularies(): void {
+		// The add door refuses a label with no letter or number because the
+		// planilla resolves it to no word at all: a rename that stored one
+		// would strand every medication under it on the next import, with
+		// nothing to review but a pending decision. One rule, both doors,
+		// both vocabularies.
 		$dental = self::category(7, 'dental', 'Dental');
 		$this->categories->method('findBySlug')->willReturn($dental);
-		$this->categories->method('findAll')->willReturn([$dental, self::category(8, 'signos', '???')]);
-		$this->categories->expects(self::once())->method('update')->with($dental);
+		$cecosf = self::channel(5, 'cecosf', 'CECOSF');
+		$this->channels->method('findBySlug')->willReturn($cecosf);
+		$this->categories->expects(self::never())->method('update');
+		$this->channels->expects(self::never())->method('update');
 
-		$this->service->renameCategory('dental', '!!!');
-
-		self::assertSame('!!!', $dental->getLabel());
+		foreach ([['renameCategory', 'dental', $dental], ['renameChannel', 'cecosf', $cecosf]] as [$method, $slug, $word]) {
+			$label = $word->getLabel();
+			try {
+				$this->service->$method($slug, '!!!');
+				self::fail("$method must refuse a label with no letters or numbers");
+			} catch (InvalidVocabularyException $e) {
+				self::assertSame('El nombre necesita alguna letra o algún número.', $e->getMessage());
+			}
+			self::assertSame($label, $word->getLabel());
+		}
 	}
 
 	public function testAnUnknownSlugEscapesForTheControllerToAnswer404(): void {
