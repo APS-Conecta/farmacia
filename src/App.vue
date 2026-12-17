@@ -285,6 +285,11 @@ export default {
 			vocabularyOpening: 0,
 			// One vocabulary write at a time, `writing`'s doctrine: the `busy` prop.
 			vocabularyBusy: false,
+			// The requests runRequest still owes an answer to, however many
+			// left and whatever dialog they left from: Cerrar ends a dialog's
+			// opening, never its flight. The focus-reload and the undo reload
+			// wait for the last one to land (holdingSomething).
+			flights: 0,
 			// Whether the window has left since mount — the focus-reload's
 			// latch (see onWindowFocus).
 			blurred: false,
@@ -303,13 +308,15 @@ export default {
 		},
 
 		/**
-		 * Everything a reload would eat: an open Medicamento draft, a write
-		 * in flight, the import review, the export dialog and the vocabulary
-		 * editor. The focus-reload and the undo reload read this one guard.
+		 * Everything a reload would eat: an open Medicamento draft, a
+		 * Medicamento write in flight, the import review, the export dialog,
+		 * the vocabulary editor, and every request still owed an answer —
+		 * Cerrar ends a dialog's opening, never its flight (flights). The
+		 * focus-reload and the undo reload read this one guard.
 		 */
 		holdingSomething() {
 			return this.draft !== null || this.writing || this.importing
-				|| this.exporting || this.vocabulary !== null
+				|| this.exporting || this.vocabulary !== null || this.flights > 0
 		},
 	},
 
@@ -355,6 +362,9 @@ export default {
 		 * @param {Function} [isCurrent] read once the sentence is known; false drops it (the screen it was for has gone) and keeps the log line
 		 */
 		async runRequest({ request, label, onError, fallback, isCurrent = () => true }) {
+			// Counted from send to answer: the focus-reload waits for the last
+			// flight to land, whichever dialog it left from (#95).
+			this.flights += 1
 			try {
 				const { data } = await request()
 				return data
@@ -367,6 +377,8 @@ export default {
 				}
 				safeError(label, exception)
 				return null
+			} finally {
+				this.flights -= 1
 			}
 		},
 
@@ -870,7 +882,10 @@ export default {
 		 * made one row at a time, and the OS file picker itself blurs the
 		 * window — an unguarded reload would eat the picked planilla
 		 * mid-flow), the export dialog (a Descargar click in flight), and the
-		 * vocabulary editor (unsent text).
+		 * vocabulary editor (unsent text) — plus every request still owed an
+		 * answer, closed dialog or not: its answer must land on a live page, or
+		 * the vocabulary it was sent for (#41) and the reload an Aplicar or a
+		 * Deshacer owes never run.
 		 */
 		onWindowFocus() {
 			if (!this.blurred || this.holdingSomething) {
