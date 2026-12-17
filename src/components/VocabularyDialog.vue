@@ -29,7 +29,7 @@
 				@keyup.enter="commitAdd" />
 			<NcButton
 				variant="primary"
-				:disabled="newLabel.trim() === ''"
+				:disabled="busy || newLabel.trim() === ''"
 				@click="commitAdd">
 				Agregar
 			</NcButton>
@@ -49,7 +49,7 @@
 						:maxlength="128"
 						@keyup.enter="commitRename(entry)" />
 					<NcButton
-						:disabled="draftLabel.trim() === ''"
+						:disabled="busy || draftLabel.trim() === ''"
 						@click="commitRename(entry)">
 						Guardar
 					</NcButton>
@@ -64,7 +64,7 @@
 				     same two-step Retirar already uses in this app. -->
 				<template v-else-if="confirming === entry.slug">
 					<span class="vocabulary-dialog__confirm">¿Quitar «{{ entry.label }}»?</span>
-					<NcButton variant="error" @click="$emit('remove', entry.slug)">
+					<NcButton variant="error" :disabled="busy" @click="$emit('remove', entry.slug)">
 						Quitar
 					</NcButton>
 					<NcButton variant="tertiary" @click="confirming = null">
@@ -140,6 +140,8 @@ export default {
 		entries: { type: Array, required: true },
 		/** Why the last write was refused, shown at the top of the body. */
 		error: { type: String, default: '' },
+		/** Whether App.vue's write is in flight: the write controls stay disabled. */
+		busy: { type: Boolean, default: false },
 	},
 
 	emits: ['close', 'create', 'rename', 'remove'],
@@ -214,6 +216,12 @@ export default {
 		},
 
 		commitRename(entry) {
+			// A write is already flying: Enter sends nothing, and the field does
+			// not close either — its text must survive the first write's
+			// refusal (L2-20).
+			if (this.busy) {
+				return
+			}
 			const label = this.draftLabel.trim()
 			// A rename to the same name is a close, not a round trip: the
 			// answer would be the list the client already holds.
@@ -233,6 +241,11 @@ export default {
 		},
 
 		commitAdd() {
+			// A write is already flying: Enter sends nothing — a second POST
+			// would only be refused as a duplicate of the first.
+			if (this.busy) {
+				return
+			}
 			const label = this.newLabel.trim()
 			if (label === '') {
 				return
