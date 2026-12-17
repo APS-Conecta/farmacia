@@ -27,6 +27,11 @@ use function stream_socket_pair;
 /** The pause between two probes of a poll loop, in microseconds. */
 const PROBE_PAUSE_MICROSECONDS = 20000;
 
+/** The marker names the two race processes exchange, spelled only here. */
+const MARKER_CHILD_READY = 'child-ready';
+const MARKER_VALIDATED = 'validated';
+const MARKER_REMOVE_OUTCOME = 'remove-outcome';
+
 /**
  * Probes until $probe answers true, or the deadline passes.
  *
@@ -53,6 +58,16 @@ function waitForMarker(string $path, int $deadlineMs): bool {
 /** Writes the marker file the other side polls for. */
 function mark(string $dir, string $name): void {
 	file_put_contents($dir . '/' . $name, (string)getmypid());
+}
+
+/**
+ * The park every parked mapper makes after its word read: tell the second
+ * connection the save validated the word, then wait for its remove's
+ * outcome — or the deadline, whichever answers first.
+ */
+function parkSaveUntilRemoveAnswers(string $dir, int $deadlineMs): void {
+	mark($dir, MARKER_VALIDATED);
+	waitForMarker($dir . '/' . MARKER_REMOVE_OUTCOME, $deadlineMs);
 }
 
 /**

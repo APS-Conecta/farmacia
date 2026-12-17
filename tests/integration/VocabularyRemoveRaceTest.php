@@ -106,7 +106,7 @@ final class VocabularyRemoveRaceTest extends IntegrationTestCase {
 		);
 		$this->childPipes = $pipes;
 		self::assertIsResource($this->child, 'the second connection must start as its own process');
-		self::assertTrue(waitForMarker($dir . '/child-ready', self::CHILD_DEADLINE_MS), 'the second connection must boot the instance');
+		self::assertTrue(waitForMarker($dir . '/' . MARKER_CHILD_READY, self::CHILD_DEADLINE_MS), 'the second connection must boot the instance');
 
 		$save = $this->saveOnTheParentConnection($vocabulary, $dir);
 		$saveRefusal = null;
@@ -116,8 +116,8 @@ final class VocabularyRemoveRaceTest extends IntegrationTestCase {
 			$saveRefusal = $e;
 		}
 
-		$outcome = waitForMarker($dir . '/remove-outcome', self::CHILD_DEADLINE_MS)
-			? (string)file_get_contents($dir . '/remove-outcome')
+		$outcome = waitForMarker($dir . '/' . MARKER_REMOVE_OUTCOME, self::CHILD_DEADLINE_MS)
+			? (string)file_get_contents($dir . '/' . MARKER_REMOVE_OUTCOME)
 			: "no-outcome\nthe second connection never answered";
 		$this->closeChild();
 
@@ -217,8 +217,7 @@ final class ParkedCategoryMapper extends CategoryMapper {
 
 	public function find(int $id): Category {
 		$word = parent::find($id);
-		mark($this->signals, 'validated');
-		waitForMarker($this->signals . '/remove-outcome', $this->deadlineMs);
+		parkSaveUntilRemoveAnswers($this->signals, $this->deadlineMs);
 
 		return $word;
 	}
@@ -236,8 +235,7 @@ final class ParkedChannelMapper extends ChannelMapper {
 
 	public function find(int $id): Channel {
 		$word = parent::find($id);
-		mark($this->signals, 'validated');
-		waitForMarker($this->signals . '/remove-outcome', $this->deadlineMs);
+		parkSaveUntilRemoveAnswers($this->signals, $this->deadlineMs);
 
 		return $word;
 	}

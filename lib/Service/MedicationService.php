@@ -136,9 +136,6 @@ class MedicationService {
 		$ges = array_key_exists('ges', $input) ? $this->gesList(self::listIn($input, 'ges')) : null;
 		$restrictions = array_key_exists('restricciones', $input) ? $this->restrictionList(self::listIn($input, 'restricciones')) : null;
 		$channels = array_key_exists('abastece', $input) ? $this->channelList(self::listIn($input, 'abastece')) : null;
-		// Only the words this update writes are re-checked inside its
-		// transaction: one that leaves categoryId or abastece alone takes no
-		// lock on them.
 		$categoryId = array_key_exists('categoryId', $input) ? (int)$medication->getCategoryId() : null;
 
 		$childrenChanged = ($ges !== null && $ges !== $childrenBefore['ges'])
@@ -228,9 +225,6 @@ class MedicationService {
 			if ($categoryId === null) {
 				throw new InvalidMedicationException('La categoría tiene que ser un número.');
 			}
-			// The word's existence is checked under its row lock inside the
-			// write transaction (`recheckWords()`), never here: a plain read
-			// before the transaction opens races a concurrent remove of the word.
 			$medication->setCategoryId($categoryId);
 		}
 
@@ -258,18 +252,7 @@ class MedicationService {
 		return $medication;
 	}
 
-	/**
-	 * The vocabulary existence checks, run inside the write transaction and
-	 * under each referenced word's row lock (`VocabularyService::lockWord()`):
-	 * the reads that judge the input run before the transaction opens, so
-	 * between them and the write a concurrent remove of the word would land —
-	 * and the Medicamento would reference a word that no longer exists, which
-	 * the FK-free schema never catches. Locked here, the two writes serialise:
-	 * the remove sees this save's Medicamento in its count and is refused, or
-	 * this save reads the word gone and is refused with the sentences below.
-	 *
-	 * @param list<int> $channels
-	 */
+	/** Re-checks that the referenced words exist under their row locks inside the write transaction, so a concurrent remove and this save never both land. */
 	private function recheckWords(?int $categoryId, array $channels): void {
 		if ($categoryId !== null) {
 			try {
@@ -384,8 +367,6 @@ class MedicationService {
 			if ($channelId === null || $channelId < 1) {
 				throw new InvalidMedicationException('Cada canal de abastece es un número.');
 			}
-			// Each channel's existence is re-checked under its row lock inside
-			// the write transaction (`recheckWords()`), never here.
 			$channels[] = $channelId;
 		}
 		$channels = array_values(array_unique($channels));

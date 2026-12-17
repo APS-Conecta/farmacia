@@ -27,6 +27,9 @@ use OCP\IDBConnection;
 use OCP\Server;
 use function OCA\Farmacia\Tests\Integration\mark;
 use function OCA\Farmacia\Tests\Integration\waitForMarker;
+use const OCA\Farmacia\Tests\Integration\MARKER_CHILD_READY;
+use const OCA\Farmacia\Tests\Integration\MARKER_REMOVE_OUTCOME;
+use const OCA\Farmacia\Tests\Integration\MARKER_VALIDATED;
 
 /**
  * The remove must not wait on a row lock longer than this: the parent's save
@@ -42,16 +45,16 @@ $remove = $vocabulary === 'category' ? 'removeCategory' : 'removeChannel';
 
 Server::get(IDBConnection::class)->executeStatement('SET lock_timeout = ' . LOCK_TIMEOUT_MS);
 
-mark($dir, 'child-ready');
+mark($dir, MARKER_CHILD_READY);
 
-if (!waitForMarker($dir . '/validated', READ_SIGNAL_DEADLINE_MS)) {
-	file_put_contents($dir . '/remove-outcome', "unsynchronized\nthe save never signalled its word read");
+if (!waitForMarker($dir . '/' . MARKER_VALIDATED, READ_SIGNAL_DEADLINE_MS)) {
+	file_put_contents($dir . '/' . MARKER_REMOVE_OUTCOME, "unsynchronized\nthe save never signalled its word read");
 	exit(0);
 }
 
 try {
 	Server::get(VocabularyService::class)->{$remove}($slug);
-	file_put_contents($dir . '/remove-outcome', "removed\n");
+	file_put_contents($dir . '/' . MARKER_REMOVE_OUTCOME, "removed\n");
 } catch (\Throwable $e) {
-	file_put_contents($dir . '/remove-outcome', "refused\n" . get_class($e) . ': ' . $e->getMessage());
+	file_put_contents($dir . '/' . MARKER_REMOVE_OUTCOME, "refused\n" . get_class($e) . ': ' . $e->getMessage());
 }
