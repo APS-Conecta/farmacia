@@ -526,10 +526,32 @@ final class ImportServiceTest extends TestCase {
 
 		$doc = $this->service->stage('csv', 'planilla.csv', null);
 
-		$row = $doc['rows'][0];
-		self::assertSame('unresolved-vocabulary', $row['status']);
-		self::assertNull($row['payload']['pending']['categoria']);
-		self::assertStringContainsString('la fila es nueva y no trae Categoría', (string)$row['notes']);
+		$this->assertAsksForTheCategory($doc['rows'][0]);
+	}
+
+	public function testAStoredCodigoWithAnEmptyCategoriaCellAsksForTheCategory(): void {
+		$this->wire();
+		$this->wireStored(self::medication('F-001'));
+		$cells = self::fullCells('F-001');
+		$cells['categoria'] = '';
+		$this->csv->method('read')->willReturn([self::readRow(2, $cells)]);
+
+		$doc = $this->service->stage('csv', 'planilla.csv', null);
+
+		$this->assertAsksForTheCategory($doc['rows'][0]);
+	}
+
+	public function testANewCodigoWithABlankCategoriaCellAsksForTheCategory(): void {
+		$this->wire();
+		$this->medications->method('findAll')->willReturn([]);
+		$this->medications->method('findRetired')->willReturn([]);
+		$cells = self::fullCells('F-009');
+		$cells['categoria'] = '   ';
+		$this->csv->method('read')->willReturn([self::readRow(2, $cells)]);
+
+		$doc = $this->service->stage('csv', 'planilla.csv', null);
+
+		$this->assertAsksForTheCategory($doc['rows'][0]);
 	}
 
 	public function testANarrowPlanillaStagesANewCodigoInvalidAndStillUpdatesTheStoredOne(): void {
@@ -586,6 +608,7 @@ final class ImportServiceTest extends TestCase {
 		self::assertSame('create', $updated['disposition']);
 		self::assertSame(2, $updated['payload']['categoryId']);
 		self::assertSame([], $updated['payload']['pending']);
+		self::assertNull($updated['notes'], 'the decision settled the Categoría: the recomposed note mentions none');
 	}
 
 	/** @return array<string, array{string}> the dispositions a row judged against a stored record carries */
@@ -768,5 +791,13 @@ final class ImportServiceTest extends TestCase {
 		$row->setDisposition('create');
 		$row->setStatus($pending === [] ? 'staged' : 'unresolved-vocabulary');
 		return $row;
+	}
+
+	/** The staged shape of a row that owes its category decision because it carries no Categoría: a missing column and a cell blank after trim stage the same row — unresolved, pending `categoria` null, and the note that says the fila carries none. */
+	private function assertAsksForTheCategory(array $row): void {
+		self::assertSame('unresolved-vocabulary', $row['status']);
+		self::assertArrayHasKey('categoria', $row['payload']['pending']);
+		self::assertNull($row['payload']['pending']['categoria']);
+		self::assertSame('la fila no trae Categoría: declárala en la revisión', (string)$row['notes']);
 	}
 }
