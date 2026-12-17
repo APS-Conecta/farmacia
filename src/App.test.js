@@ -181,6 +181,8 @@ describe('a Guardar in flight holds the sidebar on its record (#40)', () => {
 			expect(typed(values)).toEqual(values)
 		}
 		expect(guardar().attributes('disabled')).toBeDefined()
+		// The write in flight is a Guardar, so the label says so (#97).
+		expect(guardar().text()).toBe('Guardando…')
 
 		await request.resolve(stored)
 
@@ -251,6 +253,10 @@ describe('a Retirar in flight holds the sidebar on its record (#40)', () => {
 			expect(sidebarName()).toBe('Amoxicilina')
 		}
 		expect(button('Retirar').attributes('disabled')).toBeDefined()
+		// A Retirar holds Guardar, but it is not one: the label must not
+		// promise a save that is not happening (#97).
+		expect(guardar().attributes('disabled')).toBeDefined()
+		expect(guardar().text()).toBe('Guardar')
 		await submit()
 		expect(axios.put).not.toHaveBeenCalled()
 
