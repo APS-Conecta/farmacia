@@ -151,6 +151,20 @@ final class ApiControllerTest extends TestCase {
 		self::assertSame([$c], $this->answered($this->controller->index('bromhidrato', null, null, null)));
 	}
 
+	public function testSearchAnswersASpacingAcuteAsAMarkBothSearchesKeep(): void {
+		// «Agua D´Alibour» writes its apostrophe as a spacing acute (U+00B4).
+		// Text::fold keeps it, so the API misses «dalibour» for this row — and
+		// the in-app search (matches, over the same shared corpus) answers the
+		// same way, which is what #82 asks the two searches to do.
+		$this->rows = [
+			['id' => 6, 'producto' => 'Agua D´Alibour', 'farmaco' => null, 'categoryId' => 7],
+		];
+		[$row] = $this->rows;
+
+		self::assertSame([], $this->answered($this->controller->index('dalibour', null, null, null)));
+		self::assertSame([$row], $this->answered($this->controller->index('d´alibour', null, null, null)));
+	}
+
 	public function testCategoriaNarrowsBySlug(): void {
 		self::assertSame([self::ROWS[1]], $this->answered(
 			$this->controller->index(null, 'cardiovasculares_hta_dm_dlp', null, null),

@@ -49,6 +49,15 @@ describe('matches', () => {
 	it('is accent-insensitive', () => {
 		expect(matches(MEDICATIONS[1], 'fluoxetina', null)).toBe(true)
 	})
+
+	it('answers a spacing acute the way ?search= does, so the two searches agree', () => {
+		// «Agua D´Alibour» writes its apostrophe as a spacing acute (U+00B4):
+		// the fold keeps it, as Text::fold does server-side, so the query the
+		// API misses («dalibour») is missed in the app too (#82).
+		const alibour = { id: 4, codigo: 'F-004', producto: 'Agua D´Alibour', farmaco: null, categoryId: 1, fdaEmbarazo: null, ajusteRenal: null, retired: false }
+		expect(matches(alibour, 'dalibour', null)).toBe(false)
+		expect(matches(alibour, 'd´alibour', null)).toBe(true)
+	})
 })
 
 describe('emptyFilter', () => {
