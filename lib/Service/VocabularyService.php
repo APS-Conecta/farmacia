@@ -15,6 +15,7 @@ use OCA\Farmacia\Db\MedicationAbasteceMapper;
 use OCA\Farmacia\Db\MedicationMapper;
 use OCA\Farmacia\Exception\InvalidVocabularyException;
 use OCP\DB\Exception as DbException;
+use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\IDBConnection;
 use Throwable;
 
@@ -111,20 +112,30 @@ class VocabularyService {
 	 * destroyed on the person's behalf, and there is no `?force` for a
 	 * caller to find anywhere.
 	 *
+	 * The word's row is locked (`lockWord()`) before the count, and a
+	 * Medicamento save that is about to reference the word takes the same
+	 * lock inside its own write transaction (MedicationService::recheckWords),
+	 * so the two writes never both land: the remove that loses the lock sees
+	 * the save's Medicamento in the count and is refused below; the save that
+	 * loses it reads the word gone and is refused with «La categoría %d no
+	 * existe.». The transaction around the lock, count and delete is what
+	 * makes them land together — it takes no lock and blocks nothing.
+	 *
 	 * @throws \OCP\AppFramework\Db\DoesNotExistException when no category carries that slug
 	 * @throws InvalidVocabularyException while any medication, live or retired, is filed under it
 	 */
 	public function removeCategory(string $slug): array {
-		// The count and the delete inside ONE transaction, the count re-run
-		// inside it (L2-07): the schema is deliberately FK-free — "the
-		// referential guarantees live in the service layer" — so the window
-		// between a count that said zero and a delete that raced a concurrent
-		// classification was the orphan the guard exists to prevent. The
-		// transaction narrows it to nothing: the re-count sees every write that
-		// committed before the lock and blocks the ones that have not.
-		return $this->transactionally(function () use ($slug): array {
-			$word = $this->categories->findBySlug($slug);
-			$count = $this->medications->countByCategory((int)$word->getId());
+		// The slug resolves before the transaction opens, so the row lock is
+		// the transaction's first statement: a read ahead of it would fix the
+		// snapshot the count later re-reads on databases with transaction-wide
+		// snapshots (MySQL's REPEATABLE READ) and hide the very Medicamento the
+		// lock waited for; reading after it counts current committed rows.
+		$word = $this->categories->findBySlug($slug);
+		$id = (int)$word->getId();
+
+		return $this->transactionally(function () use ($id): array {
+			$word = $this->lockWord($this->categories, $id);
+			$count = $this->medications->countByCategory($id);
 			$this->refuseIfInUse(
 				$count,
 				$word->getLabel(),
@@ -137,13 +148,17 @@ class VocabularyService {
 		});
 	}
 
-	/** The channel mirror of `removeCategory()` — the count runs over the channel
-	 * assignments, every one of which is a reference the schema will not catch. */
+	/** The channel mirror of `removeCategory()` — the word's row is locked
+	 * before the count, and the count runs over the channel assignments,
+	 * every one of which is a reference the schema will not catch. */
 	public function removeChannel(string $slug): array {
-		// The same wrap, mirrored (L2-07).
-		return $this->transactionally(function () use ($slug): array {
-			$word = $this->channels->findBySlug($slug);
-			$count = $this->assignments->countByChannel((int)$word->getId());
+		$word = $this->channels->findBySlug($slug);
+		$id = (int)$word->getId();
+
+		// The same wrap, mirrored: lock the row, then count.
+		return $this->transactionally(function () use ($id): array {
+			$word = $this->lockWord($this->channels, $id);
+			$count = $this->assignments->countByChannel($id);
 			$this->refuseIfInUse(
 				$count,
 				$word->getLabel(),
@@ -154,6 +169,32 @@ class VocabularyService {
 
 			return $this->abastece();
 		});
+	}
+
+	/**
+	 * The one serialisation point between a vocabulary remove and a
+	 * Medicamento save: writes the word's own row inside the caller's OPEN
+	 * write transaction, which takes that row's write lock and holds it to
+	 * the transaction's end, then reads the word back. `FOR UPDATE` / `FOR
+	 * SHARE` would say this in one word on PostgreSQL and MySQL but does not
+	 * exist in SQLite, so the lock is a self-assignment the row matches —
+	 * `SET id = <id> WHERE id = <id>` — which every database this app runs
+	 * on treats as a write of the row it matched, and which no value changes.
+	 * The remove calls this before it counts, the save (MedicationService,
+	 * `recheckWords()`) before it writes; outside an open transaction the
+	 * statement autocommits and the lock is gone the moment it returns.
+	 *
+	 * @param CategoryMapper|ChannelMapper $mapper
+	 * @throws \OCP\AppFramework\Db\DoesNotExistException when no word carries that id
+	 */
+	public function lockWord(CategoryMapper|ChannelMapper $mapper, int $id): Category|Channel {
+		$qb = $this->db->getQueryBuilder();
+		$qb->update($mapper->getTableName())
+			->set('id', $qb->createNamedParameter($id, IQueryBuilder::PARAM_INT))
+			->where($qb->expr()->eq('id', $qb->createNamedParameter($id, IQueryBuilder::PARAM_INT)))
+			->executeStatement();
+
+		return $mapper->find($id);
 	}
 
 	/**

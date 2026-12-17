@@ -18,6 +18,14 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **Removing a Categoría terapéutica or a Canal de abastece no longer races a concurrent Medicamento
+  save** (#70): the save checked its `categoryId` and `abastece` ids with plain reads before its write
+  transaction opened, and the remove's count-and-delete transaction took no lock, so the two could
+  interleave and leave the Medicamento pointing at a word that no longer exists — the dangling
+  reference the in-use guard exists to prevent, uncatchable in the FK-free schema. Both sides now
+  lock the word's row inside their own write transaction (`VocabularyService::lockWord()`): the
+  remove that loses the lock refuses with the in-use sentence, the save that loses it with «La
+  categoría %d no existe.» / «El canal de abastece %d no existe.».
 - **A non-scalar sent for `codigo`, `producto`, an optional text or `fdaEmbarazo` is refused with 422** (#69):
   the write path cast each text field with a bare `(string)`, so `codigo[]=X` (or a JSON array) was stored as the
   literal «Array» with 201/200, an object died in a fatal cast, and `fdaEmbarazo` was refused only after a PHP

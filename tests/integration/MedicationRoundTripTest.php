@@ -308,6 +308,14 @@ final class MedicationRoundTripTest extends IntegrationTestCase {
 		]);
 	}
 
+	public function testAnUpdateToAnUnknownCategoryIsRefused(): void {
+		$id = $this->medication('F-110-2');
+
+		$this->expectException(InvalidMedicationException::class);
+		$this->expectExceptionMessage('La categoría 999998 no existe.');
+		$this->service->update($id, ['categoryId' => 999998]);
+	}
+
 	public function testAnInvalidFdaCategoryIsRefused(): void {
 		$this->expectException(InvalidMedicationException::class);
 		$this->expectExceptionMessage('La categoría FDA debe ser A, B, C, D o X (o vacía, para sin dato).');
@@ -327,6 +335,46 @@ final class MedicationRoundTripTest extends IntegrationTestCase {
 			'producto' => 'Producto',
 			'categoryId' => $this->categoryIdBySlug('otros'),
 			'abastece' => [999],
+		]);
+	}
+
+	public function testAnUpdateToAnUnknownChannelIsRefused(): void {
+		$id = $this->medication('F-112-2');
+
+		$this->expectException(InvalidMedicationException::class);
+		$this->expectExceptionMessage('El canal de abastece 998 no existe.');
+		$this->service->update($id, ['abastece' => [998]]);
+	}
+
+	public function testANonNumericCategoryIsRefused(): void {
+		$this->expectException(InvalidMedicationException::class);
+		$this->expectExceptionMessage('La categoría tiene que ser un número.');
+		$this->service->create([
+			'codigo' => 'F-118',
+			'producto' => 'Producto',
+			'categoryId' => ['7'],
+		]);
+	}
+
+	public function testANonNumericChannelIdIsRefused(): void {
+		$this->expectException(InvalidMedicationException::class);
+		$this->expectExceptionMessage('Cada canal de abastece es un número.');
+		$this->service->create([
+			'codigo' => 'F-119',
+			'producto' => 'Producto',
+			'categoryId' => $this->categoryIdBySlug('otros'),
+			'abastece' => ['URGENCIAS'],
+		]);
+	}
+
+	public function testAChannelListPastTheCapIsRefused(): void {
+		$this->expectException(InvalidMedicationException::class);
+		$this->expectExceptionMessage('Una lista no puede pasar de 200 canales de abastece.');
+		$this->service->create([
+			'codigo' => 'F-120',
+			'producto' => 'Producto',
+			'categoryId' => $this->categoryIdBySlug('otros'),
+			'abastece' => range(1, 201),
 		]);
 	}
 
