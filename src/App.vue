@@ -65,12 +65,15 @@
 			</NcAppContent>
 
 			<!-- The sectioned sidebar card (the checkpoint's mockup #2): one record,
-		     five sections, Guardar a real submit. Keyed by draft.id (L2-16): the
-		     sidebar REMOUNTS per record, so a confirm armed on one record can
-		     never cross into the next; null for a new draft remounts it too. -->
+		     five sections, Guardar a real submit. Keyed by draft.key (L2-16):
+		     the sidebar REMOUNTS per record, so a confirm armed on one record
+		     can never cross into the next; each blank draft keys itself apart,
+		     so an abandoned one's typed adder text never crosses either (#76).
+		     Retirar and Restaurar keep the id, so they patch the mounted form in
+		     place — the retired watcher's disarm (#46). -->
 			<NcAppSidebar
 				v-if="draft !== null"
-				:key="draft.id"
+				:key="draft.key"
 				:name="draft.id === null ? 'Nuevo medicamento' : draft.producto || 'Sin nombre'"
 				@close="closeDraft">
 				<!-- The recovery surface: a retired record opens read-only (the form

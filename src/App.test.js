@@ -326,6 +326,18 @@ describe('with no switching, the Medicamento writes behave as before (#40)', () 
 	})
 })
 
+describe('a new draft over an open new draft (#76)', () => {
+	it('opens the second draft with an empty adder', async () => {
+		await click('Agregar medicamento')
+		await field('Agregar número GES').setValue('80')
+		expect(field('Agregar número GES').element.value).toBe('80')
+
+		await click('Agregar medicamento')
+
+		expect(field('Agregar número GES').element.value).toBe('')
+	})
+})
+
 /** A batch as ImportService::batches() serves it. */
 function batch(fields) {
 	return {

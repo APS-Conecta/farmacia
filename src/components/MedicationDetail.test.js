@@ -3,12 +3,12 @@ import { mount } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
 import { defineComponent, h, nextTick } from 'vue'
 import MedicationDetail from './MedicationDetail.vue'
-import { draftFrom, FDA_OPTIONS } from '../payload.js'
+import { blankDraft, draftFrom, FDA_OPTIONS } from '../payload.js'
 
 /**
  * The L2-16 pin, tested the way the app achieves it: the key lives on
  * App.vue's sidebar, so an ISOLATED setProps would never remount. The host
- * below carries :key="draft.id" — the same key the app's sidebar has — and
+ * below carries :key="draft.key" — the same key the app's sidebar has — and
  * a refactor that drops the keyed mount goes red here, not in a person's
  * face two records later.
  */
@@ -19,7 +19,7 @@ const Host = defineComponent({
 	},
 	render() {
 		return h(MedicationDetail, {
-			key: this.draft.id,
+			key: this.draft.key,
 			draft: this.draft,
 			retired: this.draft.retired,
 			categories: [],
@@ -62,6 +62,27 @@ describe('MedicationDetail inside a keyed host (L2-16)', () => {
 		wrapper.vm.draft = draftFrom({ id: 2, producto: 'B', retired: false })
 		await nextTick()
 
+		expect(detailOf(wrapper).vm.newRestriction).toBe('')
+	})
+
+	it('resets the adder text when one new draft replaces another (#76)', async () => {
+		const wrapper = mount(Host)
+
+		// "Agregar medicamento": the sidebar opens a first new draft, still
+		// id-less. Text typed into its adders belongs to that draft alone.
+		wrapper.vm.draft = blankDraft()
+		await nextTick()
+		detailOf(wrapper).vm.newGes = '80'
+		detailOf(wrapper).vm.newRestriction = 'Solo receta retenida'
+
+		// "Agregar medicamento" again, over the open draft: a second new
+		// draft. Its mount must not carry the abandoned one's typed text —
+		// one click on "Agregar" would attach a GES or a Restricción the
+		// person never typed for this Medicamento.
+		wrapper.vm.draft = blankDraft()
+		await nextTick()
+
+		expect(detailOf(wrapper).vm.newGes).toBe('')
 		expect(detailOf(wrapper).vm.newRestriction).toBe('')
 	})
 

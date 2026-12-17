@@ -27,6 +27,12 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
   (derived GES, derived restricciones, and Abastece's matched ids plus pending labels, each counted
   once) against `MedicationService::LIST_CAP`, now public and read by both sides, and its review
   note names the column and the cap in cap()'s own words.
+- **A new draft over an open one no longer keeps the abandoned one's typed adder text** (#76): the sidebar keyed its
+  mount by `draft.id`, and every id-less draft keys at `null`, so a second «Agregar medicamento» patched
+  `MedicationDetail` in place with its `newGes`/`newRestriction` still typed — one click on «Agregar» could attach a
+  GES number or a Restricción the person never typed for that medicamento. The draft itself now carries the sidebar's
+  mount key: `draftFrom()` keys a stored record by its id (retire and restore still patch in place, #46), and each
+  `blankDraft()` keys itself apart.
 - **Renaming a vocabulary word to a label with no letter or number is refused, like adding** (#74): the
   import resolves a word by the fold of its label, so a label that folds to nothing would name no word on
   the way back — `VocabularyService::cleanLabel()` throws «El nombre necesita alguna letra o algún
