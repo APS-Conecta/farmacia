@@ -270,6 +270,11 @@ export default {
 			// it flies for, so an answer that lands after that opening ended
 			// (closed, or closed and reopened) is dropped.
 			importOpening: 0,
+			// The live read of the recent runs: every loadBatches() ends the one
+			// before it, and the read captures itself, so an answer that lands
+			// after a later read started (the undo's refresh over the open-time
+			// read) is dropped, list and sentence both.
+			importBatchesRead: 0,
 			// An undo landed: the arsenal changed under the app, so a reload
 			// is owed — it runs once the person holds nothing (reloadIfOwed).
 			importReverted: false,
@@ -524,14 +529,21 @@ export default {
 
 		/** The recent runs — a batch staged before the page closed reopens. */
 		async loadBatches() {
+			// Fixed at send time, writeWord's doctrine: the list read this
+			// answer flies for. A later loadBatches() supersedes it, so its
+			// answer lands nowhere — not the list, not the refusal sentence.
+			const read = ++this.importBatchesRead
 			const data = await this.runRequest({
 				request: () => axios.get(generateUrl('/apps/farmacia/import/batches')),
 				label: 'could not read the import batches',
 				onError: 'importError',
 				fallback: 'No se pudo leer la lista de lotes. Revisa la conexión e inténtalo de nuevo.',
+				isCurrent: () => this.importBatchesRead === read,
 			})
 
-			if (data !== null) {
+			// runRequest's isCurrent drops only the refusal sentence: the list
+			// write checks the read itself.
+			if (data !== null && this.importBatchesRead === read) {
 				this.importBatches = data
 			}
 		},

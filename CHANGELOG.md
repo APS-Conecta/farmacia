@@ -18,6 +18,14 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **A late list read after a lote undo no longer brings back «Deshacer» or erases the undo
+  counts** (#96): the import dialog's list took whichever read answered last, so the open-time
+  read of a reopened dialog could answer after the undo's own refresh and put back the list from
+  before the undo — the undone lote offering «Deshacer» again and the undo row with its counts
+  gone. An answer to a list read that a later read superseded is dropped — list and refusal
+  sentence both (the log line stays) — so the undo row keeps its counts («37 deshechos», «3 sin
+  deshacer») and the undone lote no longer offers «Deshacer» again; only the newest read's
+  answer lands.
 - **Every reload the app makes keeps the lente, search and Ver retirados** (#94): the reloads
   after a successful «Aplicar», after a «Deshacer» closed with «Cerrar», and for a «Deshacer»
   answer that lands after «Cerrar» reloaded with nothing kept, so the page came back on Arsenal
