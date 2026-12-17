@@ -18,6 +18,11 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **A vocabulary write's refusal lands only in the dialog that sent it** (#87): a refusal that
+  answered after «Cerrar» showed in the vocabulary dialog reopened next, over an empty adder —
+  reading as a refusal of text the person had not sent. A refusal from an ended opening is dropped
+  (the log line stays) and a reopened dialog starts with no error; a late answer still replaces
+  the list of the vocabulary it was sent for.
 - **A repeated id in a bulk child read returns that medication's children once** (#93):
   `forIds()` on the GES, restricción and canal de abastece mappers split the medication ids in
   chunks of 1000 without removing duplicates, so a Medicamento whose id landed in two chunks read

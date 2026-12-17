@@ -834,3 +834,29 @@ describe('App vocabulary writes: one at a time (#71)', () => {
 		expect(wrapper.vm.categories).toEqual(CATEGORIES_AFTER)
 	})
 })
+
+describe('App vocabulary writes: a late answer after Cerrar (#87)', () => {
+	it('a refusal that lands after the same vocabulary is reopened does not show in it', async () => {
+		const request = await heldWrite(CATEGORIES_BUTTON)
+		await closeVocabulary()
+		await openVocabulary(CATEGORIES_BUTTON)
+
+		await request.reject(TAKEN_REFUSAL)
+
+		expect(vocabularyDialog().props('error')).toBe('')
+		expect(document.body.textContent).not.toContain(TAKEN)
+		expect(console.error).toHaveBeenCalledWith('farmacia: could not write the vocabulary (422)', expect.anything())
+	})
+
+	it('an answer that lands after the same vocabulary is reopened still replaces the list it was sent for', async () => {
+		const request = await heldWrite(CATEGORIES_BUTTON)
+		await closeVocabulary()
+		await openVocabulary(CATEGORIES_BUTTON)
+
+		await request.resolve(CATEGORIES_AFTER)
+
+		expect(wrapper.vm.categories).toEqual(CATEGORIES_AFTER)
+		expect(vocabularyDialog().props('entries')).toEqual(CATEGORIES_AFTER)
+		expect(wrapper.vm.abastece).toEqual(STATE.abastece)
+	})
+})
