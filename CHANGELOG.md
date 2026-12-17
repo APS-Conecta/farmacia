@@ -18,6 +18,15 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **A planilla with two headings for one field is refused instead of letting the later column win** (#79): the
+  reader folds several heading spellings onto one payload key («Fármaco»/«Fármaco (DCI)», «Riesgo
+  colinérgico»/«Riesgo colinérgico AM», «Ajuste renal»/«Ajuste renal ERC», «Categoría»/«Categoría
+  terapéutica», and a heading repeated verbatim), and `row()` assigned the cells in column order, so a
+  later column overwrote the earlier one even when its cell was empty — an empty «Fármaco (DCI)»
+  beside a filled «Fármaco» staged a clear of the stored fármaco. `CsvReader::columns()` refuses the
+  file at heading time, before any row is read or staged, with «Las columnas «Fármaco» y «Fármaco
+  (DCI)» son el mismo campo; deja solo una.», naming both headings as the file spells them; a planilla
+  with one heading per field reads exactly as before.
 - **Renaming a vocabulary word to a label with no letter or number is refused, like adding** (#74): the
   import resolves a word by the fold of its label, so a label that folds to nothing would name no word on
   the way back — `VocabularyService::cleanLabel()` throws «El nombre necesita alguna letra o algún
