@@ -84,6 +84,18 @@ final class ApiContractTest extends TestCase {
 		return $spec;
 	}
 
+	/** The operation as the published spec carries it, by its operation id. */
+	private function operation(string $id): array {
+		foreach ($this->spec()['paths'] as $operations) {
+			foreach ($operations as $operation) {
+				if (is_array($operation) && ($operation['operationId'] ?? null) === $id) {
+					return $operation;
+				}
+			}
+		}
+		self::fail("operation $id is gone from the spec");
+	}
+
 	/**
 	 * The generator joins a docblock line with its continuation marker when a
 	 * quoted phrase is split across lines, so a ` * ` inside any string of the
@@ -106,5 +118,48 @@ final class ApiContractTest extends TestCase {
 				);
 			}
 		}
+	}
+
+	/**
+	 * The one operation whose payload can destroy stored data states its own
+	 * rules (#99): api-update's description carries the absent-key rule, the
+	 * bare list key that clears, the list encoding, the 422s and the flag
+	 * spellings — instead of leaving them on api-create alone.
+	 *
+	 * @param string $needle the phrase the rule reads by, as the spec publishes it
+	 * @param string $rule the rule the phrase pins, for the failure message
+	 * @dataProvider provideUpdatePayloadRules
+	 */
+	public function testTheUpdateDescriptionCarriesTheEditPayloadRules(string $needle, string $rule): void {
+		$description = $this->operation('api-update')['description'] ?? '';
+
+		self::assertNotSame('', $description, 'api-update has no description — the edit payload rules are undocumented');
+		self::assertStringContainsString($needle, $description, "api-update's description no longer states $rule");
+	}
+
+	/** Each rule on the operation it applies to (#99): the clearing clause belongs to the edit alone. */
+	public function testTheCreateDescriptionKeepsTheCreateRulesOnly(): void {
+		$description = $this->operation('api-create')['description'] ?? '';
+
+		self::assertNotSame('', $description, 'api-create has no description');
+		self::assertStringContainsString('repeated `ges[]=…` keys', $description, 'api-create no longer documents the list encoding');
+		self::assertStringContainsString('a bare `ges=` sends the empty list', $description, 'api-create no longer documents the bare list key');
+		self::assertStringContainsString('`trazador` and `riesgoColinergicoAm` read', $description, 'api-create no longer documents the flag spellings');
+		self::assertStringNotContainsString(
+			'which on an update clears it',
+			$description,
+			'api-create carries the update-only clearing clause — it belongs on api-update',
+		);
+	}
+
+	public static function provideUpdatePayloadRules(): array {
+		return [
+			'absent key' => ['an unsent key leaves its field alone', 'the absent-key rule'],
+			'bare list key clears' => ['a list key sent bare (`ges=`, `restricciones=`, `abastece=`) clears that list', 'the bare list key clearing that list'],
+			'list encoding' => ['repeated `ges[]=…` keys', 'the list encoding'],
+			'list refusal' => ['any other single value for a list key is refused with 422', 'the 422 for any other single value for a list key'],
+			'flags yes' => ['`trazador` and `riesgoColinergicoAm` read `true`, `1` or `sí` as yes', "the flags' yes spellings"],
+			'flags no' => ['`false`, `0`, `no` or empty as no', "the flags' no spellings"],
+		];
 	}
 }
