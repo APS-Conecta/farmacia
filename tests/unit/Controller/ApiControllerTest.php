@@ -116,8 +116,18 @@ final class ApiControllerTest extends TestCase {
 		self::assertSame('La categoría FDA debe ser A, B, C, D o X.', $response->getData()['message']);
 	}
 
-	public function testARenalAjusteThatIsNotAFlagIsRefused(): void {
-		$response = $this->controller->index(null, null, null, 'maybe');
+	/** @return array<string, array{string}> a renal_ajuste the one flag rule cannot read: 400, never a guess */
+	public static function renalAjusteRefusals(): array {
+		return [
+			'maybe' => ['maybe'],
+			'?' => ['?'],
+			'ill-formed UTF-8' => ["S\xED"],
+		];
+	}
+
+	/** @dataProvider renalAjusteRefusals */
+	public function testARenalAjusteThatIsNotAFlagIsRefused(string $renalAjuste): void {
+		$response = $this->controller->index(null, null, null, $renalAjuste);
 
 		self::assertSame(Http::STATUS_BAD_REQUEST, $response->getStatus());
 		self::assertStringContainsString('renal_ajuste', $response->getData()['message'], 'the sentence names the parameter it is about');
@@ -175,9 +185,17 @@ final class ApiControllerTest extends TestCase {
 		self::assertSame([self::ROWS[1]], $this->answered($this->controller->index(null, null, 'D', null)));
 		self::assertSame([self::ROWS[1]], $this->answered($this->controller->index(null, null, null, '1')));
 
+		// The read door reads the one flag rule the write door reads
+		// (MedicationService::flag): every yes spelling narrows, and the
+		// explicit no spellings do not — where a JavaScript undefined would.
+		self::assertSame([self::ROWS[1]], $this->answered($this->controller->index(null, null, null, 'true')));
+		self::assertSame([self::ROWS[1]], $this->answered($this->controller->index(null, null, null, 'sí')));
+
 		// `0` is the explicit no — it must not read as the renal set the way
 		// an undefined would in JavaScript.
 		self::assertSame(self::ROWS, $this->answered($this->controller->index(null, null, null, '0')));
+		self::assertSame(self::ROWS, $this->answered($this->controller->index(null, null, null, 'false')));
+		self::assertSame(self::ROWS, $this->answered($this->controller->index(null, null, null, 'no')));
 	}
 
 	public function testACreatedMedicationAnswersCreated(): void {

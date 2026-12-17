@@ -103,7 +103,7 @@ class ApiController extends OCSController {
 	 * @param ?string $search free text, matched against producto, fármaco and the category label
 	 * @param ?string $categoria a category slug, as the vocabulary is addressed everywhere
 	 * @param ?string $gestacion one of A, B, C, D, X
-	 * @param ?string $renal_ajuste `1` to keep only renal-adjusted rows, `0` to not narrow
+	 * @param ?string $renal_ajuste `1`, `true` or `sí` to keep only renal-adjusted rows, `0`, `false`, `no` or empty to not narrow — the one sí/no rule the writes read (case, accents and surrounding spaces aside), anything else is 400
 	 * @return DataResponse<Http::STATUS_OK|Http::STATUS_BAD_REQUEST|Http::STATUS_NOT_FOUND, list<array{id: int, codigo: string, producto: string, farmaco: ?string, mg: ?string, presentacion: ?string, programa: ?string, trazador: bool, indicacion: ?string, dosificacion: ?string, precauciones: ?string, observaciones: ?string, riesgoColinergicoAm: bool, fdaEmbarazo: ?string, ajusteRenal: ?string, categoryId: int, retired: bool, updatedAt: ?string, ges: list<string>, restricciones: list<string>, abastece: list<string>}>, array{}>
 	 *
 	 * 200: The arsenal — every medication's full payload, children attached (the served 21 keys: Medication::toClient()'s 18 + ges/restricciones/abastece)
@@ -132,7 +132,11 @@ class ApiController extends OCSController {
 		if ($gestacion !== null && !in_array($gestacion, self::FDA_CATEGORIES, true)) {
 			return new DataResponse(['message' => 'La categoría FDA debe ser A, B, C, D o X.'], Http::STATUS_BAD_REQUEST);
 		}
-		if ($renal !== null && $renal !== '0' && $renal !== '1') {
+		// The one flag rule the writes read (MedicationService::flag): a yes
+		// value narrows, a no value or empty does not — the blank twin of epi's
+		// lesson above — and a value the rule cannot read is 400, never a guess.
+		$renalFlag = MedicationService::flag($renal);
+		if ($renalFlag === null) {
 			return new DataResponse(['message' => 'El parámetro renal_ajuste es 1 (solo medicamentos con ajuste renal) o 0.'], Http::STATUS_BAD_REQUEST);
 		}
 
@@ -155,7 +159,7 @@ class ApiController extends OCSController {
 			$search,
 			$categoria === null ? null : $bySlug[$categoria],
 			$gestacion,
-			$renal === '1',
+			$renalFlag === true,
 			$labels,
 		));
 	}

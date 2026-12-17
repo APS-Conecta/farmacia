@@ -97,7 +97,7 @@
                     {
                         "name": "renal_ajuste",
                         "in": "query",
-                        "description": "`1` to keep only renal-adjusted rows, `0` to not narrow",
+                        "description": "`1`, `true` or `sí` to keep only renal-adjusted rows, `0`, `false`, `no` or empty to not narrow — the one sí/no rule the writes read (case, accents and surrounding spaces aside), anything else is 400",
                         "schema": {
                             "type": "string",
                             "nullable": true,

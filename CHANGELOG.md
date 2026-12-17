@@ -25,6 +25,18 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
   only the focus-reload (#42) kept the view. All of them go through one app-root reload that
   saves the tab's view first (keepView): the kept view stays per tab, used once, and a storage
   failure still means the default view and never blocks the reload.
+- **A Planilla cell the sí/no rule cannot read stages the sentence, not a stored No** (#89): the
+  Trazador and Riesgo colinérgico AM cells were read with the vocabulary slug rule, which strips
+  every character from «?» and «-», so a cell a pharmacist meant as unsure or as no data read as a
+  blank one, the row staged as valid, and applying the lote stored No — clearing a stored Sí —
+  while the same value over OCS was a 422, and `1`, `true`, `0` and `false` were accepted over
+  OCS but refused on the Planilla («escribe Sí o No»). The three rules are now one,
+  `MedicationService::flag()`, returning the flag or null for what no door should guess at — the
+  spellings the OCS writes already read: `1`, `true` and `sí` as yes, `0`, `false`, `no` and empty
+  as no, case, accents and surrounding spaces aside — and each door refuses a null in its own
+  words: the Planilla stages its existing note, the OCS writes keep their 422, and
+  `renal_ajuste` keeps its 400 while reading the same spellings it narrows by
+  (`?renal_ajuste=true` narrows like `=1`; the OpenAPI description and the docblock say so).
 - **`occ farmacia:import` refuses an `--actor` that is not valid UTF-8 instead of a raw
   database error, and repairs a non-UTF-8 file name** (#80): the actor reached the lote
   insert with no encoding check (a Latin-1 `í` from a non-UTF-8 terminal), and on

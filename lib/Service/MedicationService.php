@@ -248,10 +248,10 @@ class MedicationService {
 		}
 
 		if (array_key_exists('trazador', $input)) {
-			$medication->setTrazador($this->flag($input['trazador'], 'El trazador'));
+			$medication->setTrazador(self::flagOrThrow($input['trazador'], 'El trazador'));
 		}
 		if (array_key_exists('riesgoColinergicoAm', $input)) {
-			$medication->setRiesgoColinergicoAm($this->flag($input['riesgoColinergicoAm'], 'El riesgo colinérgico AM'));
+			$medication->setRiesgoColinergicoAm(self::flagOrThrow($input['riesgoColinergicoAm'], 'El riesgo colinérgico AM'));
 		}
 		if (array_key_exists('fdaEmbarazo', $input)) {
 			$medication->setFdaEmbarazo($this->fda($input['fdaEmbarazo']));
@@ -315,11 +315,22 @@ class MedicationService {
 		return $category;
 	}
 
-	private function flag(mixed $value, string $label): bool {
+	/**
+	 * The one sí/no rule every door reads — the planilla's Trazador and
+	 * Riesgo colinérgico AM cells, the OCS writes and the renal_ajuste
+	 * narrowing — so a value means the same thing wherever it comes in:
+	 * `1`, `true` and `sí` are yes, `0`, `false`, `no` and empty are no, case,
+	 * accents and surrounding spaces aside. A value none of these spell (a
+	 * «?» a pharmacist meant as unsure, a «-» as no data) is null: the door
+	 * that asked refuses it in its own words, never guesses.
+	 *
+	 * Fold only well-formed UTF-8: an ill-formed string folds to '' and
+	 * would read as no.
+	 */
+	public static function flag(mixed $value): ?bool {
 		if ($value === null || is_bool($value)) {
 			return (bool)$value;
 		}
-		// Fold only well-formed UTF-8: an ill-formed string folds to '' and would read as no.
 		$folded = is_int($value) || (is_string($value) && mb_check_encoding($value, 'UTF-8')) ? Text::fold((string)$value) : null;
 		if (in_array($folded, ['1', 'true', 'si'], true)) {
 			return true;
@@ -327,7 +338,16 @@ class MedicationService {
 		if (in_array($folded, ['0', 'false', 'no', ''], true)) {
 			return false;
 		}
-		throw new InvalidMedicationException(sprintf('%s debe ser sí o no.', $label));
+		return null;
+	}
+
+	/** The write door's own refusal: the 422 the OCS contract already answers with. */
+	private static function flagOrThrow(mixed $value, string $label): bool {
+		$flag = self::flag($value);
+		if ($flag === null) {
+			throw new InvalidMedicationException(sprintf('%s debe ser sí o no.', $label));
+		}
+		return $flag;
 	}
 
 	private function gesList(array $values): array {

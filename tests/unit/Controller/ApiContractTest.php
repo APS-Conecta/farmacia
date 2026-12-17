@@ -152,6 +152,24 @@ final class ApiContractTest extends TestCase {
 		);
 	}
 
+	/**
+	 * The read door's own parameter states the one sí/no rule the writes read
+	 * (#89): the yes spellings narrow, the no spellings and empty do not,
+	 * and a value the rule cannot read is a 400.
+	 */
+	public function testTheIndexRenalAjusteStatesTheOneFlagRule(): void {
+		$description = '';
+		foreach ($this->operation('api-index')['parameters'] ?? [] as $parameter) {
+			if (($parameter['name'] ?? null) === 'renal_ajuste') {
+				$description = (string)($parameter['description'] ?? '');
+			}
+		}
+		self::assertNotSame('', $description, 'renal_ajuste has no description in the spec');
+
+		self::assertStringContainsString('`1`, `true` or `sí` to keep only renal-adjusted rows', $description, "the yes spellings are the writes' own");
+		self::assertStringContainsString('`0`, `false`, `no` or empty to not narrow', $description, "the no spellings are the writes' own");
+	}
+
 	public static function provideUpdatePayloadRules(): array {
 		return [
 			'absent key' => ['an unsent key leaves its field alone', 'the absent-key rule'],
