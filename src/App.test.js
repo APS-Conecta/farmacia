@@ -135,6 +135,60 @@ async function submit() {
 	await wrapper.find('form').trigger('submit')
 }
 
+/**
+ * Every editable control of the open Medicamento form, as the native
+ * elements a person edits: the text fields, the adders' inputs, the
+ * checkboxes, the selects' combobox inputs and the text areas. The count
+ * pins the walk (eight inputs, three comboboxes, two checkboxes, five text
+ * areas): a control added to the form must join the write lock, and this
+ * count goes red until it does (#98).
+ */
+function editableControls() {
+	const form = wrapper.find('form')
+	return [...form.findAll('input'), ...form.findAll('textarea')]
+}
+
+/** The GES and Restricción adders' buttons: «Agregar» and each row's «Quitar». */
+function adderButtons() {
+	return wrapper.find('form').findAll('button')
+		.filter((button) => ['Agregar', 'Quitar'].includes(button.text()))
+}
+
+/** A GES row to «Quitar» and text left in the adder: both adder buttons act. */
+async function armTheAdder() {
+	await field('Agregar número GES').setValue('80')
+	await field('Agregar número GES').trigger('keydown.enter')
+	await field('Agregar número GES').setValue('90')
+}
+
+/** Names the control a lock loop stopped at, so a red names its selector. */
+function controlName(control) {
+	return control.element.id || `${control.element.tagName.toLowerCase()}[${control.element.type}]`
+}
+
+/** The #98 lock itself: while a write flies, no control of the form is editable. */
+function expectEveryControlLocked() {
+	expect(editableControls()).toHaveLength(18)
+	for (const control of editableControls()) {
+		expect(control.attributes('disabled'), `${controlName(control)} stayed editable`).toBeDefined()
+	}
+}
+
+/** The GES and Restricción adders' buttons join the lock, Agregar and Quitar both. */
+function expectAdderButtonsLocked() {
+	expect(adderButtons()).toHaveLength(3)
+	for (const button of adderButtons()) {
+		expect(button.attributes('disabled'), 'an adder button stayed clickable').toBeDefined()
+	}
+}
+
+/** The answer landed: every control is editable again, whatever it said. */
+function expectEveryControlFreed() {
+	for (const control of editableControls()) {
+		expect(control.attributes('disabled'), `${controlName(control)} stayed locked`).toBeUndefined()
+	}
+}
+
 /** The three ways off the open record; while a write flies, none may move the sidebar. */
 const SWITCHES = [() => select('Losartán'), () => click('Agregar medicamento'), closeSidebar]
 
@@ -329,6 +383,91 @@ describe('with no switching, the Medicamento writes behave as before (#40)', () 
 		expect(sidebarName()).toBe('Amoxicilina')
 		expect(button('Restaurar').attributes('disabled')).toBeUndefined()
 		await expectReleased()
+	})
+})
+
+/**
+ * The #98 lock: while any Medicamento write flies, every editable control of
+ * the form is disabled. The answer rebuilds the draft from what the server
+ * stored, so anything typed after the click would otherwise be silently
+ * replaced — and on a new draft the POST's answer changes the id, which
+ * remounts the keyed sidebar and loses the typed text that way too.
+ */
+describe('a write in flight locks the form controls (#98)', () => {
+	it.each([
+		{
+			verb: 'put',
+			open: () => select('Amoxicilina'),
+			values: { Producto: 'Amoxicilina 500 mg ' },
+			stored: { ...A, producto: 'Amoxicilina 500 mg', mg: '500' },
+		},
+		{
+			verb: 'post',
+			open: () => click('Agregar medicamento'),
+			values: { Código: 'F-004', Producto: 'Paracetamol' },
+			stored: { id: 4, codigo: 'F-004', producto: 'Paracetamol', mg: '250', categoryId: 1, retired: false },
+		},
+	])('locks every editable control while a $verb flies, then frees them on the stored answer', async ({ verb, open, values, stored }) => {
+		await open()
+		await type(values)
+		await armTheAdder()
+		const request = hold(verb)
+		await submit()
+
+		// While the write flies, no control of the form is editable.
+		expectEveryControlLocked()
+		expectAdderButtonsLocked()
+
+		await request.resolve(stored)
+
+		// The answer landed: every control is editable again, and Mg shows the
+		// stored value — what the server kept, not anything typed after the click.
+		expectEveryControlFreed()
+		expect(field('Mg').element.value).toBe(stored.mg)
+	})
+
+	it('locks every editable control while a Retirar flies', async () => {
+		await select('Amoxicilina')
+		await type({ Mg: '500' })
+		await armTheAdder()
+		const request = hold('delete')
+		await click('Retirar del arsenal')
+		await click('Retirar')
+
+		// A Retirar is not a Guardar — the label stays «Guardar» (#97) — but it
+		// is the same write: its answer rebuilds the draft the same way.
+		expectEveryControlLocked()
+		expectAdderButtonsLocked()
+
+		await request.resolve({ ...A, retired: true, mg: '500' })
+
+		// The retired record landed: the controls are editable again.
+		expect(wrapper.find('.app-sidebar .notecard--warning').text()).toContain('Este registro está retirado')
+		expectEveryControlFreed()
+	})
+
+	it.each([
+		{ refusal: 'a 422', exception: REFUSED, sentence: SENTENCE },
+		{
+			refusal: 'no response',
+			exception: new Error('Network Error'),
+			sentence: 'No se pudo guardar. Revisa la conexión e inténtalo de nuevo.',
+		},
+	])('a refused Guardar ($refusal) frees the controls with the typed edits kept', async ({ exception, sentence }) => {
+		await select('Amoxicilina')
+		await type({ Mg: '500' })
+		const request = hold('put')
+		await submit()
+
+		expectEveryControlLocked()
+
+		await request.reject(exception)
+
+		// The refusal frees the form with the person's edits still in place: a
+		// refused Guardar never replaces what was typed.
+		expectEveryControlFreed()
+		expect(field('Mg').element.value).toBe('500')
+		expect(errorCard()).toBe(sentence)
 	})
 })
 
