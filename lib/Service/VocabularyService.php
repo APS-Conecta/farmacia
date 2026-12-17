@@ -169,6 +169,28 @@ class VocabularyService {
 	}
 
 	/**
+	 * Locks every word of the vocabulary until the caller's open
+	 * transaction ends — a self-assignment over the whole table, since
+	 * SQLite rejects `FOR UPDATE`. Every row, because the colliding write
+	 * may be an add (a row that does not exist yet) or a rename of another
+	 * word: no single row covers both. Taken as the write's first
+	 * statement, it serialises the vocabulary's writers — on a
+	 * vocabulary that holds rows, an overlapping add or rename blocks
+	 * here until the earlier one has committed, and the name check that
+	 * follows the lock sees the word that write committed; two adds
+	 * racing on an empty vocabulary lock no rows and never block, and
+	 * the unique slug index refuses the colliding pair — so of two
+	 * writes whose labels fold to the same word exactly one is
+	 * refused.
+	 */
+	private function lockVocabulary(CategoryMapper|ChannelMapper $mapper): void {
+		$qb = $this->db->getQueryBuilder();
+		$qb->update($mapper->getTableName())
+			->set('id', 'id')
+			->executeStatement();
+	}
+
+	/**
 	 * A copy of MedicationMapper's public transactionally(): the M1-promotion
 	 * candidate, noted here so the canon wave finds it.
 	 *
@@ -191,9 +213,11 @@ class VocabularyService {
 
 	/**
 	 * The one add, for either vocabulary: judge the label, derive the slug,
-	 * insert. The unique index guards slugs, concurrent adds included, and
-	 * `refuseIfNameTaken()` refuses the label folds the index cannot see,
-	 * with the same sentence. It names the LABEL,
+	 * insert. The write runs behind `lockVocabulary()`, so an overlapping
+	 * rename or add commits before the check runs and one of the two is
+	 * refused; the unique index still guards slugs, concurrent adds
+	 * included, and `refuseIfNameTaken()` refuses the label folds the index
+	 * cannot see, with the same sentence. It names the LABEL,
 	 * because the slug is derived and the person never typed it: «Comité de
 	 * Vivienda» colliding with «comité de vivienda» is two people typing
 	 * what should be one word, and the message has to say it that way.
@@ -210,8 +234,8 @@ class VocabularyService {
 		$word->setLabel($clean);
 
 		try {
-			// No lock, no race closed: the slug index guards concurrent adds; nothing guards concurrent renames.
 			$this->transactionally(function () use ($mapper, $clean, $kind, $word): void {
+				$this->lockVocabulary($mapper);
 				$this->refuseIfNameTaken($mapper, $clean, null, $kind);
 				$mapper->insert($word);
 			});
@@ -226,6 +250,7 @@ class VocabularyService {
 	/** The one rename, for either vocabulary: `addWord()`'s mirror, the slug kept. */
 	private function renameWord(CategoryMapper|ChannelMapper $mapper, string $slug, string $label, string $kind): void {
 		$this->transactionally(function () use ($mapper, $slug, $label, $kind): void {
+			$this->lockVocabulary($mapper);
 			$word = $mapper->findBySlug($slug);
 			$clean = $this->cleanLabel($label);
 			$this->refuseIfNameTaken($mapper, $clean, $slug, $kind);

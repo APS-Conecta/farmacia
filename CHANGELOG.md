@@ -18,6 +18,18 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **Renaming a Categoría terapéutica or a Canal de abastece no longer races a concurrent add or
+  rename of the same name** (#88): the name-taken check was a plain read of the vocabulary followed
+  by the write, in a transaction that took no lock, so at READ COMMITTED two overlapping writes each
+  scanned before the other committed and both passed — a rename of «Dental» to «Odontología» racing
+  an add of «Odontología» left two words carrying the name, the pickers listed it twice, and the next
+  planilla import resolved that label to one of the two slugs, silently moving every Medicamento
+  filed under the other. Every add and rename now locks the whole vocabulary's rows as its
+  transaction's first statement (`VocabularyService::lockVocabulary()`), so an overlapping write
+  commits before the name check runs and the loser gets the same «Ya existe una categoría con ese
+  nombre.» / «Ya existe un canal con ese nombre.» refusal a sequential write gets; the unique slug
+  index still backs the check up for two concurrent adds of the same slug, and installs that already
+  hold colliding labels need no cleanup — nothing changed in the schema.
 - **The reload after a lote undo holds for what the person is doing** (#90): the undo's answer
   landing after «Cerrar», and the «Cerrar» after a successful undo, both reloaded with no guard —
   discarding an open Medicamento draft's unsaved edits and cutting off a Guardar still in flight, so

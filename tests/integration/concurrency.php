@@ -7,9 +7,10 @@ declare(strict_types=1);
 
 /**
  * The plumbing the two-connection vocabulary race tests share
- * (VocabularyRemoveRaceTest and its second process): both sides wait on
- * marker files, and every wait is a poll to a deadline on the file — never a
- * fixed sleep, so a peer that never answers costs the deadline, not the run.
+ * (VocabularyRemoveRaceTest, VocabularyNameRaceTest and their second
+ * process): both sides wait on marker files, and every wait is a poll to a
+ * deadline on the file — never a fixed sleep, so a peer that never answers
+ * costs the deadline, not the run.
  *
  * The pause between probes is stream_select() over a socket nothing ever
  * writes: a sub-second delay with no busy loop, and no sleep call the repo's
@@ -30,7 +31,7 @@ const PROBE_PAUSE_MICROSECONDS = 20000;
 /** The marker names the two race processes exchange, spelled only here. */
 const MARKER_CHILD_READY = 'child-ready';
 const MARKER_VALIDATED = 'validated';
-const MARKER_REMOVE_OUTCOME = 'remove-outcome';
+const MARKER_CHILD_OUTCOME = 'child-outcome';
 
 /**
  * Probes until $probe answers true, or the deadline passes.
@@ -55,19 +56,46 @@ function waitForMarker(string $path, int $deadlineMs): bool {
 	return pollUntil(static fn (): bool => is_file($path), $deadlineMs);
 }
 
+/**
+ * Waits until the second connection's outcome marker holds its answer,
+ * then returns it, or null if the deadline passes first. The poll is on
+ * the content, not the file's existence: a child preempted between
+ * creating the file and writing its answer must cost the poll another
+ * pause, never the race an empty read.
+ */
+function waitForOutcome(string $dir, int $deadlineMs): ?string {
+	$path = $dir . '/' . MARKER_CHILD_OUTCOME;
+	$content = false;
+	$answered = pollUntil(static function () use (&$content, $path): bool {
+		$content = @file_get_contents($path);
+		return is_string($content) && $content !== '';
+	}, $deadlineMs);
+
+	return $answered ? (string)$content : null;
+}
+
+/** The second connection's outcome, or the sentence that names its silence. */
+function childOutcome(string $dir, int $deadlineMs): string {
+	return waitForOutcome($dir, $deadlineMs)
+		?? "no-outcome\nthe second connection never answered";
+}
+
 /** Writes the marker file the other side polls for. */
 function mark(string $dir, string $name): void {
 	file_put_contents($dir . '/' . $name, (string)getmypid());
 }
 
 /**
- * The park every parked mapper makes after its word read: tell the second
- * connection the save validated the word, then wait for its remove's
- * outcome — or the deadline, whichever answers first.
+ * The park every parked mapper makes: tell the second connection the
+ * parent made the read the race parks after, then wait for its write's
+ * outcome — or the deadline, whichever answers first. On synchronised code
+ * the child is held by the parent's lock until the deadline frees the
+ * parent, which then commits and lets the child be refused; the deadline is
+ * the only fixed cost, and only on that path.
  */
-function parkSaveUntilRemoveAnswers(string $dir, int $deadlineMs): void {
+function parkParentUntilChildAnswers(string $dir, int $deadlineMs): void {
 	mark($dir, MARKER_VALIDATED);
-	waitForMarker($dir . '/' . MARKER_REMOVE_OUTCOME, $deadlineMs);
+	waitForMarker($dir . '/' . MARKER_CHILD_OUTCOME, $deadlineMs);
 }
 
 /**

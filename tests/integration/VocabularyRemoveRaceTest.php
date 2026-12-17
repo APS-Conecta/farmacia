@@ -36,35 +36,7 @@ use Throwable;
  * Medicamento references a word that no longer exists; on code that does,
  * one write is refused and no reference dangles.
  */
-final class VocabularyRemoveRaceTest extends IntegrationTestCase {
-	/**
-	 * How long the save's parked read waits for the remove's answer. The
-	 * remove finishes within milliseconds on unsynchronised code; on
-	 * synchronised code it is held by the save's row lock, and this deadline
-	 * frees the save to commit — which lets the remove run its count and be
-	 * refused by it. The deadline only ever fires on the synchronised path.
-	 */
-	private const PARK_DEADLINE_MS = 2000;
-	/** The second process boots a whole Nextcloud; this bounds each wait on it. */
-	private const CHILD_DEADLINE_MS = 30000;
-
-	/** @var resource|null the second connection's process, torn down in tearDown */
-	private $child = null;
-	/** @var list<resource> its stdout and stderr pipes */
-	private array $childPipes = [];
-	/** @var string|null the directory the two processes exchange marker files in */
-	private ?string $signals = null;
-
-	protected function tearDown(): void {
-		$this->closeChild();
-		if ($this->signals !== null) {
-			array_map('unlink', glob($this->signals . '/*') ?: []);
-			rmdir($this->signals);
-			$this->signals = null;
-		}
-		parent::tearDown();
-	}
-
+final class VocabularyRemoveRaceTest extends VocabularyRaceTestCase {
 	public function testAConcurrentRemoveOfTheCategoryASaveJustReadLeavesNoDanglingReference(): void {
 		$wordId = $this->addCategoryTracked('Categoría en carrera');
 
@@ -96,17 +68,7 @@ final class VocabularyRemoveRaceTest extends IntegrationTestCase {
 	 * @param array<string, mixed> $input
 	 */
 	private function race(string $vocabulary, string $slug, int $wordId, array $input): void {
-		$dir = $this->signals = sys_get_temp_dir() . '/farmacia-race-' . uniqid();
-		mkdir($dir, 0700, true);
-
-		$this->child = proc_open(
-			['php', __DIR__ . '/concurrent-vocabulary-remove.php', $vocabulary, $slug, $dir],
-			[1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
-			$pipes,
-		);
-		$this->childPipes = $pipes;
-		self::assertIsResource($this->child, 'the second connection must start as its own process');
-		self::assertTrue(waitForMarker($dir . '/' . MARKER_CHILD_READY, self::CHILD_DEADLINE_MS), 'the second connection must boot the instance');
+		$dir = $this->startChild([$vocabulary, 'remove', $slug, '-']);
 
 		$save = $this->saveOnTheParentConnection($vocabulary, $dir);
 		$saveRefusal = null;
@@ -116,9 +78,7 @@ final class VocabularyRemoveRaceTest extends IntegrationTestCase {
 			$saveRefusal = $e;
 		}
 
-		$outcome = waitForMarker($dir . '/' . MARKER_REMOVE_OUTCOME, self::CHILD_DEADLINE_MS)
-			? (string)file_get_contents($dir . '/' . MARKER_REMOVE_OUTCOME)
-			: "no-outcome\nthe second connection never answered";
+		$outcome = childOutcome($dir, self::CHILD_DEADLINE_MS);
 		$this->closeChild();
 
 		// The Medicamento the save wrote must still resolve through the word
@@ -173,38 +133,18 @@ final class VocabularyRemoveRaceTest extends IntegrationTestCase {
 			? Server::get(CategoryMapper::class)
 			: Server::get(ChannelMapper::class);
 	}
-
-	/** Closes the second process: drains and closes its pipes, waits bounded for its exit, and only ever terminates the exact resource this test started. */
-	private function closeChild(): void {
-		if (!is_resource($this->child)) {
-			return;
-		}
-		foreach ($this->childPipes as $pipe) {
-			fclose($pipe);
-		}
-		$this->childPipes = [];
-
-		$end = hrtime(true) + self::CHILD_DEADLINE_MS * 1_000_000;
-		while (proc_get_status($this->child)['running'] && hrtime(true) < $end) {
-			pauseBetweenProbes();
-		}
-		if (proc_get_status($this->child)['running']) {
-			proc_terminate($this->child);
-		}
-		proc_close($this->child);
-		$this->child = null;
-	}
 }
 
 /**
  * The mapper that pins the interleaving: after the real read answers the
  * word, it signals the second connection and waits — a poll to a deadline on
- * the remove's outcome file — so the remove's count and delete land between
- * the save's word read and its write. Every word read through it parks; the
- * race tests hand it the one mapper whose only word read is the race word. On
- * synchronised code the remove is held by the save's row lock until the
- * deadline frees the save, which then commits and lets the remove be refused
- * by its count; the deadline is the only fixed cost, and only on that path.
+ * the child write's outcome file — so the remove's count and delete land
+ * between the save's word read and its write. Every word read through it
+ * parks; the race tests hand it the one mapper whose only word read is the
+ * race word. On synchronised code the remove is held by the save's row lock
+ * until the deadline frees the save, which then commits and lets the remove
+ * be refused by its count; the deadline is the only fixed cost, and only on
+ * that path.
  */
 final class ParkedCategoryMapper extends CategoryMapper {
 	public function __construct(
@@ -217,7 +157,7 @@ final class ParkedCategoryMapper extends CategoryMapper {
 
 	public function find(int $id): Category {
 		$word = parent::find($id);
-		parkSaveUntilRemoveAnswers($this->signals, $this->deadlineMs);
+		parkParentUntilChildAnswers($this->signals, $this->deadlineMs);
 
 		return $word;
 	}
@@ -235,7 +175,7 @@ final class ParkedChannelMapper extends ChannelMapper {
 
 	public function find(int $id): Channel {
 		$word = parent::find($id);
-		parkSaveUntilRemoveAnswers($this->signals, $this->deadlineMs);
+		parkParentUntilChildAnswers($this->signals, $this->deadlineMs);
 
 		return $word;
 	}
