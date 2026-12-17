@@ -18,6 +18,15 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **A planilla with two headings for one field is refused instead of letting the later column win** (#79): the
+  reader folds several heading spellings onto one payload key («Fármaco»/«Fármaco (DCI)», «Riesgo
+  colinérgico»/«Riesgo colinérgico AM», «Ajuste renal»/«Ajuste renal ERC», «Categoría»/«Categoría
+  terapéutica», and a heading repeated verbatim), and `row()` assigned the cells in column order, so a
+  later column overwrote the earlier one even when its cell was empty — an empty «Fármaco (DCI)»
+  beside a filled «Fármaco» staged a clear of the stored fármaco. `CsvReader::columns()` refuses the
+  file at heading time, before any row is read or staged, with «Las columnas «Fármaco» y «Fármaco
+  (DCI)» son el mismo campo; deja solo una.», naming both headings as the file spells them; a planilla
+  with one heading per field reads exactly as before.
 - **An empty Categoría cell stages the row as owing its category decision, not as a category that does not exist** (#78):
   the staging judge recorded a cell blank after trim in the pending map as the empty label, so both a stored and a new
   código got the review note «la categoría «» no existe: declárala en la revisión» — a false sentence: the row carries no
