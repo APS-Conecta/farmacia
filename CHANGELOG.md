@@ -18,6 +18,12 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **The reload after a lote undo holds for what the person is doing** (#90): the undo's answer
+  landing after «Cerrar», and the «Cerrar» after a successful undo, both reloaded with no guard —
+  discarding an open Medicamento draft's unsaved edits and cutting off a Guardar still in flight, so
+  its outcome never showed. Both reloads read the focus-reload's own guard (an open draft, a write in
+  flight, the import, export and vocabulary dialogs): a successful undo owes a reload that runs once,
+  the moment nothing is held; with nothing held, the reload behaves as before.
 - **A vocabulary write's refusal lands only in the dialog that sent it** (#87): a refusal that
   answered after «Cerrar» showed in the vocabulary dialog reopened next, over an empty adder —
   reading as a refusal of text the person had not sent. A refusal from an ended opening is dropped

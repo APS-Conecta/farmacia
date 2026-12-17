@@ -269,7 +269,8 @@ export default {
 			// it flies for, so an answer that lands after that opening ended
 			// (closed, or closed and reopened) is dropped.
 			importOpening: 0,
-			// An undo landed: the arsenal changed under the dialog, so closing it reloads.
+			// An undo landed: the arsenal changed under the app, so a reload
+			// is owed — it runs once the person holds nothing (reloadIfOwed).
 			importReverted: false,
 			// The export's said-before screen: one flag, nothing to hold.
 			exporting: false,
@@ -298,6 +299,26 @@ export default {
 		stateFailed() {
 			return this.medications === null || this.retired === null
 				|| this.categories === null || this.abastece === null
+		},
+
+		/**
+		 * Everything a reload would eat: an open Medicamento draft, a write
+		 * in flight, the import review, the export dialog and the vocabulary
+		 * editor. The focus-reload and the undo reload read this one guard.
+		 */
+		holdingSomething() {
+			return this.draft !== null || this.writing || this.importing
+				|| this.exporting || this.vocabulary !== null
+		},
+	},
+
+	watch: {
+		// The reload an undo owes stays owed while the person is holding
+		// something; it runs the moment the last hold ends.
+		holdingSomething(holding) {
+			if (!holding) {
+				this.reloadIfOwed()
+			}
 		},
 	},
 
@@ -486,9 +507,6 @@ export default {
 			// busy ends with the opening: a late answer's finally will not clear it.
 			this.importBusy = false
 			this.importOpening += 1
-			if (this.importReverted) {
-				window.location.reload()
-			}
 		},
 
 		/** The recent runs — a batch staged before the page closed reopens. */
@@ -684,8 +702,10 @@ export default {
 		/**
 		 * The undo's answer is a report (what it put back, what it left as it
 		 * was), so the dialog stays open on the refreshed list, where the
-		 * revert's row says it. The arsenal changed, so closing the dialog
-		 * reloads; an answer that lands after Cerrar reloads at once.
+		 * revert's row says it. The arsenal changed, so a reload is owed —
+		 * but only once the person holds nothing: an answer that lands after
+		 * Cerrar with a Medicamento draft open (or a write in flight) stays
+		 * owed until that hold ends (reloadIfOwed).
 		 *
 		 * @param id
 		 */
@@ -706,11 +726,23 @@ export default {
 					if (this.importing) {
 						await this.loadBatches()
 					} else {
-						window.location.reload()
+						this.reloadIfOwed()
 					}
 				}
 			} finally {
 				this.importBusy = false
+			}
+		},
+
+		/**
+		 * The reload an undo owes: it never runs over what the person is
+		 * holding, and stays owed until the last hold ends — the watcher on
+		 * holdingSomething runs it then, once (the importReverted latch).
+		 */
+		reloadIfOwed() {
+			if (this.importReverted && !this.holdingSomething) {
+				this.importReverted = false
+				window.location.reload()
 			}
 		},
 
@@ -821,19 +853,20 @@ export default {
 		 * is merged, nothing is diffed; the colleague's save is simply there
 		 * when the page re-runs its initial state.
 		 *
-		 * Guarded by everything the person may be holding: an open draft
-		 * (the research's guard — a half-typed record must not be replaced
-		 * from under anyone), the import review (its decisions are made one
-		 * row at a time, and the OS file picker itself blurs the window —
-		 * an unguarded reload would eat the picked planilla mid-flow), the
-		 * export dialog (a Descargar click in flight), and the vocabulary
-		 * editor (unsent text).
+		 * Guarded by everything the person may be holding (holdingSomething,
+		 * the undo reload's own guard): an open draft (the research's guard —
+		 * a half-typed record must not be replaced from under anyone), a
+		 * Medicamento write in flight, the import review (its decisions are
+		 * made one row at a time, and the OS file picker itself blurs the
+		 * window — an unguarded reload would eat the picked planilla
+		 * mid-flow), the export dialog (a Descargar click in flight), and the
+		 * vocabulary editor (unsent text).
 		 *
 		 * The reload keeps this tab's lente, search and Ver retirados for
 		 * the next mount (keepView); a failed save never blocks the sync.
 		 */
 		onWindowFocus() {
-			if (!this.blurred || this.draft !== null || this.importing || this.exporting || this.vocabulary !== null) {
+			if (!this.blurred || this.holdingSomething) {
 				return
 			}
 			keepView(this.filter, this.showRetired)
