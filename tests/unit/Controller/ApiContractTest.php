@@ -49,11 +49,7 @@ final class ApiContractTest extends TestCase {
 
 	/** The spec's 200 response for the list names the same keys, and only those. */
 	public function testTheSpecNamesExactlyTheServedKeys(): void {
-		$spec = json_decode(
-			(string)file_get_contents(dirname(__DIR__, 3) . '/openapi.json'),
-			true,
-		);
-		self::assertIsArray($spec, 'openapi.json is missing or unparseable');
+		$spec = $this->spec();
 
 		$schema = $spec['paths']['/ocs/v2.php/apps/farmacia/api/v1/medicamentos']['get']['responses']['200']
 			?? null;
@@ -76,5 +72,39 @@ final class ApiContractTest extends TestCase {
 			array_values(array_diff($named, self::SERVED, ['type', 'properties', 'required', 'items', 'description', 'ocs', 'meta', 'data'])),
 			'the spec names keys the route does not serve',
 		);
+	}
+
+	/** The published contract, decoded: generated from the controller, never hand-edited. */
+	private function spec(): array {
+		$spec = json_decode(
+			(string)file_get_contents(dirname(__DIR__, 3) . '/openapi.json'),
+			true,
+		);
+		self::assertIsArray($spec, 'openapi.json is missing or unparseable');
+		return $spec;
+	}
+
+	/**
+	 * The generator joins a docblock line with its continuation marker when a
+	 * quoted phrase is split across lines, so a ` * ` inside any string of the
+	 * spec is comment markup a consumer reads as prose: reflow the docblock so
+	 * the phrase sits on one line (#84).
+	 */
+	public function testNoSpecStringCarriesADocblockContinuationMarker(): void {
+		$stack = [$this->spec()];
+		while ($stack !== []) {
+			$value = array_pop($stack);
+			if (is_array($value)) {
+				foreach ($value as $child) {
+					$stack[] = $child;
+				}
+			} elseif (is_string($value)) {
+				self::assertStringNotContainsString(
+					' * ',
+					$value,
+					'the spec carries a docblock continuation marker — reflow the controller docblock so the phrase sits on one line and regenerate openapi.json',
+				);
+			}
+		}
 	}
 }
