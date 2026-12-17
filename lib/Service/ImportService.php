@@ -80,9 +80,13 @@ class ImportService {
 	 * and a reopened batch through one document.
 	 *
 	 * @return array{batch: array<string, mixed>, rows: list<array<string, mixed>>}
-	 * @throws InvalidImportException when the actor is longer than the lote records, or the file itself cannot be read
+	 * @throws InvalidImportException when the actor is blank or longer than the lote records, or the file itself cannot be read
 	 */
 	public function stage(string $contents, string $filename, ?string $actor): array {
+		if ($actor !== null && trim($actor) === '') {
+			throw new InvalidImportException('El actor no puede quedar en blanco.');
+		}
+
 		if ($actor !== null && mb_strlen($actor) > self::ACTOR_MAX) {
 			throw new InvalidImportException(sprintf('El actor no puede pasar de %d caracteres.', self::ACTOR_MAX));
 		}
