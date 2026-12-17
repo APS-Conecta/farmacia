@@ -18,6 +18,20 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **`occ farmacia:import` refuses an `--actor` that is not valid UTF-8 instead of a raw
+  database error, and repairs a non-UTF-8 file name** (#80): the actor reached the lote
+  insert with no encoding check (a Latin-1 `í` from a non-UTF-8 terminal), and on
+  PHP 8.2 — the app's minimum — `mb_substr()` kept the file name's invalid byte, so
+  PostgreSQL rejected the whole lote insert with `invalid byte sequence for encoding
+  "UTF8"` (SQLSTATE 22021) and `Import::execute()`, which catches only
+  `InvalidImportException`, let the driver error reach the operator with nothing staged.
+  `ImportService::stage()` refuses a non-null actor that is not valid UTF-8 with «El actor
+  debe ser texto UTF-8 válido.», beside the blank and 64-character limits and before the
+  planilla is read: the actor is the lote's provenance, refused never repaired — the same
+  ruling as the width cap (#38). The file name, a label cut to 255 characters rather than
+  refused, is scrubbed with `mb_scrub()` before the trim and the cut, so PHP 8.2 stages
+  the same `planilla_a?o.csv` label PHP 8.3 and later already produced. The browser
+  upload reaches the same `stage()`, so both doors get the same protection.
 - **Renaming a Categoría terapéutica or a Canal de abastece no longer races a concurrent add or
   rename of the same name** (#88): the name-taken check was a plain read of the vocabulary followed
   by the write, in a transaction that took no lock, so at READ COMMITTED two overlapping writes each

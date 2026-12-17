@@ -80,11 +80,17 @@ class ImportService {
 	 * and a reopened batch through one document.
 	 *
 	 * @return array{batch: array<string, mixed>, rows: list<array<string, mixed>>}
-	 * @throws InvalidImportException when the actor is blank or longer than the lote records, or the file itself cannot be read
+	 * @throws InvalidImportException when the actor is blank, not valid UTF-8, or longer than the lote records, or the file itself cannot be read
 	 */
 	public function stage(string $contents, string $filename, ?string $actor): array {
 		if ($actor !== null && trim($actor) === '') {
 			throw new InvalidImportException('El actor no puede quedar en blanco.');
+		}
+
+		// The actor is the lote's provenance: an encoding the database would
+		// reject is refused, never repaired — the same ruling as the width cap.
+		if ($actor !== null && !mb_check_encoding($actor, 'UTF-8')) {
+			throw new InvalidImportException('El actor debe ser texto UTF-8 válido.');
 		}
 
 		if ($actor !== null && mb_strlen($actor) > self::ACTOR_MAX) {
@@ -149,7 +155,10 @@ class ImportService {
 		$batch->setActor($actor);
 		$batch->setStartedAt(new DateTime());
 		$batch->setState(ImportBatch::STATE_STAGED);
-		$batch->setOriginalFilename(mb_substr(trim($filename), 0, 255));
+		// The file name is a label, not provenance: it is scrubbed to valid
+		// UTF-8 (PHP 8.2's mb_substr keeps an invalid byte where 8.3 replaces
+		// it), then trimmed and cut to the column — never refused.
+		$batch->setOriginalFilename(mb_substr(trim(mb_scrub($filename)), 0, 255));
 		$batch->setFileHash(hash('sha256', $contents));
 		$batch->setCreated($counts['create']);
 		$batch->setUpdated($counts['update']);
