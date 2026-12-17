@@ -439,6 +439,78 @@ describe('App lote undo (#43)', () => {
 	})
 })
 
+describe('the undo reload waits for what the person is holding (#90)', () => {
+	beforeEach(() => {
+		vi.stubGlobal('location', { reload: vi.fn() })
+	})
+
+	afterEach(() => {
+		vi.unstubAllGlobals()
+	})
+
+	it('an undo that lands on an open draft keeps the typed edits, and reloads once the sidebar closes', async () => {
+		const undo = hold('post')
+		await openImport()
+		await clickInDialog('Deshacer')
+		await clickInDialog('Cerrar')
+		await select('Amoxicilina')
+		await type({ Producto: 'Amoxicilina 500 EDITADA' })
+
+		await undo.resolve(REVERT)
+
+		expect(window.location.reload).not.toHaveBeenCalled()
+		expect(field('Producto').element.value).toBe('Amoxicilina 500 EDITADA')
+
+		await closeSidebar()
+
+		expect(window.location.reload).toHaveBeenCalledTimes(1)
+	})
+
+	it('an undo that lands while a Guardar flies waits for the write, then for the sidebar', async () => {
+		const undo = hold('post')
+		await openImport()
+		await clickInDialog('Deshacer')
+		await clickInDialog('Cerrar')
+		await select('Amoxicilina')
+		await type({ Producto: 'Amoxicilina 500 EDITADA' })
+		const write = hold('put')
+		await submit()
+
+		await undo.resolve(REVERT)
+
+		expect(window.location.reload).not.toHaveBeenCalled()
+		expect(guardar().attributes('disabled')).toBeDefined()
+
+		await write.resolve({ ...A, producto: 'Amoxicilina 500 EDITADA' })
+
+		expect(window.location.reload).not.toHaveBeenCalled()
+		expect(sidebarName()).toBe('Amoxicilina 500 EDITADA')
+
+		await closeSidebar()
+
+		expect(window.location.reload).toHaveBeenCalledTimes(1)
+	})
+
+	it('a draft behind the import dialog survives the undo and its Cerrar, and reloads once the sidebar closes', async () => {
+		await click('Agregar medicamento')
+		await type({ Código: 'F-004', Producto: 'Paracetamol' })
+		await openImport()
+		axios.post.mockResolvedValueOnce({ data: REVERT })
+		axios.get.mockResolvedValueOnce({ data: [REVERT, { ...APPLIED, undone: true }] })
+
+		await clickInDialog('Deshacer')
+		await clickInDialog('Cerrar')
+
+		expect(window.location.reload).not.toHaveBeenCalled()
+		expect(sidebarName()).toBe('Nuevo medicamento')
+		expect(typed({ Código: 'F-004', Producto: 'Paracetamol' })).toEqual({ Código: 'F-004', Producto: 'Paracetamol' })
+
+		await closeSidebar()
+
+		expect(window.location.reload).toHaveBeenCalledTimes(1)
+	})
+})
+
 // #72: Cerrar is never disabled, so a Revisar request can fly while its
 // opening of the dialog ends — the answer lands only in the opening that
 // asked for it.

@@ -18,6 +18,12 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **The reload after a lote undo holds for what the person is doing** (#90): the undo's answer
+  landing after «Cerrar», and the «Cerrar» after a successful undo, both reloaded with no guard —
+  discarding an open Medicamento draft's unsaved edits and cutting off a Guardar still in flight, so
+  its outcome never showed. Both reloads read the focus-reload's own guard (an open draft, a write in
+  flight, the import, export and vocabulary dialogs): a successful undo owes a reload that runs once,
+  the moment nothing is held; with nothing held, the reload behaves as before.
 - **`api-update`'s description in `openapi.json` states the edit's payload rules** (#99): the
   operation carried a one-line summary only, so a consumer that read it learned that an unsent
   field is kept but not that a bare `ges=`, `restricciones=` or `abastece=` clears the stored
