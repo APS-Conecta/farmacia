@@ -8,7 +8,9 @@ namespace OCA\Farmacia\Tests\Integration;
 
 use OCA\Farmacia\Db\Channel;
 use OCA\Farmacia\Db\ChannelMapper;
+use OCA\Farmacia\Db\MedicationMapper;
 use OCA\Farmacia\Exception\InvalidImportException;
+use OCA\Farmacia\Service\ApplyService;
 use OCA\Farmacia\Service\ImportService;
 use OCA\Farmacia\Service\MedicationService;
 use OCP\Server;
@@ -83,6 +85,34 @@ final class ImportStagingTest extends IntegrationTestCase {
 		self::assertSame('staged', $updated['status']);
 		self::assertSame([(int)$channel->getId()], $updated['payload']['abasteceIds']);
 		self::assertArrayNotHasKey('abastece', $updated['payload']['pending']);
+	}
+
+	public function testAPartialDecisionOnARetiredRowKeepsTheLoteAppliable(): void {
+		$retired = $this->medication('IM-006');
+		$live = $this->medication('IM-007');
+
+		$doc = $this->stage("Código;Producto;Categoría;Abastece\n"
+			. "IM-006;Producto cambiado;Categoría inexistente;CANAL INEXISTENTE\n"
+			. "IM-007;Producto cambiado;Categoría inexistente;CANAL INEXISTENTE\n", 'retirada.csv');
+		$rows = array_column($doc['rows'], null, 'codigo');
+
+		// The medication retires while the lote sits in review.
+		Server::get(MedicationService::class)->retire($retired);
+
+		$decided = $this->import->decide((int)$rows['IM-006']['id'], ['categoryId' => $this->categoryIdBySlug('otros')]);
+		self::assertSame(['skipped', 'staged'], [$decided['disposition'], $decided['status']]);
+
+		// A partial decision on the live row still owes its other key.
+		$half = $this->import->decide((int)$rows['IM-007']['id'], ['categoryId' => $this->categoryIdBySlug('otros')]);
+		self::assertSame('unresolved-vocabulary', $half['status']);
+		self::assertSame('staged', $this->import->decide((int)$rows['IM-007']['id'], ['abastece' => []])['status']);
+
+		$applied = Server::get(ApplyService::class)->apply((int)$doc['batch']['id']);
+		self::assertSame(['applied', 1, 1], [$applied['batch']['state'], $applied['batch']['skipped'], $applied['batch']['updated']]);
+
+		$untouched = Server::get(MedicationMapper::class)->find($retired);
+		self::assertSame([true, 'Producto de prueba'], [$untouched->getRetired(), $untouched->getProducto()], 'the import never touches a retired row');
+		self::assertSame('Producto cambiado', Server::get(MedicationMapper::class)->find($live)->getProducto());
 	}
 
 	public function testTheDispositionMatrixAgainstRealRows(): void {
