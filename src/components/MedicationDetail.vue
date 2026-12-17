@@ -57,15 +57,29 @@
 				v-model="draft.codigo"
 				class="medication-detail__field"
 				label="Código"
+				:disabled="writing"
 				required />
 			<NcTextField
 				v-model="draft.producto"
 				class="medication-detail__field"
 				label="Producto"
+				:disabled="writing"
 				required />
-			<NcTextField v-model="draft.farmaco" class="medication-detail__field" label="Fármaco (DCI)" />
-			<NcTextField v-model="draft.mg" class="medication-detail__field" label="Mg" />
-			<NcTextField v-model="draft.presentacion" class="medication-detail__field" label="Presentación" />
+			<NcTextField
+				v-model="draft.farmaco"
+				class="medication-detail__field"
+				label="Fármaco (DCI)"
+				:disabled="writing" />
+			<NcTextField
+				v-model="draft.mg"
+				class="medication-detail__field"
+				label="Mg"
+				:disabled="writing" />
+			<NcTextField
+				v-model="draft.presentacion"
+				class="medication-detail__field"
+				label="Presentación"
+				:disabled="writing" />
 
 			<!-- Object options ({id, label}) keyed by `label`; the draft keeps the
 			     id, and the select keeps the object — mapped through a computed. -->
@@ -75,6 +89,7 @@
 				inputLabel="Categoría terapéutica"
 				:options="categories"
 				:clearable="false"
+				:disabled="writing"
 				label="label" />
 		</fieldset>
 
@@ -87,9 +102,14 @@
 				inputLabel="Abastece"
 				:options="abastece"
 				multiple
+				:disabled="writing"
 				label="label" />
 
-			<NcTextField v-model="draft.programa" class="medication-detail__field" label="Programa" />
+			<NcTextField
+				v-model="draft.programa"
+				class="medication-detail__field"
+				label="Programa"
+				:disabled="writing" />
 
 			<!-- No `name` attr: NcCheckboxRadioSwitch throws on mount when a
 		     NAMED checkbox's model is not an array (group contract) — a
@@ -98,6 +118,7 @@
 		     mount tests). -->
 			<NcCheckboxRadioSwitch
 				:modelValue="draft.trazador"
+				:disabled="writing"
 				@update:modelValue="draft.trazador = $event">
 				Trazador (uso monitorio / epidemiológico)
 			</NcCheckboxRadioSwitch>
@@ -117,6 +138,7 @@
 					<NcButton
 						variant="tertiary"
 						:aria-label="`Quitar el GES ${ges}`"
+						:disabled="writing"
 						@click="draft.ges.splice(index, 1)">
 						Quitar
 					</NcButton>
@@ -126,8 +148,9 @@
 						v-model="newGes"
 						label="Agregar número GES"
 						inputmode="numeric"
+						:disabled="writing"
 						@keydown.enter.prevent="addGes" />
-					<NcButton variant="tertiary" :disabled="newGes.trim() === ''" @click="addGes">
+					<NcButton variant="tertiary" :disabled="newGes.trim() === '' || writing" @click="addGes">
 						Agregar
 					</NcButton>
 				</div>
@@ -145,6 +168,7 @@
 					<NcButton
 						variant="tertiary"
 						:aria-label="`Quitar «${restriction}»`"
+						:disabled="writing"
 						@click="draft.restricciones.splice(index, 1)">
 						Quitar
 					</NcButton>
@@ -153,8 +177,9 @@
 					<NcTextField
 						v-model="newRestriction"
 						label="Agregar restricción"
+						:disabled="writing"
 						@keydown.enter.prevent="addRestriction" />
-					<NcButton variant="tertiary" :disabled="newRestriction.trim() === ''" @click="addRestriction">
+					<NcButton variant="tertiary" :disabled="newRestriction.trim() === '' || writing" @click="addRestriction">
 						Agregar
 					</NcButton>
 				</div>
@@ -167,10 +192,26 @@
 		<fieldset class="medication-detail__section">
 			<legend>Clínica</legend>
 
-			<NcTextArea v-model="draft.indicacion" class="medication-detail__field" label="Indicación" />
-			<NcTextArea v-model="draft.dosificacion" class="medication-detail__field" label="Dosificación" />
-			<NcTextArea v-model="draft.precauciones" class="medication-detail__field" label="Precauciones" />
-			<NcTextArea v-model="draft.observaciones" class="medication-detail__field" label="Observaciones" />
+			<NcTextArea
+				v-model="draft.indicacion"
+				class="medication-detail__field"
+				label="Indicación"
+				:disabled="writing" />
+			<NcTextArea
+				v-model="draft.dosificacion"
+				class="medication-detail__field"
+				label="Dosificación"
+				:disabled="writing" />
+			<NcTextArea
+				v-model="draft.precauciones"
+				class="medication-detail__field"
+				label="Precauciones"
+				:disabled="writing" />
+			<NcTextArea
+				v-model="draft.observaciones"
+				class="medication-detail__field"
+				label="Observaciones"
+				:disabled="writing" />
 		</fieldset>
 
 		<fieldset class="medication-detail__section">
@@ -178,6 +219,7 @@
 
 			<NcCheckboxRadioSwitch
 				:modelValue="draft.riesgoColinergicoAm"
+				:disabled="writing"
 				@update:modelValue="draft.riesgoColinergicoAm = $event">
 				Riesgo colinérgico en adulto mayor
 			</NcCheckboxRadioSwitch>
@@ -189,12 +231,17 @@
 				v-model="fda"
 				class="medication-detail__field"
 				inputLabel="Categoría FDA en embarazo"
+				:disabled="writing"
 				:options="FDA_OPTIONS" />
 			<p class="medication-detail__hint">
 				Vacío = sin dato (no lo mismo que segura).
 			</p>
 
-			<NcTextArea v-model="draft.ajusteRenal" class="medication-detail__field" label="Ajuste renal (ERC)" />
+			<NcTextArea
+				v-model="draft.ajusteRenal"
+				class="medication-detail__field"
+				label="Ajuste renal (ERC)"
+				:disabled="writing" />
 		</fieldset>
 
 		<fieldset class="medication-detail__section">
@@ -241,7 +288,10 @@ export default {
 		abastece: { type: Array, required: true },
 		retired: { type: Boolean, default: false },
 		// Any Medicamento write in flight, whichever of Guardar, Retirar and
-		// Restaurar it is: Guardar and the armed Retirar wait for it.
+		// Restaurar it is: Guardar and the armed Retirar wait for it, and every
+		// editable control of the form is disabled for it — the answer rebuilds
+		// the draft from what the server stored, so anything typed after the
+		// click would be silently replaced (#98).
 		writing: { type: Boolean, default: false },
 		// A Guardar is the write in flight: only it reads «Guardando…», so a
 		// Retirar in flight must not promise a save that is not happening (#97).
