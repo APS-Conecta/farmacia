@@ -464,6 +464,8 @@ export default {
 			this.importing = true
 			this.importError = ''
 			this.importDocument = null
+			// A stale flight's busy never reaches the new opening.
+			this.importBusy = false
 			this.loadBatches()
 		},
 
@@ -471,6 +473,8 @@ export default {
 			this.importing = false
 			this.importDocument = null
 			this.importError = ''
+			// busy ends with the opening: a late answer's finally will not clear it.
+			this.importBusy = false
 			this.importOpening += 1
 			if (this.importReverted) {
 				window.location.reload()
@@ -524,7 +528,11 @@ export default {
 					this.importBatches.unshift(data.batch)
 				}
 			} finally {
-				this.importBusy = false
+				// The busy write checks the opening too: a late answer
+				// releases no newer flight's busy.
+				if (this.importOpening === opening) {
+					this.importBusy = false
+				}
 			}
 		},
 
@@ -560,7 +568,11 @@ export default {
 					this.importDocument = data
 				}
 			} finally {
-				this.importBusy = false
+				// The busy write checks the opening too: a late answer
+				// releases no newer flight's busy.
+				if (this.importOpening === opening) {
+					this.importBusy = false
+				}
 			}
 		},
 
