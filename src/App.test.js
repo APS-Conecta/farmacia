@@ -503,6 +503,34 @@ describe('a late Revisar answer lands only in the dialog that asked (#72)', () =
 		expect(document.body.textContent).not.toContain('Lote #7 en revisión')
 	})
 
+	it('the reopened picker is not busy while the old answer is still held', async () => {
+		await openImport()
+		const request = await heldUpload()
+		await reopenImport([APPLIED, STAGED])
+
+		// The stale flight's busy never reaches the new opening's picker.
+		expect(importDialog().props('busy')).toBe(false)
+
+		await request.resolve(REVIEW)
+	})
+
+	it('answering the old request leaves the reopened dialog busy until its own flight answers', async () => {
+		await openImport()
+		const request = await heldUpload()
+		await reopenImport([APPLIED, STAGED])
+		const fresh = await heldReopen(7)
+
+		await request.resolve(REVIEW)
+
+		// The new opening's own flight is still in the air.
+		expect(importDialog().props('busy')).toBe(true)
+
+		await fresh.resolve(REVIEW)
+
+		expect(importDialog().props('busy')).toBe(false)
+		expect(importDialog().props('review')).toEqual(REVIEW)
+	})
+
 	it('an upload answered while its dialog is open lands its review and lists its lote', async () => {
 		await openImport()
 		const request = await heldUpload()
@@ -513,6 +541,8 @@ describe('a late Revisar answer lands only in the dialog that asked (#72)', () =
 		expect(document.body.textContent).toContain('Lote #7 en revisión')
 		// The upload's own lote joins the top of the list of runs.
 		expect(importDialog().props('batches')).toEqual([STAGED, APPLIED])
+		// Its own answer still releases the busy its flight set.
+		expect(importDialog().props('busy')).toBe(false)
 	})
 
 	it('a reopen answered while its dialog is open lands its review', async () => {
