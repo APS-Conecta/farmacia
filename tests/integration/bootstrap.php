@@ -14,6 +14,7 @@ declare(strict_types=1);
  *
  * Run inside the dev instance: `make deps && make instance-up`, then `make integration`.
  */
+require_once __DIR__ . '/concurrency.php';
 require_once __DIR__ . '/../../vendor/autoload.php';
 require_once '/var/www/html/lib/base.php';
 
