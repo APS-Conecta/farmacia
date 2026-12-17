@@ -125,6 +125,7 @@
 				:which="vocabulary"
 				:entries="vocabulary === 'categories' ? categories : abastece"
 				:error="vocabularyError"
+				:busy="vocabularyBusy"
 				@close="closeVocabulary"
 				@create="createWord"
 				@rename="renameWord"
@@ -265,6 +266,8 @@ export default {
 			// The vocabulary editor: 'categories' | 'abastece' | null.
 			vocabulary: null,
 			vocabularyError: '',
+			// One vocabulary write at a time, `writing`'s doctrine: the `busy` prop.
+			vocabularyBusy: false,
 			// Whether the window has left since mount — the focus-reload's
 			// latch (see onWindowFocus).
 			blurred: false,
@@ -726,25 +729,41 @@ export default {
 				: '/apps/farmacia/abastece'
 		},
 
+		/**
+		 * One vocabulary write at a time, `writeMedication`'s doctrine:
+		 * while one flies the next is refused here — its duplicate would
+		 * be answered with the first's refusal, and a late answer brings
+		 * back an older list.
+		 *
+		 * @param {Function} request the axios call, uninvoked
+		 */
 		async writeWord(request) {
+			if (this.vocabularyBusy) {
+				return
+			}
+			this.vocabularyBusy = true
 			// Fixed at send time: the same tick in which wordUrl() builds the endpoint.
 			const which = this.vocabulary
 			this.vocabularyError = ''
 
-			const data = await this.runRequest({
-				request,
-				label: 'could not write the vocabulary',
-				onError: 'vocabularyError',
-				fallback: 'No se pudo guardar. Revisa la conexión e inténtalo de nuevo.',
-				isCurrent: () => this.vocabulary === which,
-			})
+			try {
+				const data = await this.runRequest({
+					request,
+					label: 'could not write the vocabulary',
+					onError: 'vocabularyError',
+					fallback: 'No se pudo guardar. Revisa la conexión e inténtalo de nuevo.',
+					isCurrent: () => this.vocabulary === which,
+				})
 
-			if (data !== null) {
-				if (which === 'categories') {
-					this.categories = data
-				} else {
-					this.abastece = data
+				if (data !== null) {
+					if (which === 'categories') {
+						this.categories = data
+					} else {
+						this.abastece = data
+					}
 				}
+			} finally {
+				this.vocabularyBusy = false
 			}
 		},
 

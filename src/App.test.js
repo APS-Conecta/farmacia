@@ -602,3 +602,49 @@ describe('App vocabulary writes (#41)', () => {
 		expect(vocabularyDialog().props('error')).toBe(TAKEN)
 	})
 })
+
+describe('App vocabulary writes: one at a time (#71)', () => {
+	it('a second write while one is pending never leaves, and the one that flew lands', async () => {
+		const request = await heldWrite(CATEGORIES_BUTTON)
+
+		vocabularyDialog().vm.$emit('create', 'Antibióticos')
+		vocabularyDialog().vm.$emit('remove', 'otros')
+		await flushPromises()
+
+		// One write at a time: the second create and the removal never left.
+		expect(axios.post).toHaveBeenCalledTimes(1)
+		expect(axios.delete).not.toHaveBeenCalled()
+		expect(vocabularyDialog().props('busy')).toBe(true)
+
+		await request.resolve(CATEGORIES_AFTER)
+
+		// The write that flew is the one that lands, and the hold is gone.
+		expect(wrapper.vm.categories).toEqual(CATEGORIES_AFTER)
+		expect(vocabularyDialog().props('busy')).toBe(false)
+
+		const removal = hold('delete')
+		vocabularyDialog().vm.$emit('remove', 'otros')
+
+		expect(axios.delete).toHaveBeenCalledWith('/apps/farmacia/categories/otros')
+		await removal.resolve([])
+
+		expect(wrapper.vm.categories).toEqual([])
+		expect(vocabularyDialog().props('entries')).toEqual([])
+	})
+
+	it('a refusal releases the hold: the sentence shows and the next write is sent', async () => {
+		const refused = await heldWrite(CATEGORIES_BUTTON)
+		await refused.reject(TAKEN_REFUSAL)
+
+		expect(vocabularyDialog().props('error')).toBe(TAKEN)
+		expect(vocabularyDialog().props('busy')).toBe(false)
+
+		const next = hold('post')
+		vocabularyDialog().vm.$emit('create', 'Antibióticos')
+
+		expect(axios.post).toHaveBeenCalledTimes(2)
+		await next.resolve(CATEGORIES_AFTER)
+
+		expect(wrapper.vm.categories).toEqual(CATEGORIES_AFTER)
+	})
+})
