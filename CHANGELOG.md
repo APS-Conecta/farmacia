@@ -18,6 +18,12 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **The `openapi.json` description of `GET /api/v1/medicamentos` reads `no medications`, not
+  `no * medications`** (#84): the `ApiController::index()` docblock split the quoted phrase
+  across two lines, and the OpenAPI generator joins a split with the continuation line's
+  leading ` * `. The docblock is reflowed with its wording unchanged, the spec regenerated
+  through `scripts/openapi.sh`, and `ApiContractTest` walks every string value of the spec
+  and fails on any docblock continuation marker.
 - **The smoke removes the medication it created when it exits** (#85): its EXIT trap revoked the
   throwaway token but kept the row, so on one instance the integration suite failed three
   `RoundTripTest` cases right after the smoke (the empty-arsenal canary among them). The trap now

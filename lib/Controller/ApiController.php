@@ -86,8 +86,8 @@ class ApiController extends OCSController {
 	 *
 	 * An omitted parameter and an empty one both mean "not asked" — epi's
 	 * blank lesson: a consumer building `&gestacion=${picked}` with nothing
-	 * picked sent `''`, and `''` matching no FDA category read as "no
-	 * medications", precisely the answer this route exists to refuse. What
+	 * picked sent `''`, and `''` matching no FDA category read as
+	 * "no medications", precisely the answer this route exists to refuse. What
 	 * cannot be understood is refused, never silently ignored: a gestación
 	 * outside A–X is 400, a renal_ajuste that is not a flag is 400, an
 	 * unknown categoría slug is 404 — an empty list answers only a
