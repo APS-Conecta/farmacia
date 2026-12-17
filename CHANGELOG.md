@@ -18,6 +18,12 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **`occ farmacia:import` refuses a blank `--actor` instead of staging a lote with no author** (#81):
+  `--actor=` and `--actor "   "` staged a batch whose author was the empty string (or the spaces
+  themselves), and the command still answered «Lote #N en revisión — …» and exited 0.
+  `ImportService::stage()` refuses a non-null actor that is empty after trim with «El actor no
+  puede quedar en blanco.», beside the 64-character limit and before the batch or any row is
+  inserted; a null actor (the browser upload) and every non-blank actor stage exactly as before.
 - **A planilla with two headings for one field is refused instead of letting the later column win** (#79): the
   reader folds several heading spellings onto one payload key («Fármaco»/«Fármaco (DCI)», «Riesgo
   colinérgico»/«Riesgo colinérgico AM», «Ajuste renal»/«Ajuste renal ERC», «Categoría»/«Categoría
