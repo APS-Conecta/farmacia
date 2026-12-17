@@ -47,6 +47,23 @@ class MedicationChildMappersTest extends TestCase {
 		self::assertSame($expected, $byMedication);
 	}
 
+	/**
+	 * A repeated id is read once, as the single IN query the chunked loop
+	 * replaces read it: an id that lands in two chunks must not append its
+	 * Medicamento's children twice.
+	 * @dataProvider mapperProvider
+	 */
+	public function testForIdsWithARepeatedIdReadsItsChildrenOnce(string $class, string $column, string $cast): void {
+		$ids = array_merge([7], range(8, 1506), [7]);
+
+		$byMedication = (new $class($this->connection($column)))->forIds($ids);
+
+		self::assertSame([$cast('7')], $byMedication[7]);
+		$bound = array_merge(...$this->executed);
+		self::assertSame($bound, array_values(array_unique($bound)));
+		self::assertSame([1000, 500], array_map('count', $this->executed));
+	}
+
 	/** @dataProvider mapperProvider */
 	public function testForIdsWithNoIdsRunsNoQuery(string $class): void {
 		$db = $this->createMock(IDBConnection::class);
