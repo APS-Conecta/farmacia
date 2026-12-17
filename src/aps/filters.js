@@ -12,7 +12,7 @@
 export function fold(value) {
 	return String(value ?? '')
 		.normalize('NFD')
-		.replace(/\p{Diacritic}/gu, '')
+		.replace(/\p{Mn}/gu, '')
 		.toLowerCase()
 }
 

@@ -18,6 +18,11 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **The app's search and `?search=` fold the same marks** (#82): the shared JS fold dropped every Unicode diacritic
+  while the server folded with `Text::fold`'s combining marks, so a producto whose apostrophe is a spacing acute —
+  «Agua D´Alibour» — answered in the app to `dalibour` and not over the API. The synced fold drops the combining
+  marks `Text::fold` drops (APS-Conecta/aps-common#33), so both searches keep spacing marks such as `´` and `·`:
+  a query finds a medicamento in one place exactly when it finds it in the other.
 - **A new draft over an open one no longer keeps the abandoned one's typed adder text** (#76): the sidebar keyed its
   mount by `draft.id`, and every id-less draft keys at `null`, so a second «Agregar medicamento» patched
   `MedicationDetail` in place with its `newGes`/`newRestriction` still typed — one click on «Agregar» could attach a
