@@ -18,6 +18,12 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **A non-scalar sent for `codigo`, `producto`, an optional text or `fdaEmbarazo` is refused with 422** (#69):
+  the write path cast each text field with a bare `(string)`, so `codigo[]=X` (or a JSON array) was stored as the
+  literal «Array» with 201/200, an object died in a fatal cast, and `fdaEmbarazo` was refused only after a PHP
+  warning. One shared gate, `MedicationService::text()`, refuses a non-scalar with the field's own Spanish
+  sentence before any cast — nothing is stored, no warning is logged, and null, strings and scalars read as
+  before.
 - **A row a decision re-derives as skipped reads staged, as at stage time** (#68): a partial decision on a row
   whose medication was retired after the upload left the lote behind an `unresolved-vocabulary` row nothing could
   clear — only «Descartar» freed it; `judge()` and `decide()` now share one status rule, `statusFor()`.

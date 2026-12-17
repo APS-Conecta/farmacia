@@ -190,7 +190,7 @@ class MedicationService {
 
 	private function apply(Medication $medication, array $input, bool $whole): Medication {
 		if ($whole || array_key_exists('codigo', $input)) {
-			$codigo = trim((string)($input['codigo'] ?? ''));
+			$codigo = self::text($input['codigo'] ?? '', 'El código');
 			if ($codigo === '') {
 				throw new InvalidMedicationException('El medicamento necesita un código.');
 			}
@@ -201,7 +201,7 @@ class MedicationService {
 		}
 
 		if ($whole || array_key_exists('producto', $input)) {
-			$producto = trim((string)($input['producto'] ?? ''));
+			$producto = self::text($input['producto'] ?? '', 'El producto');
 			if ($producto === '') {
 				throw new InvalidMedicationException('El medicamento necesita un producto.');
 			}
@@ -233,7 +233,7 @@ class MedicationService {
 			if (!array_key_exists($key, $input)) {
 				continue;
 			}
-			$value = trim((string)$input[$key]);
+			$value = self::text($input[$key], $label);
 			if ($cap !== null && mb_strlen($value) > $cap) {
 				throw new InvalidMedicationException(sprintf('%s no puede pasar de %d caracteres.', $label, $cap));
 			}
@@ -264,8 +264,23 @@ class MedicationService {
 		}
 	}
 
+	/**
+	 * The one gate every text field reads, before any cast: a non-scalar —
+	 * `codigo[]=X` form-encoded, or a JSON array or object — must be refused
+	 * with the field's own sentence, because `(string)` on an array stores
+	 * the literal «Array» and on an object is a fatal (L2-03's posture, the
+	 * text twin of categoryId's check). Null stays the empty text: the
+	 * optional fields read it as absent, and codigo/producto refuse it as blank.
+	 */
+	private static function text(mixed $value, string $label): string {
+		if ($value !== null && !is_scalar($value)) {
+			throw new InvalidMedicationException(sprintf('%s tiene que ser un texto.', $label));
+		}
+		return trim((string)$value);
+	}
+
 	private function fda(mixed $value): ?string {
-		$category = strtoupper(trim((string)$value));
+		$category = strtoupper(self::text($value, 'La categoría FDA'));
 		if ($category === '') {
 			return null;
 		}

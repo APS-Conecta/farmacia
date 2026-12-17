@@ -118,6 +118,108 @@ final class MedicationRoundTripTest extends IntegrationTestCase {
 		self::assertTrue($this->service->read($id)['riesgoColinergicoAm']);
 	}
 
+	/** @return array<string, array{string, mixed, string}> field, the value sent, the refusal sentence naming it */
+	public static function nonScalarTextProvider(): array {
+		return [
+			'codigo, an array' => ['codigo', ['F-200'], 'El código tiene que ser un texto.'],
+			'codigo, an object' => ['codigo', (object)['codigo' => 'F-200'], 'El código tiene que ser un texto.'],
+			'producto, an array' => ['producto', ['Producto'], 'El producto tiene que ser un texto.'],
+		];
+	}
+
+	/**
+	 * The typed-input refusal the write path owes its writer: a non-scalar
+	 * where a text is expected must be refused before any cast, because the
+	 * bare `(string)` stored the literal «Array» with a 201 and on an object
+	 * it is a fatal.
+	 * @dataProvider nonScalarTextProvider
+	 */
+	public function testANonScalarTextIsRefusedAndNothingIsStored(string $field, mixed $given, string $sentence): void {
+		$input = [
+			'codigo' => 'F-201',
+			'producto' => 'Producto',
+			'categoryId' => $this->categoryIdBySlug('otros'),
+		];
+		$input[$field] = $given;
+		try {
+			$this->service->create($input);
+			self::fail("a {$field} that is not a scalar must be refused");
+		} catch (InvalidMedicationException $e) {
+			self::assertSame($sentence, $e->getMessage());
+		} finally {
+			$this->assertRefusedCreateWritesNothing('Array', 'F-201');
+		}
+	}
+
+	/**
+	 * Guard, not the red proof: create() already writes inside a
+	 * transaction, so a refusal must leave no row behind.
+	 */
+	private function assertRefusedCreateWritesNothing(string ...$codigos): void {
+		$leaked = array_values(array_filter($this->service->listAll(), static fn ($r): bool => in_array($r['codigo'], $codigos, true)));
+		$this->created = array_merge($this->created, array_column($leaked, 'id'));
+		self::assertSame([], $leaked, 'a refused create must write nothing');
+	}
+
+	/** @return array<string, array{string, string}> field, the refusal sentence naming it */
+	public static function optionalTextFieldsProvider(): array {
+		return [
+			'farmaco' => ['farmaco', 'El fármaco (DCI) tiene que ser un texto.'],
+			'mg' => ['mg', 'Las mg tiene que ser un texto.'],
+			'presentacion' => ['presentacion', 'La presentación tiene que ser un texto.'],
+			'programa' => ['programa', 'El programa tiene que ser un texto.'],
+			'indicacion' => ['indicacion', 'La indicación tiene que ser un texto.'],
+			'dosificacion' => ['dosificacion', 'La dosificación tiene que ser un texto.'],
+			'precauciones' => ['precauciones', 'Las precauciones tiene que ser un texto.'],
+			'observaciones' => ['observaciones', 'Las observaciones tiene que ser un texto.'],
+			'ajusteRenal' => ['ajusteRenal', 'El ajuste renal tiene que ser un texto.'],
+		];
+	}
+
+	/** @dataProvider optionalTextFieldsProvider */
+	public function testAnArrayForAnOptionalTextIsRefusedAndNothingIsWritten(string $key, string $sentence): void {
+		$id = $this->medication('F-text-' . $this->dataName());
+		try {
+			$this->service->update($id, [$key => ['X']]);
+			self::fail("an optional text sent as an array must be refused: {$key}");
+		} catch (InvalidMedicationException $e) {
+			self::assertSame($sentence, $e->getMessage());
+		}
+		self::assertNull($this->service->read($id)[$key], 'a refused update must write nothing');
+	}
+
+	public function testANullOptionalTextReadsAsAbsentAndAnIntAsItsText(): void {
+		// The gate's other edge: null reads as the empty text (absent) and a
+		// scalar keeps its cast, so neither answers a refusal.
+		$id = $this->medication('F-text-scalar', ['farmaco' => 'paracetamol']);
+
+		$payload = $this->service->update($id, ['farmaco' => null, 'mg' => 500]);
+
+		self::assertSame([null, '500'], [$payload['farmaco'], $payload['mg']]);
+		self::assertSame([null, '500'], [$this->service->read($id)['farmaco'], $this->service->read($id)['mg']]);
+	}
+
+	public function testAnArrayForFdaEmbarazoIsRefusedWithoutAWarning(): void {
+		$id = $this->medication('F-fda-array');
+		// The gate must run before any cast: the bare one refused the value
+		// only after PHP had raised «Array to string conversion».
+		$warning = null;
+		set_error_handler(static function (int $level, string $message) use (&$warning): bool {
+			$warning ??= $message;
+			return true;
+		}, E_WARNING);
+		try {
+			$this->service->update($id, ['fdaEmbarazo' => ['A']]);
+			self::fail('fdaEmbarazo sent as an array must be refused');
+		} catch (InvalidMedicationException $e) {
+			self::assertSame('La categoría FDA tiene que ser un texto.', $e->getMessage());
+		} finally {
+			restore_error_handler();
+		}
+		self::assertNull($warning, 'the refusal must cost no PHP warning');
+		self::assertNull($this->service->read($id)['fdaEmbarazo'], 'a refused update must write nothing');
+	}
+
 	public function testASaveThatChangesNothingDoesNotStampUpdatedAt(): void {
 		$id = $this->medication('F-103', ['ges' => [1]]);
 		$first = $this->service->update($id, ['ges' => [1]]);
@@ -262,11 +364,7 @@ final class MedicationRoundTripTest extends IntegrationTestCase {
 				'ges' => [$number],
 			]);
 		} finally {
-			// Guard, not the red proof: create() already writes inside a
-			// transaction, so a refusal must leave no row behind.
-			$leaked = array_values(array_filter($this->service->listAll(), static fn ($r): bool => $r['codigo'] === 'F-115'));
-			$this->created = array_merge($this->created, array_column($leaked, 'id'));
-			self::assertSame([], $leaked, 'a refused create must write nothing');
+			$this->assertRefusedCreateWritesNothing('F-115');
 		}
 	}
 
