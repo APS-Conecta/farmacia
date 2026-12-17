@@ -753,6 +753,96 @@ describe('the focus-reload keeps the view (#42)', () => {
 	})
 })
 
+describe('the import reloads keep the view (#94)', () => {
+	let reload
+
+	beforeEach(() => {
+		reload = vi.fn()
+		vi.stubGlobal('location', { reload })
+		window.sessionStorage.clear()
+	})
+
+	afterEach(() => {
+		vi.restoreAllMocks()
+		vi.unstubAllGlobals()
+	})
+
+	/** The view each reload below owes the next mount: a lente, a search and Ver retirados. */
+	async function pickTheView() {
+		await pickLens('Fármacos en embarazo')
+		wrapper.getComponent(MedicationList).vm.$emit('update:query', 'amoxi')
+		wrapper.getComponent(MedicationList).vm.$emit('update:showRetired', true)
+	}
+
+	/** Each import reload, driven the way a person drives it. */
+	const importReloads = [
+		['the Cerrar of a Deshacer', async () => {
+			axios.post.mockResolvedValueOnce({ data: REVERT })
+			axios.get.mockResolvedValueOnce({ data: [REVERT, { ...APPLIED, undone: true }] })
+			await clickInDialog('Deshacer')
+			await clickInDialog('Cerrar')
+		}],
+		['an undo that lands after Cerrar', async () => {
+			const undo = hold('post')
+			await clickInDialog('Deshacer')
+			await clickInDialog('Cerrar')
+			await undo.resolve(REVERT)
+		}],
+		['a successful Aplicar', async () => {
+			const upload = await heldUpload()
+			await upload.resolve(REVIEW)
+			axios.post.mockResolvedValueOnce({ data: APPLIED })
+			await clickInDialog('Aplicar')
+		}],
+	]
+
+	it.each(importReloads)('keeps the lente, search and Ver retirados across %s', async (_, drive) => {
+		await pickTheView()
+		await openImport()
+		await drive()
+
+		expect(reload).toHaveBeenCalledTimes(1)
+		await remount()
+		expect(view()).toMatchObject({ lens: 'embarazo', query: 'amoxi', showRetired: true })
+	})
+
+	it.each(importReloads)('still reloads when the storage save throws: %s', async (_, drive) => {
+		const full = vi.spyOn(Object.getPrototypeOf(window.sessionStorage), 'setItem').mockImplementation(fails('QuotaExceededError'))
+		await pickTheView()
+		await openImport()
+		await drive()
+
+		expect(full).toHaveBeenCalled()
+		expect(reload).toHaveBeenCalledTimes(1)
+		await remount()
+		expect(view()).toEqual(DEFAULTS)
+	})
+
+	/** Each import refusal, driven the way a person drives it. */
+	const refusedImports = [
+		['a refused Deshacer, also after Cerrar', async () => {
+			axios.post.mockRejectedValueOnce({ response: { status: 422, data: { message: ALREADY_UNDONE } } })
+			await clickInDialog('Deshacer')
+			await clickInDialog('Cerrar')
+		}],
+		['a refused Aplicar', async () => {
+			const upload = await heldUpload()
+			await upload.resolve(REVIEW)
+			axios.post.mockRejectedValueOnce(REFUSED)
+			await clickInDialog('Aplicar')
+		}],
+	]
+
+	it.each(refusedImports)('%s neither reloads nor keeps a view', async (_, drive) => {
+		await pickTheView()
+		await openImport()
+		await drive()
+
+		expect(reload).not.toHaveBeenCalled()
+		expect(window.sessionStorage.getItem(KEPT)).toBeNull()
+	})
+})
+
 describe('the lente highlight over the retired screen (#73)', () => {
 	it('no lente is highlighted while Ver retirados is on; both come back with Ver activos', async () => {
 		await pickLens('Fármacos en embarazo')

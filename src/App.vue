@@ -183,11 +183,12 @@ const LENSES = [
 ]
 
 /**
- * The focus-reload's kept view (#42): keepView writes this tab's lente,
- * search and Ver retirados just before that reload; takeView reads and
- * removes it on the next mount, so it is used once. The lens is checked
- * against LENSES, since lensPredicate() reads an unknown id as arsenal.
- * A storage failure means the default view, never an error.
+ * The kept view of every app reload (#42, #94): keepView writes this tab's
+ * lente, search and Ver retirados just before each reload the app root
+ * makes; takeView reads and removes it on the next mount, so it is used
+ * once. The lens is checked against LENSES, since lensPredicate() reads an
+ * unknown id as arsenal. A storage failure means the default view, never
+ * an error.
  */
 const VIEW_KEY = 'farmacia.view'
 
@@ -665,7 +666,7 @@ export default {
 				})
 
 				if (data !== null) {
-					window.location.reload()
+					this.reloadKeepingView()
 				}
 			} finally {
 				this.importBusy = false
@@ -735,6 +736,15 @@ export default {
 		},
 
 		/**
+		 * The one reload the app root makes: the tab's view is kept for the
+		 * next mount first (keepView); a failed save never blocks it.
+		 */
+		reloadKeepingView() {
+			keepView(this.filter, this.showRetired)
+			window.location.reload()
+		},
+
+		/**
 		 * The reload an undo owes: it never runs over what the person is
 		 * holding, and stays owed until the last hold ends — the watcher on
 		 * holdingSomething runs it then, once (the importReverted latch).
@@ -742,7 +752,7 @@ export default {
 		reloadIfOwed() {
 			if (this.importReverted && !this.holdingSomething) {
 				this.importReverted = false
-				window.location.reload()
+				this.reloadKeepingView()
 			}
 		},
 
@@ -861,16 +871,12 @@ export default {
 		 * window — an unguarded reload would eat the picked planilla
 		 * mid-flow), the export dialog (a Descargar click in flight), and the
 		 * vocabulary editor (unsent text).
-		 *
-		 * The reload keeps this tab's lente, search and Ver retirados for
-		 * the next mount (keepView); a failed save never blocks the sync.
 		 */
 		onWindowFocus() {
 			if (!this.blurred || this.holdingSomething) {
 				return
 			}
-			keepView(this.filter, this.showRetired)
-			window.location.reload()
+			this.reloadKeepingView()
 		},
 	},
 }

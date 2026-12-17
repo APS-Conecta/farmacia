@@ -18,6 +18,13 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **Every reload the app makes keeps the lente, search and Ver retirados** (#94): the reloads
+  after a successful «Aplicar», after a «Deshacer» closed with «Cerrar», and for a «Deshacer»
+  answer that lands after «Cerrar» reloaded with nothing kept, so the page came back on Arsenal
+  Farmacológico with an empty search and Ver retirados off, whatever the person was looking at —
+  only the focus-reload (#42) kept the view. All of them go through one app-root reload that
+  saves the tab's view first (keepView): the kept view stays per tab, used once, and a storage
+  failure still means the default view and never blocks the reload.
 - **`occ farmacia:import` refuses an `--actor` that is not valid UTF-8 instead of a raw
   database error, and repairs a non-UTF-8 file name** (#80): the actor reached the lote
   insert with no encoding check (a Latin-1 `í` from a non-UTF-8 terminal), and on
