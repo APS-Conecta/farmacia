@@ -18,6 +18,11 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **Guardar reads «Guardar» while a Retirar is in flight** (#97): the sidebar's disabled Guardar
+  button read «Guardando…» during a Retirar, promising a save that was not happening — the Retirar
+  sends none of the typed edits, and the form rebuilds from the stored record when the answer
+  lands. The form takes two props: `writing` (any Medicamento write in flight) disables Guardar
+  and the armed Retirar, and `saving` (a Guardar in flight) alone reads «Guardando…».
 - **A late list read after a lote undo no longer brings back «Deshacer» or erases the undo
   counts** (#96): the import dialog's list took whichever read answered last, so the open-time
   read of a reopened dialog could answer after the undo's own refresh and put back the list from
