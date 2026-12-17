@@ -85,17 +85,20 @@ final class ImportServiceTest extends TestCase {
 		);
 	}
 
-	/** The seeded categories and the channels a clinic defined, as indexes. */
-	private function wire(): void {
+	/** The seeded categories and the channels a clinic defined, as indexes — with further channels folded in beside the two the default wires, for the cases whose cell needs a vocabulary as long as the list cap itself.
+	 *
+	 * @param list<Channel> $channels
+	 */
+	private function wire(array $channels = []): void {
 		$this->categories->method('findAll')->willReturn([
 			self::category(1, 'analgesicos_antipireticos_antiinflamatorios', 'Analgésicos / antipiréticos / antiinflamatorios'),
 			self::category(2, 'salud_mental_incluye_tto_oh', 'Salud mental (incluye tto OH)'),
 			self::category(3, 'otros', 'Otros'),
 		]);
-		$this->channels->method('findAll')->willReturn([
+		$this->channels->method('findAll')->willReturn(array_merge([
 			self::channel(7, 'urgencias', 'URGENCIAS'),
 			self::channel(8, 'cecosf', 'CECOSF'),
-		]);
+		], $channels));
 	}
 
 	private static function category(int $id, string $slug, string $label): Category {
@@ -112,6 +115,14 @@ final class ImportServiceTest extends TestCase {
 		$word->setSlug($slug);
 		$word->setLabel($label);
 		return $word;
+	}
+
+	/** Distinct channels past the two the default wires: a clinic whose vocabulary grew as long as a list cap case needs. */
+	private static function moreChannels(int $count): array {
+		return array_map(
+			static fn (int $i): Channel => self::channel(100 + $i, "canal_$i", "Canal $i"),
+			range(1, $count),
+		);
 	}
 
 	/** A stored medication the planilla will meet, live by default. */
@@ -312,6 +323,153 @@ final class ImportServiceTest extends TestCase {
 		self::assertSame('create', $doc['rows'][1]['disposition']);
 		self::assertSame(1, $doc['batch']['unsupported']);
 		self::assertSame(1, $doc['batch']['created']);
+	}
+
+	public function testAGesCellOverTheListCapStagesInvalidAndTheRestStillStages(): void {
+		$this->wire();
+		$this->medications->method('findAll')->willReturn([]);
+		$this->medications->method('findRetired')->willReturn([]);
+		$cells = self::fullCells('F-009');
+		$cells['ges'] = array_map('strval', range(1, 201)); // one number past the cap the write keeps
+		$this->csv->method('read')->willReturn([
+			self::readRow(2, $cells),
+			self::readRow(3, self::fullCells('F-010')),
+		]);
+
+		$doc = $this->service->stage('csv', 'planilla.csv', null);
+
+		self::assertSame(['unsupported', 'invalid'], [$doc['rows'][0]['disposition'], $doc['rows'][0]['status']]);
+		self::assertStringContainsString('la celda GES pasa de 200 números GES', (string)$doc['rows'][0]['notes']);
+		self::assertSame(['create', 'staged'], [$doc['rows'][1]['disposition'], $doc['rows'][1]['status']]);
+		self::assertSame([1, 1], [$doc['batch']['unsupported'], $doc['batch']['created']]);
+	}
+
+	public function testARestrictionCellOverTheListCapStagesInvalid(): void {
+		$this->wire();
+		$this->medications->method('findAll')->willReturn([]);
+		$this->medications->method('findRetired')->willReturn([]);
+		$cells = self::fullCells('F-009');
+		$cells['restricciones'] = array_map(static fn (int $i): string => "Restricción $i", range(1, 201));
+		$this->csv->method('read')->willReturn([self::readRow(2, $cells)]);
+
+		$doc = $this->service->stage('csv', 'planilla.csv', null);
+
+		self::assertSame(['unsupported', 'invalid'], [$doc['rows'][0]['disposition'], $doc['rows'][0]['status']]);
+		self::assertStringContainsString('la celda Restricciones pasa de 200 restricciones', (string)$doc['rows'][0]['notes']);
+	}
+
+	public function testAnAbasteceCellOverTheListCapStagesInvalid(): void {
+		$this->wire(self::moreChannels(199)); // 201 distinct channels: one past the cap
+		$this->medications->method('findAll')->willReturn([]);
+		$this->medications->method('findRetired')->willReturn([]);
+		$cells = self::fullCells('F-009');
+		$cells['abastece'] = array_merge(
+			['URGENCIAS', 'CECOSF'],
+			array_map(static fn (int $i): string => "Canal $i", range(1, 199)),
+		);
+		$this->csv->method('read')->willReturn([self::readRow(2, $cells)]);
+
+		$doc = $this->service->stage('csv', 'planilla.csv', null);
+
+		self::assertSame(['unsupported', 'invalid'], [$doc['rows'][0]['disposition'], $doc['rows'][0]['status']]);
+		self::assertStringContainsString('la celda Abastece pasa de 200 canales de abastece', (string)$doc['rows'][0]['notes']);
+	}
+
+	public function testAnAbasteceCellOverTheCapWithUnknownLabelsStagesInvalidNotPending(): void {
+		$this->wire(self::moreChannels(98)); // 100 matched channels
+		$this->medications->method('findAll')->willReturn([]);
+		$this->medications->method('findRetired')->willReturn([]);
+		$cells = self::fullCells('F-009');
+		// The kept list is 100 matched ids plus 101 unknown labels: past the cap,
+		// so the row stages invalid instead of waiting on its decisions.
+		$cells['abastece'] = array_merge(
+			['URGENCIAS', 'CECOSF'],
+			array_map(static fn (int $i): string => "Canal $i", range(1, 98)),
+			array_map(static fn (int $i): string => "Desconocido $i", range(1, 101)),
+		);
+		$this->csv->method('read')->willReturn([self::readRow(2, $cells)]);
+
+		$doc = $this->service->stage('csv', 'planilla.csv', null);
+
+		self::assertSame(['unsupported', 'invalid'], [$doc['rows'][0]['disposition'], $doc['rows'][0]['status']]);
+		self::assertStringContainsString('la celda Abastece pasa de 200 canales de abastece', (string)$doc['rows'][0]['notes']);
+	}
+
+	public function testCellsAtTheListCapStageAsCreate(): void {
+		$this->wire(self::moreChannels(198)); // 200 channels in all
+		$this->medications->method('findAll')->willReturn([]);
+		$this->medications->method('findRetired')->willReturn([]);
+		$cells = self::fullCells('F-009');
+		$cells['ges'] = array_map('strval', range(1, 200));
+		$cells['restricciones'] = array_map(static fn (int $i): string => "Restricción $i", range(1, 200));
+		$cells['abastece'] = array_merge(
+			['URGENCIAS', 'CECOSF'],
+			array_map(static fn (int $i): string => "Canal $i", range(1, 198)),
+		);
+		$this->csv->method('read')->willReturn([self::readRow(2, $cells)]);
+
+		$doc = $this->service->stage('csv', 'planilla.csv', null);
+
+		self::assertSame(['create', 'staged'], [$doc['rows'][0]['disposition'], $doc['rows'][0]['status']], 'the cap admits exactly its own count');
+		self::assertNull($doc['rows'][0]['notes']);
+		self::assertCount(200, $doc['rows'][0]['payload']['abasteceIds']);
+	}
+
+	public function testCellsOverTheCapInPiecesThatDedupeUnderItStillStageAsCreate(): void {
+		$this->wire(self::moreChannels(197)); // 199 channels in all
+		$this->medications->method('findAll')->willReturn([]);
+		$this->medications->method('findRetired')->willReturn([]);
+		// Three rows, one per multi-value cell: 250 pieces that are 199 distinct
+		// GES numbers, 250 that are 199 distinct restricciones, 205 labels that
+		// are 199 distinct channels — the judge counts what the write keeps.
+		$ges = self::fullCells('F-009');
+		$ges['ges'] = array_merge(array_map('strval', range(1, 199)), array_map('strval', range(1, 51)));
+		$restrictions = self::fullCells('F-010');
+		$restrictions['restricciones'] = array_merge(
+			array_map(static fn (int $i): string => "Restricción $i", range(1, 199)),
+			array_map(static fn (int $i): string => "Restricción $i", range(1, 51)),
+		);
+		$abastece = self::fullCells('F-011');
+		$labels = array_merge(
+			['URGENCIAS', 'CECOSF'],
+			array_map(static fn (int $i): string => "Canal $i", range(1, 197)),
+		);
+		$abastece['abastece'] = array_merge($labels, array_slice($labels, 0, 6)); // 205 pieces, 199 distinct
+		$this->csv->method('read')->willReturn([
+			self::readRow(2, $ges),
+			self::readRow(3, $restrictions),
+			self::readRow(4, $abastece),
+		]);
+
+		$doc = $this->service->stage('csv', 'planilla.csv', null);
+
+		self::assertSame(['create', 'create', 'create'], array_map(
+			static fn (array $row): string => $row['disposition'],
+			$doc['rows'],
+		), 'the judge counts the values the write keeps, not the pieces the cell holds');
+		self::assertSame(3, $doc['batch']['created']);
+	}
+
+	public function testAnAbasteceCellAtTheCapWithUnknownLabelsStillStagesForDecision(): void {
+		$this->wire(self::moreChannels(98)); // 100 matched channels
+		$this->medications->method('findAll')->willReturn([]);
+		$this->medications->method('findRetired')->willReturn([]);
+		$cells = self::fullCells('F-009');
+		// 100 matched ids plus 101 labels that fold to 100 distinct slugs
+		// (two spellings of one channel): the kept list is exactly the cap.
+		$cells['abastece'] = array_merge(
+			['URGENCIAS', 'CECOSF'],
+			array_map(static fn (int $i): string => "Canal $i", range(1, 98)),
+			array_map(static fn (int $i): string => "Desconocido $i", range(1, 100)),
+			['DESCONOCIDO 1'],
+		);
+		$this->csv->method('read')->willReturn([self::readRow(2, $cells)]);
+
+		$doc = $this->service->stage('csv', 'planilla.csv', null);
+
+		self::assertSame('create', $doc['rows'][0]['disposition']);
+		self::assertSame('unresolved-vocabulary', $doc['rows'][0]['status'], 'at the cap the row still owes its decision');
+		self::assertStringNotContainsString('pasa de 200', (string)$doc['rows'][0]['notes']);
 	}
 
 	public function testAnOverLongCodigoIsStoredCutToTheColumnWidthAndStagesInvalid(): void {

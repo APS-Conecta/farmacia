@@ -381,6 +381,17 @@ class ImportService {
 					$problems[] = sprintf('la celda GES trae «%s»: un número de problema GES', (string)$number);
 				}
 			}
+			// The write's own list cap on what it would keep — the deduped
+			// count, not the cell's pieces — so the refusal Aplicar would wrap
+			// for the whole lote is said here, where the planilla is still open.
+			if (count($this->derivedGes($payload['ges'])) > MedicationService::LIST_CAP) {
+				$problems[] = self::listCapProblem('GES', 'números GES');
+			}
+		}
+
+		if (array_key_exists('restricciones', $payload)
+			&& count($this->derivedRestrictions($payload['restricciones'])) > MedicationService::LIST_CAP) {
+			$problems[] = self::listCapProblem('Restricciones', 'restricciones');
 		}
 
 		foreach (MedicationService::CELL_CAPS as $key => [$max, $column]) {
@@ -420,6 +431,17 @@ class ImportService {
 			}
 			if ($unknownChannels !== []) {
 				$pending['abastece'] = $unknownChannels;
+			}
+			// The write's own list cap on what it would keep once the decisions
+			// land: the matched ids plus one channel per distinct unknown slug,
+			// each counted once — a repeated label names the channel it already
+			// named.
+			$kept = count(array_unique($abasteceIds)) + count(array_unique(array_map(
+				static fn (string $label): string => VocabularyService::slugFor($label),
+				$unknownChannels,
+			)));
+			if ($kept > MedicationService::LIST_CAP) {
+				$problems[] = self::listCapProblem('Abastece', 'canales de abastece');
 			}
 		}
 
@@ -475,6 +497,16 @@ class ImportService {
 				? 'el registro está retirado: la importación no lo toca'
 				: $this->pendingNotes($pending),
 		];
+	}
+
+	/**
+	 * The review sentence for a multi-value cell over the write's own list
+	 * cap — cap()'s words restated where the person still has the planilla
+	 * open, so the review says the same refusal Aplicar would have wrapped
+	 * for the whole lote.
+	 */
+	private static function listCapProblem(string $column, string $what): string {
+		return sprintf('la celda %s pasa de %d %s', $column, MedicationService::LIST_CAP, $what);
 	}
 
 	/**
