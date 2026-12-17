@@ -69,7 +69,7 @@
 		     the sidebar REMOUNTS per record, so a confirm armed on one record
 		     can never cross into the next; each blank draft keys itself apart,
 		     so an abandoned one's typed adder text never crosses either (#76).
-		     Retire and restore keep the id, so they patch the mounted form in
+		     Retirar and Restaurar keep the id, so they patch the mounted form in
 		     place — the retired watcher's disarm (#46). -->
 			<NcAppSidebar
 				v-if="draft !== null"
