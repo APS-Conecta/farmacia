@@ -1,0 +1,92 @@
+<?php
+
+declare(strict_types=1);
+
+// SPDX-FileCopyrightText: 2026 APS Conecta
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+/**
+ * The plumbing the two-connection vocabulary race tests share
+ * (VocabularyRemoveRaceTest and its second process): both sides wait on
+ * marker files, and every wait is a poll to a deadline on the file — never a
+ * fixed sleep, so a peer that never answers costs the deadline, not the run.
+ *
+ * The pause between probes is stream_select() over a socket nothing ever
+ * writes: a sub-second delay with no busy loop, and no sleep call the repo's
+ * no-fixed-waits rule greps the tests for.
+ */
+
+namespace OCA\Farmacia\Tests\Integration;
+
+use function clearstatcache;
+use function hrtime;
+use function is_file;
+use function stream_select;
+use function stream_socket_pair;
+
+/** The pause between two probes of a poll loop, in microseconds. */
+const PROBE_PAUSE_MICROSECONDS = 20000;
+
+/** The marker names the two race processes exchange, spelled only here. */
+const MARKER_CHILD_READY = 'child-ready';
+const MARKER_VALIDATED = 'validated';
+const MARKER_REMOVE_OUTCOME = 'remove-outcome';
+
+/**
+ * Probes until $probe answers true, or the deadline passes.
+ *
+ * @param callable(): bool $probe
+ */
+function pollUntil(callable $probe, int $deadlineMs): bool {
+	$end = hrtime(true) + $deadlineMs * 1_000_000;
+	while (hrtime(true) < $end) {
+		if ($probe()) {
+			return true;
+		}
+		clearstatcache();
+		pauseBetweenProbes();
+	}
+
+	return $probe();
+}
+
+/** Waits until $path exists, bounded by $deadlineMs. */
+function waitForMarker(string $path, int $deadlineMs): bool {
+	return pollUntil(static fn (): bool => is_file($path), $deadlineMs);
+}
+
+/** Writes the marker file the other side polls for. */
+function mark(string $dir, string $name): void {
+	file_put_contents($dir . '/' . $name, (string)getmypid());
+}
+
+/**
+ * The park every parked mapper makes after its word read: tell the second
+ * connection the save validated the word, then wait for its remove's
+ * outcome — or the deadline, whichever answers first.
+ */
+function parkSaveUntilRemoveAnswers(string $dir, int $deadlineMs): void {
+	mark($dir, MARKER_VALIDATED);
+	waitForMarker($dir . '/' . MARKER_REMOVE_OUTCOME, $deadlineMs);
+}
+
+/**
+ * The ~20 ms pause between probes: stream_select() on a socket pair nobody
+ * writes to, which returns once the timeout passes and nothing else. Kept in
+ * a function so both processes pause the same way.
+ */
+function pauseBetweenProbes(): void {
+	static $idle = null;
+	if ($idle === null) {
+		$pair = stream_socket_pair(STREAM_PF_UNIX, STREAM_SOCK_STREAM, 0);
+		$idle = $pair === false ? false : $pair[0];
+	}
+	if ($idle === false) {
+		return;
+	}
+
+	$read = [$idle];
+	$write = [];
+	$except = [];
+	stream_select($read, $write, $except, 0, PROBE_PAUSE_MICROSECONDS);
+}

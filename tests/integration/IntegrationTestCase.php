@@ -9,6 +9,7 @@ namespace OCA\Farmacia\Tests\Integration;
 use OCA\Farmacia\Db\CategoryMapper;
 use OCA\Farmacia\Service\ImportService;
 use OCA\Farmacia\Service\MedicationService;
+use OCA\Farmacia\Service\VocabularyService;
 use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\IDBConnection;
 use OCP\Server;
@@ -119,6 +120,33 @@ abstract class IntegrationTestCase extends TestCase {
 		}
 
 		self::fail("the seed should have created the \"$slug\" category");
+	}
+
+	/** A vocabulary word this test added, registered for cleanup and answered by its id. */
+	protected function addCategoryTracked(string $label): int {
+		$id = $this->idOfWord(Server::get(VocabularyService::class)->addCategory($label), $label);
+		$this->createdCategories[] = $id;
+
+		return $id;
+	}
+
+	/** The channel mirror of addCategoryTracked(). */
+	protected function addChannelTracked(string $label): int {
+		$id = $this->idOfWord(Server::get(VocabularyService::class)->addChannel($label), $label);
+		$this->createdChannels[] = $id;
+
+		return $id;
+	}
+
+	/** @param list<array{id: int, slug: string, label: string}> $list */
+	protected function idOfWord(array $list, string $label): int {
+		foreach ($list as $word) {
+			if ($word['label'] === $label) {
+				return (int)$word['id'];
+			}
+		}
+
+		self::fail("the just-added \"$label\" is missing from the answered list");
 	}
 
 	protected function medication(string $codigo, array $extra = []): int {

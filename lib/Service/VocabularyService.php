@@ -15,6 +15,7 @@ use OCA\Farmacia\Db\MedicationAbasteceMapper;
 use OCA\Farmacia\Db\MedicationMapper;
 use OCA\Farmacia\Exception\InvalidVocabularyException;
 use OCP\DB\Exception as DbException;
+use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\IDBConnection;
 use Throwable;
 
@@ -109,22 +110,20 @@ class VocabularyService {
 	 * classified under it, retired medications included (territorio#ADR-0016's orphan
 	 * argument — see `refuseIfInUse()`). Nothing is reclassified or
 	 * destroyed on the person's behalf, and there is no `?force` for a
-	 * caller to find anywhere.
+	 * caller to find anywhere. The word's row is locked (`lockWord()`) before
+	 * the count, so a Medicamento save using it and this remove never both land.
 	 *
 	 * @throws \OCP\AppFramework\Db\DoesNotExistException when no category carries that slug
 	 * @throws InvalidVocabularyException while any medication, live or retired, is filed under it
 	 */
 	public function removeCategory(string $slug): array {
-		// The count and the delete inside ONE transaction, the count re-run
-		// inside it (L2-07): the schema is deliberately FK-free — "the
-		// referential guarantees live in the service layer" — so the window
-		// between a count that said zero and a delete that raced a concurrent
-		// classification was the orphan the guard exists to prevent. The
-		// transaction narrows it to nothing: the re-count sees every write that
-		// committed before the lock and blocks the ones that have not.
-		return $this->transactionally(function () use ($slug): array {
-			$word = $this->categories->findBySlug($slug);
-			$count = $this->medications->countByCategory((int)$word->getId());
+		// The slug resolves before the transaction opens, so the lock is the
+		// transaction's first statement (REPEATABLE READ would pin an earlier read).
+		$word = $this->categories->findBySlug($slug);
+		$id = (int)$word->getId();
+		return $this->transactionally(function () use ($id): array {
+			$word = $this->lockWord($this->categories, $id);
+			$count = $this->medications->countByCategory($id);
 			$this->refuseIfInUse(
 				$count,
 				$word->getLabel(),
@@ -141,9 +140,11 @@ class VocabularyService {
 	 * assignments, every one of which is a reference the schema will not catch. */
 	public function removeChannel(string $slug): array {
 		// The same wrap, mirrored (L2-07).
-		return $this->transactionally(function () use ($slug): array {
-			$word = $this->channels->findBySlug($slug);
-			$count = $this->assignments->countByChannel((int)$word->getId());
+		$word = $this->channels->findBySlug($slug);
+		$id = (int)$word->getId();
+		return $this->transactionally(function () use ($id): array {
+			$word = $this->lockWord($this->channels, $id);
+			$count = $this->assignments->countByChannel($id);
 			$this->refuseIfInUse(
 				$count,
 				$word->getLabel(),
@@ -154,6 +155,17 @@ class VocabularyService {
 
 			return $this->abastece();
 		});
+	}
+
+	/** Locks the word's row until the caller's open transaction ends, then reads it back — a self-assignment, since SQLite rejects `FOR UPDATE`. */
+	public function lockWord(CategoryMapper|ChannelMapper $mapper, int $id): Category|Channel {
+		$qb = $this->db->getQueryBuilder();
+		$qb->update($mapper->getTableName())
+			->set('id', $qb->createNamedParameter($id, IQueryBuilder::PARAM_INT))
+			->where($qb->expr()->eq('id', $qb->createNamedParameter($id, IQueryBuilder::PARAM_INT)))
+			->executeStatement();
+
+		return $mapper->find($id);
 	}
 
 	/**

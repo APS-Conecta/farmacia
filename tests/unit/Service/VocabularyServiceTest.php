@@ -16,6 +16,8 @@ use OCA\Farmacia\Exception\InvalidVocabularyException;
 use OCA\Farmacia\Service\VocabularyService;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\DB\Exception as DbException;
+use OCP\DB\QueryBuilder\IExpressionBuilder;
+use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\IDBConnection;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
@@ -51,6 +53,16 @@ final class VocabularyServiceTest extends TestCase {
 		$this->medications = $this->createMock(MedicationMapper::class);
 		$this->assignments = $this->createMock(MedicationAbasteceMapper::class);
 		$this->db = $this->createMock(IDBConnection::class);
+		// lockWord()'s row lock is a query-builder chain over the mocked
+		// connection: a fluent stub, so the removal tests run the real decision
+		// logic around a no-op lock — the SQL itself is the integration suite's
+		// to prove (VocabularyRemoveRaceTest).
+		$qb = $this->createMock(IQueryBuilder::class);
+		$qb->method('update')->willReturnSelf();
+		$qb->method('set')->willReturnSelf();
+		$qb->method('where')->willReturnSelf();
+		$qb->method('expr')->willReturn($this->createMock(IExpressionBuilder::class));
+		$this->db->method('getQueryBuilder')->willReturn($qb);
 		$this->service = new VocabularyService(
 			$this->categories, $this->channels, $this->medications, $this->assignments, $this->db,
 		);
@@ -224,7 +236,10 @@ final class VocabularyServiceTest extends TestCase {
 	}
 
 	public function testARemovedCategoryIsRefusedWhileAMedicationIsFiledUnderIt(): void {
-		$this->categories->method('findBySlug')->with('dental')->willReturn(self::category(7, 'dental', 'Dental'));
+		$dental = self::category(7, 'dental', 'Dental');
+		$this->categories->method('findBySlug')->with('dental')->willReturn($dental);
+		// lockWord() reads the word back after taking its row lock.
+		$this->categories->method('find')->with(7)->willReturn($dental);
 		$this->medications->expects(self::once())->method('countByCategory')->with(7)->willReturn(3);
 		$this->categories->expects(self::never())->method('delete');
 
@@ -239,7 +254,9 @@ final class VocabularyServiceTest extends TestCase {
 	}
 
 	public function testARemovedChannelIsRefusedWhileAnyAssignmentPointsAtIt(): void {
-		$this->channels->method('findBySlug')->with('urgencias')->willReturn(self::channel(4, 'urgencias', 'URGENCIAS'));
+		$urgencias = self::channel(4, 'urgencias', 'URGENCIAS');
+		$this->channels->method('findBySlug')->with('urgencias')->willReturn($urgencias);
+		$this->channels->method('find')->with(4)->willReturn($urgencias);
 		$this->assignments->expects(self::once())->method('countByChannel')->with(4)->willReturn(2);
 		$this->channels->expects(self::never())->method('delete');
 
@@ -253,9 +270,13 @@ final class VocabularyServiceTest extends TestCase {
 	}
 
 	public function testTheRefusalsCountWithSingulars(): void {
-		$this->categories->method('findBySlug')->willReturn(self::category(7, 'dental', 'Dental'));
+		$dental = self::category(7, 'dental', 'Dental');
+		$this->categories->method('findBySlug')->willReturn($dental);
+		$this->categories->method('find')->willReturn($dental);
 		$this->medications->method('countByCategory')->willReturn(1);
-		$this->channels->method('findBySlug')->willReturn(self::channel(4, 'urgencias', 'URGENCIAS'));
+		$urgencias = self::channel(4, 'urgencias', 'URGENCIAS');
+		$this->channels->method('findBySlug')->willReturn($urgencias);
+		$this->channels->method('find')->willReturn($urgencias);
 		$this->assignments->method('countByChannel')->willReturn(1);
 
 		try {
@@ -276,6 +297,7 @@ final class VocabularyServiceTest extends TestCase {
 	public function testACategoryNothingUsesIsDeletedAndAnswersWithTheList(): void {
 		$dental = self::category(7, 'dental', 'Dental');
 		$this->categories->method('findBySlug')->willReturn($dental);
+		$this->categories->method('find')->willReturn($dental);
 		$this->medications->method('countByCategory')->willReturn(0);
 		$this->categories->expects(self::once())->method('delete')->with($dental);
 		$this->categories->method('findAll')->willReturn([self::category(1, 'corticoides', 'Corticoides')]);
@@ -417,5 +439,19 @@ final class VocabularyServiceTest extends TestCase {
 
 		$this->expectException(DoesNotExistException::class);
 		$this->service->removeCategory('nada');
+	}
+
+	public function testAWordRemovedWhileTheRemoveWaitedForItsLockEscapesAs404(): void {
+		// Two removes of one word: the slug resolves, then the word is gone by
+		// the time the row lock is taken and the word read back — the lock is
+		// the existence check, so the loser escapes with the same 404 as an
+		// unknown slug instead of counting or deleting anything.
+		$this->categories->method('findBySlug')->willReturn(self::category(7, 'dental', 'Dental'));
+		$this->categories->method('find')->willThrowException(new DoesNotExistException('no'));
+		$this->medications->expects(self::never())->method('countByCategory');
+		$this->categories->expects(self::never())->method('delete');
+
+		$this->expectException(DoesNotExistException::class);
+		$this->service->removeCategory('dental');
 	}
 }

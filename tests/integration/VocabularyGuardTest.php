@@ -28,31 +28,6 @@ final class VocabularyGuardTest extends IntegrationTestCase {
 		$this->medications = Server::get(MedicationService::class);
 	}
 
-	private function addCategoryTracked(string $label): int {
-		$id = $this->idOf($this->vocabulary->addCategory($label), $label);
-		$this->createdCategories[] = $id;
-
-		return $id;
-	}
-
-	private function addChannelTracked(string $label): int {
-		$id = $this->idOf($this->vocabulary->addChannel($label), $label);
-		$this->createdChannels[] = $id;
-
-		return $id;
-	}
-
-	/** @param list<array{id: int, slug: string, label: string}> $list */
-	private function idOf(array $list, string $label): int {
-		foreach ($list as $word) {
-			if ($word['label'] === $label) {
-				return (int)$word['id'];
-			}
-		}
-
-		self::fail("the just-added \"$label\" is missing from the answered list");
-	}
-
 	public function testAWordNothingUsesRemoves(): void {
 		$this->addCategoryTracked('Categoría de prueba');
 		$this->addChannelTracked('Canal de prueba');

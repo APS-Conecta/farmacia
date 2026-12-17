@@ -73,6 +73,7 @@ class MedicationService {
 		private MedicationAbasteceMapper $abastece,
 		private CategoryMapper $categories,
 		private ChannelMapper $channels,
+		private VocabularyService $vocabulary,
 	) {
 	}
 
@@ -109,6 +110,7 @@ class MedicationService {
 		$channels = $this->channelList(self::listIn($input, 'abastece'));
 
 		return $this->medications->transactionally(function () use ($medication, $ges, $restrictions, $channels): array {
+			$this->recheckWords((int)$medication->getCategoryId(), $channels);
 			$created = $this->insert($medication);
 			$this->ges->replaceFor((int)$created->getId(), $ges);
 			$this->restrictions->replaceFor((int)$created->getId(), $restrictions);
@@ -134,6 +136,7 @@ class MedicationService {
 		$ges = array_key_exists('ges', $input) ? $this->gesList(self::listIn($input, 'ges')) : null;
 		$restrictions = array_key_exists('restricciones', $input) ? $this->restrictionList(self::listIn($input, 'restricciones')) : null;
 		$channels = array_key_exists('abastece', $input) ? $this->channelList(self::listIn($input, 'abastece')) : null;
+		$categoryId = array_key_exists('categoryId', $input) ? (int)$medication->getCategoryId() : null;
 
 		$childrenChanged = ($ges !== null && $ges !== $childrenBefore['ges'])
 			|| ($restrictions !== null && $restrictions !== $childrenBefore['restricciones'])
@@ -143,7 +146,8 @@ class MedicationService {
 			return $this->payloadOf($medication);
 		}
 
-		return $this->medications->transactionally(function () use ($medication, $ges, $restrictions, $channels): array {
+		return $this->medications->transactionally(function () use ($medication, $ges, $restrictions, $channels, $categoryId): array {
+			$this->recheckWords($categoryId, $channels ?? []);
 			try {
 				$written = $this->medications->update($medication);
 			} catch (DbException $e) {
@@ -221,11 +225,6 @@ class MedicationService {
 			if ($categoryId === null) {
 				throw new InvalidMedicationException('La categoría tiene que ser un número.');
 			}
-			try {
-				$this->categories->find($categoryId);
-			} catch (DoesNotExistException $e) {
-				throw new InvalidMedicationException(sprintf('La categoría %d no existe.', $categoryId), 0, $e);
-			}
 			$medication->setCategoryId($categoryId);
 		}
 
@@ -251,6 +250,24 @@ class MedicationService {
 		}
 
 		return $medication;
+	}
+
+	/** Re-checks that the referenced words exist under their row locks inside the write transaction, so a concurrent remove and this save never both land. */
+	private function recheckWords(?int $categoryId, array $channels): void {
+		if ($categoryId !== null) {
+			try {
+				$this->vocabulary->lockWord($this->categories, $categoryId);
+			} catch (DoesNotExistException $e) {
+				throw new InvalidMedicationException(sprintf('La categoría %d no existe.', $categoryId), 0, $e);
+			}
+		}
+		foreach ($channels as $channelId) {
+			try {
+				$this->vocabulary->lockWord($this->channels, $channelId);
+			} catch (DoesNotExistException $e) {
+				throw new InvalidMedicationException(sprintf('El canal de abastece %d no existe.', $channelId), 0, $e);
+			}
+		}
 	}
 
 	private function insert(Medication $medication): Medication {
@@ -349,11 +366,6 @@ class MedicationService {
 			$channelId = is_int($value) || (is_string($value) && ctype_digit($value)) ? (int)$value : null;
 			if ($channelId === null || $channelId < 1) {
 				throw new InvalidMedicationException('Cada canal de abastece es un número.');
-			}
-			try {
-				$this->channels->find($channelId);
-			} catch (DoesNotExistException $e) {
-				throw new InvalidMedicationException(sprintf('El canal de abastece %d no existe.', $channelId), 0, $e);
 			}
 			$channels[] = $channelId;
 		}
