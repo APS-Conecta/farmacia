@@ -174,11 +174,14 @@ class VocabularyService {
 	 * SQLite rejects `FOR UPDATE`. Every row, because the colliding write
 	 * may be an add (a row that does not exist yet) or a rename of another
 	 * word: no single row covers both. Taken as the write's first
-	 * statement, it serialises the vocabulary's writers — an overlapping
-	 * add or rename blocks here until the earlier one has committed, and
-	 * the name check that follows the lock sees the word that write
-	 * committed, so of two writes whose labels fold to the same word
-	 * exactly one is refused.
+	 * statement, it serialises the vocabulary's writers — on a
+	 * vocabulary that holds rows, an overlapping add or rename blocks
+	 * here until the earlier one has committed, and the name check that
+	 * follows the lock sees the word that write committed; two adds
+	 * racing on an empty vocabulary lock no rows and never block, and
+	 * the unique slug index refuses the colliding pair — so of two
+	 * writes whose labels fold to the same word exactly one is
+	 * refused.
 	 */
 	private function lockVocabulary(CategoryMapper|ChannelMapper $mapper): void {
 		$qb = $this->db->getQueryBuilder();
