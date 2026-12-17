@@ -18,6 +18,11 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **A vocabulary write's refusal lands only in the dialog that sent it** (#87): a refusal that
+  answered after «Cerrar» showed in the vocabulary dialog reopened next, over an empty adder —
+  reading as a refusal of text the person had not sent. A refusal from an ended opening is dropped
+  (the log line stays) and a reopened dialog starts with no error; a late answer still replaces
+  the list of the vocabulary it was sent for.
 - **The smoke removes the medication it created when it exits** (#85): its EXIT trap revoked the
   throwaway token but kept the row, so on one instance the integration suite failed three
   `RoundTripTest` cases right after the smoke (the empty-arsenal canary among them). The trap now
