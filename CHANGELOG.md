@@ -176,6 +176,17 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
   import apply/revert each leave one `HIPAA_AUDIT` line in `nextcloud.log` at warning level,
   through the app logger.
 
+### Changed
+
+- OCS `trazador` / `riesgoColinergicoAm` accept `1`/`true`/`si` and `0`/`false`/`no`/empty, and
+  any other spelling is answered with 422; the string `false` no longer stores true.
+- An OCS list field sent as a single value (`ges=5`) is refused with a sentence instead of a 500,
+  and a blank one (`ges=`) is the empty list, which clears the set on update.
+- A planilla line shorter than its heading no longer clears the cells it never reaches
+  (Riesgo colinérgico AM, FDA embarazo, Ajuste renal); a spreadsheet that drops empty trailing
+  delimiters no longer clears them either. The pending-Categoría note reads
+  «la fila es nueva y no trae Categoría: declárela en la revisión».
+
 ### Fixed
 
 - Undoing a lote keeps the import dialog open, and its row says how many records it put back and
@@ -196,6 +207,21 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
   longer matches «Cardiovasculares (HTA · DM · DLP)».
 - A vocabulary write's answer now replaces the vocabulary it was sent for, and its refusal shows only
   in that vocabulary's dialog (#41).
+- In a planilla without a Producto column, a new código stages as invalid and is skipped at Aplicar,
+  instead of rolling back the whole lote on every attempt.
+- A Código cell over 128 characters stages with the note «la celda Código pasa de 128 caracteres»,
+  instead of the upload or `occ farmacia:import` failing with a 500 and no lote staged.
+- Once the last row awaiting a decision is decided, the «Solo filas que esperan una decisión» switch
+  no longer hides every row; it also turns off when the review is replaced or cleared.
+- While a Guardar, Retirar or Restaurar is in flight, Restaurar and the confirm Retirar are disabled,
+  and list selection, «Agregar medicamento» and closing the sidebar do nothing.
+- Revisar uploads the file the picker currently holds, and after a refusal or Descartar it no longer
+  sends the earlier planilla again.
+- Adding or renaming a Categoría or Canal de abastece whose label folds to another word's name is
+  refused with «Ya existe una categoría con ese nombre.» / «Ya existe un canal con ese nombre.»,
+  instead of a re-import silently moving that word's Medicamentos to the other word.
+- A landed vocabulary write keeps the text in the dialog's other fields and any open rename; only the
+  field the write came from is reconciled.
 
 ## [0.12.0] - 2026-10-24
 
