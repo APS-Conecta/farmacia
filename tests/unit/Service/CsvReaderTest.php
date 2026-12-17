@@ -70,10 +70,62 @@ final class CsvReaderTest extends TestCase {
 	}
 
 	public function testTheShortAndFullSpellingsOfAHeadingAreOneColumn(): void {
-		$rows = $this->reader->read("Código;Fármaco;Riesgo colinérgico\nF-001;paracetamol;No\n");
+		$rows = $this->reader->read(
+			"Código;Fármaco;Riesgo colinérgico;Ajuste renal;Categoría terapéutica\n"
+			. "F-001;paracetamol;No;Evitar si TFG < 30;Cardiovasculares\n",
+		);
 
 		self::assertSame('paracetamol', $rows[0]['cells']['farmaco']);
 		self::assertSame('No', $rows[0]['cells']['riesgoColinergicoAm']);
+		self::assertSame('Evitar si TFG < 30', $rows[0]['cells']['ajusteRenal']);
+		self::assertSame('Cardiovasculares', $rows[0]['cells']['categoria']);
+	}
+
+	public function testALoneAjusteRenalERCHeadingStillReadsTheField(): void {
+		$rows = $this->reader->read("Código;Ajuste renal ERC\nF-001;Evitar si TFG < 30\n");
+
+		self::assertSame('Evitar si TFG < 30', $rows[0]['cells']['ajusteRenal']);
+	}
+
+	public function testTwoHeadingsForOneFieldAreRefusedNamingBoth(): void {
+		$this->expectException(InvalidImportException::class);
+		$this->expectExceptionMessage('Las columnas «Fármaco» y «Fármaco (DCI)» son el mismo campo; deja solo una.');
+
+		$this->reader->read("Código;Producto;Fármaco;Fármaco (DCI)\nF-001;X;paracetamol;\n");
+	}
+
+	/** @dataProvider clashingHeadingPairs */
+	public function testAClashingHeadingPairIsRefusedWhicheverColumnComesFirst(string $first, string $second): void {
+		$this->expectException(InvalidImportException::class);
+		$this->expectExceptionMessage('son el mismo campo; deja solo una.');
+
+		$this->reader->read("Código;$first;$second\nF-001;X;paracetamol;\n");
+	}
+
+	/** @return array<string, array{string, string}> the first and second spelling as the planilla writes them */
+	public static function clashingHeadingPairs(): array {
+		return [
+			'farmaco' => ['Fármaco', 'Fármaco (DCI)'],
+			'farmaco reversed' => ['Fármaco (DCI)', 'Fármaco'],
+			'riesgo colinergico' => ['Riesgo colinérgico', 'Riesgo colinérgico AM'],
+			'riesgo colinergico reversed' => ['Riesgo colinérgico AM', 'Riesgo colinérgico'],
+			'ajuste renal' => ['Ajuste renal', 'Ajuste renal ERC'],
+			'ajuste renal reversed' => ['Ajuste renal ERC', 'Ajuste renal'],
+			'categoria' => ['Categoría', 'Categoría terapéutica'],
+			'categoria reversed' => ['Categoría terapéutica', 'Categoría'],
+			'verbatim repeat' => ['Fármaco', 'Fármaco'],
+		];
+	}
+
+	public function testTheClashIsRefusedWhateverTheClashingCellsHold(): void {
+		foreach (['', 'paracetamol', 'ibuprofeno'] as $later) {
+			try {
+				$this->reader->read("Código;Fármaco;Fármaco (DCI)\nF-001;paracetamol;$later\n");
+				self::fail("a clash must be refused whatever its later cell holds: «$later»");
+			} catch (InvalidImportException $e) {
+				self::assertStringContainsString('son el mismo campo', $e->getMessage());
+			}
+		}
 	}
 
 	public function testAnUnknownColumnIsIgnoredRatherThanRefused(): void {
