@@ -56,6 +56,30 @@ function waitForMarker(string $path, int $deadlineMs): bool {
 	return pollUntil(static fn (): bool => is_file($path), $deadlineMs);
 }
 
+/**
+ * Waits until the second connection's outcome marker holds its answer,
+ * then returns it, or null if the deadline passes first. The poll is on
+ * the content, not the file's existence: a child preempted between
+ * creating the file and writing its answer must cost the poll another
+ * pause, never the race an empty read.
+ */
+function waitForOutcome(string $dir, int $deadlineMs): ?string {
+	$path = $dir . '/' . MARKER_CHILD_OUTCOME;
+	$content = false;
+	$answered = pollUntil(static function () use (&$content, $path): bool {
+		$content = @file_get_contents($path);
+		return is_string($content) && $content !== '';
+	}, $deadlineMs);
+
+	return $answered ? (string)$content : null;
+}
+
+/** The second connection's outcome, or the sentence that names its silence. */
+function childOutcome(string $dir, int $deadlineMs): string {
+	return waitForOutcome($dir, $deadlineMs)
+		?? "no-outcome\nthe second connection never answered";
+}
+
 /** Writes the marker file the other side polls for. */
 function mark(string $dir, string $name): void {
 	file_put_contents($dir . '/' . $name, (string)getmypid());

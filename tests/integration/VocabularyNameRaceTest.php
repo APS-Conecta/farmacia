@@ -69,8 +69,7 @@ final class VocabularyNameRaceTest extends VocabularyRaceTestCase {
 		$this->raced['farmacia_category'][] = VocabularyService::slugFor($parentLabel);
 		$this->raced['farmacia_category'][] = VocabularyService::slugFor($childLabel);
 
-		$this->startChild(['category', 'add', $childLabel, '-']);
-		$dir = $this->signals;
+		$dir = $this->startChild(['category', 'add', $childLabel, '-']);
 
 		$parentRefusal = null;
 		try {
@@ -78,7 +77,7 @@ final class VocabularyNameRaceTest extends VocabularyRaceTestCase {
 		} catch (Throwable $e) {
 			$parentRefusal = $e;
 		}
-		$outcome = $this->childOutcome($dir);
+		$outcome = childOutcome($dir, self::CHILD_DEADLINE_MS);
 		$this->closeChild();
 
 		self::assertNull($parentRefusal, 'the parked add must commit: ' . $parentRefusal?->getMessage());
@@ -96,8 +95,7 @@ final class VocabularyNameRaceTest extends VocabularyRaceTestCase {
 		$parentLabel = 'Odontología en carrera ' . $unique;
 		$childLabel = 'Antibiótico en carrera ' . $unique;
 
-		$this->startChild(['category', 'rename', VocabularyService::slugFor('Corticoide en carrera ' . $unique), $childLabel]);
-		$dir = $this->signals;
+		$dir = $this->startChild(['category', 'rename', VocabularyService::slugFor('Corticoide en carrera ' . $unique), $childLabel]);
 
 		$parentRefusal = null;
 		try {
@@ -105,7 +103,7 @@ final class VocabularyNameRaceTest extends VocabularyRaceTestCase {
 		} catch (Throwable $e) {
 			$parentRefusal = $e;
 		}
-		$outcome = $this->childOutcome($dir);
+		$outcome = childOutcome($dir, self::CHILD_DEADLINE_MS);
 		$this->closeChild();
 
 		self::assertNull($parentRefusal, 'the parked rename must commit: ' . $parentRefusal?->getMessage());
@@ -142,8 +140,7 @@ final class VocabularyNameRaceTest extends VocabularyRaceTestCase {
 		}
 		$this->addWordTracked($vocabulary, $sourceLabel);
 
-		$this->startChild([$vocabulary, $childOperation, $childArgument, $childOperation === 'rename' ? $collidingLabel : '-']);
-		$dir = $this->signals;
+		$dir = $this->startChild([$vocabulary, $childOperation, $childArgument, $childOperation === 'rename' ? $collidingLabel : '-']);
 
 		$rename = $vocabulary === 'category' ? 'renameCategory' : 'renameChannel';
 		$parentRefusal = null;
@@ -152,7 +149,7 @@ final class VocabularyNameRaceTest extends VocabularyRaceTestCase {
 		} catch (Throwable $e) {
 			$parentRefusal = $e;
 		}
-		$outcome = $this->childOutcome($dir);
+		$outcome = childOutcome($dir, self::CHILD_DEADLINE_MS);
 		$this->closeChild();
 
 		[$kind, $message] = explode("\n", $outcome, 2);
@@ -188,13 +185,6 @@ final class VocabularyNameRaceTest extends VocabularyRaceTestCase {
 			Server::get(MedicationAbasteceMapper::class),
 			$this->db(),
 		);
-	}
-
-	/** The second connection's outcome, or the sentence that names its silence. */
-	private function childOutcome(string $dir): string {
-		return waitForMarker($dir . '/' . MARKER_CHILD_OUTCOME, self::CHILD_DEADLINE_MS)
-			? (string)file_get_contents($dir . '/' . MARKER_CHILD_OUTCOME)
-			: "no-outcome\nthe second connection never answered";
 	}
 
 	/** @param 'category'|'channel' $vocabulary */

@@ -53,8 +53,10 @@ abstract class VocabularyRaceTestCase extends IntegrationTestCase {
 	 *                            or rename), the slug or label it addresses,
 	 *                            and the new label for a rename (a dash when
 	 *                            the operation takes one argument)
+	 * @return string the signals directory the parent reads the child's
+	 *                markers from
 	 */
-	protected function startChild(array $write): void {
+	protected function startChild(array $write): string {
 		$dir = $this->signals = sys_get_temp_dir() . '/farmacia-race-' . uniqid();
 		mkdir($dir, 0700, true);
 		$this->child = proc_open(
@@ -65,6 +67,8 @@ abstract class VocabularyRaceTestCase extends IntegrationTestCase {
 		$this->childPipes = $pipes;
 		self::assertIsResource($this->child, 'the second connection must start as its own process');
 		self::assertTrue(waitForMarker($dir . '/' . MARKER_CHILD_READY, self::CHILD_DEADLINE_MS), 'the second connection must boot the instance');
+
+		return $dir;
 	}
 
 	/** Closes the second process: drains and closes its pipes, waits bounded for its exit, and only ever terminates the exact resource this test started. */

@@ -68,8 +68,7 @@ final class VocabularyRemoveRaceTest extends VocabularyRaceTestCase {
 	 * @param array<string, mixed> $input
 	 */
 	private function race(string $vocabulary, string $slug, int $wordId, array $input): void {
-		$this->startChild([$vocabulary, 'remove', $slug, '-']);
-		$dir = $this->signals;
+		$dir = $this->startChild([$vocabulary, 'remove', $slug, '-']);
 
 		$save = $this->saveOnTheParentConnection($vocabulary, $dir);
 		$saveRefusal = null;
@@ -79,9 +78,7 @@ final class VocabularyRemoveRaceTest extends VocabularyRaceTestCase {
 			$saveRefusal = $e;
 		}
 
-		$outcome = waitForMarker($dir . '/' . MARKER_CHILD_OUTCOME, self::CHILD_DEADLINE_MS)
-			? (string)file_get_contents($dir . '/' . MARKER_CHILD_OUTCOME)
-			: "no-outcome\nthe second connection never answered";
+		$outcome = childOutcome($dir, self::CHILD_DEADLINE_MS);
 		$this->closeChild();
 
 		// The Medicamento the save wrote must still resolve through the word
