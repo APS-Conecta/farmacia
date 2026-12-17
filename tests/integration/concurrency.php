@@ -7,9 +7,10 @@ declare(strict_types=1);
 
 /**
  * The plumbing the two-connection vocabulary race tests share
- * (VocabularyRemoveRaceTest and its second process): both sides wait on
- * marker files, and every wait is a poll to a deadline on the file — never a
- * fixed sleep, so a peer that never answers costs the deadline, not the run.
+ * (VocabularyRemoveRaceTest, VocabularyNameRaceTest and their second
+ * process): both sides wait on marker files, and every wait is a poll to a
+ * deadline on the file — never a fixed sleep, so a peer that never answers
+ * costs the deadline, not the run.
  *
  * The pause between probes is stream_select() over a socket nothing ever
  * writes: a sub-second delay with no busy loop, and no sleep call the repo's
@@ -30,7 +31,7 @@ const PROBE_PAUSE_MICROSECONDS = 20000;
 /** The marker names the two race processes exchange, spelled only here. */
 const MARKER_CHILD_READY = 'child-ready';
 const MARKER_VALIDATED = 'validated';
-const MARKER_REMOVE_OUTCOME = 'remove-outcome';
+const MARKER_CHILD_OUTCOME = 'child-outcome';
 
 /**
  * Probes until $probe answers true, or the deadline passes.
@@ -61,13 +62,16 @@ function mark(string $dir, string $name): void {
 }
 
 /**
- * The park every parked mapper makes after its word read: tell the second
- * connection the save validated the word, then wait for its remove's
- * outcome — or the deadline, whichever answers first.
+ * The park every parked mapper makes: tell the second connection the
+ * parent made the read the race parks after, then wait for its write's
+ * outcome — or the deadline, whichever answers first. On synchronised code
+ * the child is held by the parent's lock until the deadline frees the
+ * parent, which then commits and lets the child be refused; the deadline is
+ * the only fixed cost, and only on that path.
  */
-function parkSaveUntilRemoveAnswers(string $dir, int $deadlineMs): void {
+function parkParentUntilChildAnswers(string $dir, int $deadlineMs): void {
 	mark($dir, MARKER_VALIDATED);
-	waitForMarker($dir . '/' . MARKER_REMOVE_OUTCOME, $deadlineMs);
+	waitForMarker($dir . '/' . MARKER_CHILD_OUTCOME, $deadlineMs);
 }
 
 /**
