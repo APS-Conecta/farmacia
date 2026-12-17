@@ -59,6 +59,9 @@ class ImportService {
 	/** The width of farmacia_import.actor, as Version000100Date20260917000000 sets it. */
 	private const ACTOR_MAX = 64;
 
+	/** The planilla's sí/no cells: the payload key, and the column the refusal names. */
+	private const FLAG_CELLS = ['trazador' => 'Trazador', 'riesgoColinergicoAm' => 'Riesgo colinérgico AM'];
+
 	public function __construct(
 		private CsvReader $csv,
 		private CategoryMapper $categories,
@@ -373,9 +376,9 @@ class ImportService {
 		// (MedicationService::flag) so «Sí», «SI» and «1» are one answer and a
 		// cell the rule cannot spell — a «?» a pharmacist meant as unsure, a
 		// «-» as no data — is a sentence, not a guess.
-		foreach (['trazador' => 'Trazador', 'riesgoColinergicoAm' => 'Riesgo colinérgico AM'] as $key => $column) {
+		foreach (array_keys(self::FLAG_CELLS) as $key) {
 			if (array_key_exists($key, $payload) && MedicationService::flag($payload[$key]) === null) {
-				$problems[] = sprintf('la celda %s dice «%s»: escribe Sí o No', $column, (string)$payload[$key]);
+				$problems[] = self::flagCellProblem($key, $payload[$key]);
 			}
 		}
 
@@ -514,6 +517,15 @@ class ImportService {
 				? 'el registro está retirado: la importación no lo toca'
 				: $this->pendingNotes($pending),
 		];
+	}
+
+	/**
+	 * The refusal sentence a sí/no cell the one flag rule cannot read
+	 * earns — stated once for the doors that meet the cell: the row judge
+	 * stages it, and the derivation throws it rather than read No.
+	 */
+	private static function flagCellProblem(string $key, mixed $cell): string {
+		return sprintf('la celda %s dice «%s»: escribe Sí o No', self::FLAG_CELLS[$key], (string)$cell);
 	}
 
 	/**
@@ -656,6 +668,7 @@ class ImportService {
 	 *
 	 * @param array<string, mixed> $payload
 	 * @return array<string, mixed>
+	 * @throws InvalidImportException when a sí/no cell the one flag rule cannot read reaches the derivation
 	 */
 	public function derivedInput(array $payload): array {
 		$input = [];
@@ -674,11 +687,16 @@ class ImportService {
 			}
 		}
 
-		foreach (['trazador', 'riesgoColinergicoAm'] as $key) {
-			// The stage refused a cell the flag rule cannot read, so this
-			// derivation only ever meets a cell that read as a flag.
+		foreach (array_keys(self::FLAG_CELLS) as $key) {
+			// A cell the one flag rule cannot read is refused with the
+			// sentence the review stages, never read as No: a No would
+			// clear a stored Sí the cell did not say.
 			if (array_key_exists($key, $payload)) {
-				$input[$key] = MedicationService::flag($payload[$key]) ?? false;
+				$flag = MedicationService::flag($payload[$key]);
+				if ($flag === null) {
+					throw new InvalidImportException(self::flagCellProblem($key, $payload[$key]));
+				}
+				$input[$key] = $flag;
 			}
 		}
 		if (array_key_exists('fdaEmbarazo', $payload)) {

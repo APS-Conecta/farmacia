@@ -355,6 +355,32 @@ final class ImportServiceTest extends TestCase {
 		self::assertSame(1, $doc['batch']['unsupported']);
 	}
 
+	/** @return array<string, array{string, string}> a sí/no payload key, and the refusal sentence its unreadable cell earns */
+	public static function misreadFlagCellColumns(): array {
+		return [
+			'trazador' => ['trazador', 'la celda Trazador dice «?»: escribe Sí o No'],
+			'riesgoColinergicoAm' => ['riesgoColinergicoAm', 'la celda Riesgo colinérgico AM dice «?»: escribe Sí o No'],
+		];
+	}
+
+	/**
+	 * The derivation's own refusal, not the stage's: a sí/no cell the one
+	 * flag rule cannot read throws the sentence the review stages — never
+	 * a No that would clear a stored Sí the cell did not say. No shipped
+	 * path reaches the throw (judge() stages such a row unsupported before
+	 * it derives); this pins the contract for the phases that call the
+	 * derivation next.
+	 * @dataProvider misreadFlagCellColumns
+	 */
+	public function testTheDerivationRefusesAMisreadFlagCellWithTheReviewSentence(string $key, string $sentence): void {
+		try {
+			$this->service->derivedInput([$key => '?']);
+			self::fail('a cell the flag rule cannot read must be refused, not read as No');
+		} catch (InvalidImportException $e) {
+			self::assertSame($sentence, $e->getMessage());
+		}
+	}
+
 	/** @return array<string, array{string, bool}> a cell a clinic types, and the flag the one rule reads it as */
 	public static function planillaFlagSpellings(): array {
 		return [
