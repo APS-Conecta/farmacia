@@ -18,6 +18,12 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **A new draft over an open one no longer keeps the abandoned one's typed adder text** (#76): the sidebar keyed its
+  mount by `draft.id`, and every id-less draft keys at `null`, so a second «Agregar medicamento» patched
+  `MedicationDetail` in place with its `newGes`/`newRestriction` still typed — one click on «Agregar» could attach a
+  GES number or a Restricción the person never typed for that medicamento. The draft itself now carries the sidebar's
+  mount key: `draftFrom()` keys a stored record by its id (retire and restore still patch in place, #46), and each
+  `blankDraft()` keys itself apart.
 - **Removing a Categoría terapéutica or a Canal de abastece no longer races a concurrent Medicamento
   save** (#70): the save checked its `categoryId` and `abastece` ids with plain reads before its write
   transaction opened, and the remove's count-and-delete transaction took no lock, so the two could

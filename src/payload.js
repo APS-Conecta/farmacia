@@ -9,8 +9,10 @@
  *
  * `retired` and `updatedAt` ride the draft for display only — retirement is
  * its own guarded action (never part of a save) and the server stamps
- * updated_at itself. payload() strips both; a save that cannot change them
- * must not pretend to.
+ * updated_at itself; `key` rides it only to key the sidebar's mount (L2-16),
+ * and each blank draft carries its own so one never shares a mount with the
+ * draft it replaces (#76). payload() strips all three; a save that cannot
+ * change them must not pretend to.
  */
 
 /**
@@ -49,10 +51,20 @@ export function mergeMedication(sets, data) {
 	}
 }
 
+/**
+ * One mount key per new draft (#76): the sidebar keys its mount on the draft
+ * (App.vue, L2-16), and two consecutive id-less drafts must not share one —
+ * a shared key patches MedicationDetail in place, and its typed adder text
+ * crosses into the draft that replaced it.
+ */
+let newDraftCount = 0
+
 /** A new record: nothing typed, nothing chosen, empty child sets. */
 export function blankDraft() {
 	return {
 		id: null,
+		// The sidebar's mount key (L2-16), never sent: payload() strips it.
+		key: `new-${++newDraftCount}`,
 		codigo: '',
 		producto: '',
 		farmaco: '',
@@ -89,6 +101,10 @@ export function blankDraft() {
 export function draftFrom(medication) {
 	return {
 		id: medication.id,
+		// The sidebar's mount key (L2-16): a stored record keys by its id, so
+		// retire and restore — which rebuild the draft with the id kept —
+		// patch the mounted form in place instead of remounting it (#46).
+		key: medication.id,
 		codigo: medication.codigo ?? '',
 		producto: medication.producto ?? '',
 		farmaco: medication.farmaco ?? '',
@@ -126,9 +142,10 @@ export function draftFrom(medication) {
  */
 export function payload(draft) {
 	// id rides the URL; updatedAt is stamped by the server; retirement is its
-	// own guarded action. Everything else is the record's editable content.
-	// eslint-disable-next-line no-unused-vars -- the rest pattern leaves these three fields out of the payload.
-	const { id, updatedAt, retired, ...fields } = draft
+	// own guarded action; key only mounts the sidebar. Everything else is
+	// the record's editable content.
+	// eslint-disable-next-line no-unused-vars -- the rest pattern leaves these four fields out of the payload.
+	const { id, key, updatedAt, retired, ...fields } = draft
 
 	return fields
 }
