@@ -7,12 +7,13 @@ import VocabularyDialog from './VocabularyDialog.vue'
 const ENTRIES = [{ id: 1, slug: 'renombrable', label: 'Renombrable' }]
 const RENAMED = [{ id: 1, slug: 'renombrable', label: 'Nuevo nombre' }]
 
-function dialog(entries = ENTRIES) {
+function dialog(entries = ENTRIES, extra = {}) {
 	return mount(VocabularyDialog, {
 		props: {
 			which: 'categories',
 			entries,
 			error: '',
+			...extra,
 		},
 		// NcDialog teleports its body out of the wrapper's tree; the DOM
 		// reads below go through the document.
@@ -170,5 +171,69 @@ describe('VocabularyDialog landed writes', () => {
 
 		expect(wrapper.vm.confirming).toBe('renombrable')
 		expect(document.querySelector('.vocabulary-dialog__confirm')).not.toBeNull()
+	})
+})
+
+describe('VocabularyDialog busy writes (#71)', () => {
+	// NcDialog teleports into the document: unmount here so a failing test
+	// cannot leave its DOM for the next one to query.
+	let wrapper
+	afterEach(() => wrapper.unmount())
+
+	/** The button the teleported dialog shows, by its text. */
+	function buttonInDialog(text) {
+		return [...document.querySelectorAll('button')]
+			.find((candidate) => candidate.textContent.trim() === text)
+	}
+
+	/** The Enter key a person presses in one of the dialog's fields. */
+	async function pressEnter(field) {
+		field.dispatchEvent(new window.KeyboardEvent('keyup', { key: 'Enter', bubbles: true }))
+		await nextTick()
+	}
+
+	it('a busy dialog disarms Agregar, Guardar and the confirm-row Quitar, and Enter emits nothing', async () => {
+		wrapper = dialog(ENTRIES, { busy: true })
+		wrapper.vm.newLabel = 'Nueva categoría'
+		await nextTick()
+
+		// The adder: Agregar stays disabled with text in it, Enter emits nothing.
+		expect(buttonInDialog('Agregar').disabled).toBe(true)
+		await pressEnter(document.querySelector('.vocabulary-dialog__add input'))
+		expect(wrapper.emitted('create')).toBeUndefined()
+
+		// The confirm row: its Quitar stays disabled while the removal flies.
+		document.querySelector('[aria-label="Quitar «Renombrable»"]').click()
+		await nextTick()
+		expect(buttonInDialog('Quitar').disabled).toBe(true)
+		buttonInDialog('Cancelar').click()
+		await nextTick()
+
+		// The rename field: Guardar stays disabled with text in it, Enter
+		// emits nothing and the field stays open on its typed text.
+		await openRename()
+		wrapper.vm.draftLabel = 'Nuevo nombre'
+		await nextTick()
+		expect(buttonInDialog('Guardar').disabled).toBe(true)
+		await pressEnter(document.querySelector('.vocabulary-dialog__row input'))
+		expect(wrapper.emitted('rename')).toBeUndefined()
+		expect(wrapper.vm.editing).toBe('renombrable')
+		expect(wrapper.vm.draftLabel).toBe('Nuevo nombre')
+	})
+
+	it('once the parent clears busy, the adder still holds its refused text and sends again', async () => {
+		wrapper = dialog(ENTRIES, { busy: true })
+		wrapper.vm.newLabel = 'Antibióticos'
+
+		// Enter while a write flies: nothing is sent, nothing is lost.
+		await pressEnter(document.querySelector('.vocabulary-dialog__add input'))
+		expect(wrapper.emitted('create')).toBeUndefined()
+
+		// The write was refused: busy clears, the sentence shows, the text stays.
+		await wrapper.setProps({ busy: false, error: 'Ya existe una categoría con ese nombre.' })
+		expect(wrapper.vm.newLabel).toBe('Antibióticos')
+
+		await pressEnter(document.querySelector('.vocabulary-dialog__add input'))
+		expect(wrapper.emitted('create')).toEqual([['Antibióticos']])
 	})
 })
