@@ -169,8 +169,7 @@ class ApiController extends OCSController {
 	 * restricciones, abastece (channel ids) — sent as request parameters
 	 * (form-encoded or query string, the OCS-classic encodings; repeated
 	 * `ges[]=…` keys carry the lists; a bare `ges=` sends the empty list,
-	 * which on an update clears it, and any other single value is refused
-	 * with 422).
+	 * and any other single value is refused with 422).
 	 *
 	 * `trazador` and `riesgoColinergicoAm` read `true`, `1` or `sí` as yes and
 	 * `false`, `0`, `no` or empty as no (case, accents and surrounding spaces
@@ -224,6 +223,19 @@ class ApiController extends OCSController {
 	 * same absent-key rule (an unsent field is left alone), the same
 	 * refusals in the service's own words: a retired record is not editable,
 	 * a duplicate código is named, a new category must exist.
+	 *
+	 * An edit's payload is read key by key: an unsent key leaves its field
+	 * alone, while a list key sent bare
+	 * (`ges=`, `restricciones=`, `abastece=`) clears that list — the GES
+	 * numbers, Restricciones or Canales de abastece the record stored.
+	 *
+	 * The child lists travel as repeated `ges[]=…` keys (and
+	 * `restricciones[]=…`, `abastece[]=…`), and any other single value for
+	 * a list key is refused with 422.
+	 *
+	 * `trazador` and `riesgoColinergicoAm` read `true`, `1` or `sí` as yes
+	 * and `false`, `0`, `no` or empty as no (case, accents and surrounding
+	 * spaces aside); any other value is refused with 422.
 	 *
 	 * @param int $id the medication's id, as the list served it
 	 * @return DataResponse<Http::STATUS_OK|Http::STATUS_NOT_FOUND|Http::STATUS_UNPROCESSABLE_ENTITY, array<string, mixed>, array{}>

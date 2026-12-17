@@ -18,6 +18,14 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **`api-update`'s description in `openapi.json` states the edit's payload rules** (#99): the
+  operation carried a one-line summary only, so a consumer that read it learned that an unsent
+  field is kept but not that a bare `ges=`, `restricciones=` or `abastece=` clears the stored
+  list. The description states the absent-key rule, the bare-list-key clear, the repeated
+  `key[]=…` encoding, the 422 refusals and the `trazador` / `riesgoColinergicoAm` yes/no
+  spellings; `api-create` keeps the rules a new record needs and drops the update-only clearing
+  clause. The spec is regenerated through `scripts/openapi.sh`, and `ApiContractTest` reads the
+  rules off the generated document.
 - **A vocabulary write's refusal lands only in the dialog that sent it** (#87): a refusal that
   answered after «Cerrar» showed in the vocabulary dialog reopened next, over an empty adder —
   reading as a refusal of text the person had not sent. A refusal from an ended opening is dropped
