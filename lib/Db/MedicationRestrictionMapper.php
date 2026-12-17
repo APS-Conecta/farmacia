@@ -51,7 +51,8 @@ class MedicationRestrictionMapper extends QBMapper {
 
 		$byMedication = [];
 		// Nextcloud's QueryBuilder logs an error above 1000 array entries, and Oracle rejects the query.
-		foreach (array_chunk($medicationIds, 1000) as $chunk) {
+		// A repeated id is read once, as the single IN query this loop replaces did.
+		foreach (array_chunk(array_values(array_unique($medicationIds)), 1000) as $chunk) {
 			$qb->setParameter('ids', $chunk, IQueryBuilder::PARAM_INT_ARRAY);
 			$result = $qb->executeQuery();
 			while ($row = $result->fetch()) {
