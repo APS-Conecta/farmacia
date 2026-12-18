@@ -18,6 +18,11 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **The bundle carries no inline CSS source map** (#116): css-loader followed the production build's `source-map`
+  devtool, embedding a source map in every CSS module that inlined its whole source file — a component's
+  `<style>` block carried the whole `.vue` file — in the bundle it shipped. css-loader's `sourceMap` is now `false`
+  and the main bundle falls from 986,150 to 727,608 bytes. A development build keeps its source maps and never
+  carried the CSS ones.
 - **A Medicamento write in flight locks the form's every editable control** (#98): while a Guardar (on a stored record or a new draft), a Retirar or a Restaurar flies, the form's fields, selects, checkboxes and the GES and Restricción adders are disabled, so text typed after the click is never silently replaced by the saved record — the controls return editable once the answer lands, refused or not.
 - **Guardar reads «Guardar» while a Retirar is in flight** (#97): the sidebar's disabled Guardar
   button read «Guardando…» during a Retirar, promising a save that was not happening — the Retirar
