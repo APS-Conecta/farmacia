@@ -20,10 +20,12 @@ use OCP\AppFramework\Http\JSONResponse;
  * "depends on no OCP class" rule.
  *
  * Adopters, named because "every controller answers through this trait" was
- * never quite true: territorio's Feature, Boundary, Category,
- * Import, Export, AdminSettings, Changes; farmacia's Import, Medication,
- * Category, Abastece — Page is the one outside, because a page render has
- * nothing to refuse; farmacia's ApiController keeps its own envelope-shaped
+ * never quite true: territorio's Feature, Boundary, Category, Import,
+ * Export, AdminSettings, Changes, Ods; farmacia's Import, Medication,
+ * Category, Abastece. Outside: territorio's and farmacia's Page, because a
+ * page render has nothing to refuse, and farmacia's Export, which has
+ * nothing to refuse either: an empty arsenal is a headings-only planilla,
+ * not an error; farmacia's ApiController keeps its own envelope-shaped
  * refuse, for the reason its docblock gives. Per-method catches stay where
  * a controller deliberately narrows: territorio's ExportController keeps
  * its InvalidFeatureException for the response type and catches
