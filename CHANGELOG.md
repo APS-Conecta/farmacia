@@ -7,6 +7,8 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.14.1] - 2026-12-19
+
 ### Changed
 
 - **`AGENTS.md` carries the org's shared agent rules, and CI checks them** (#133): the block rendered from
@@ -15,6 +17,13 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 - The mount-failure card, the page template, the fallback messages, the list's empty states, the import dialog's hint,
   the server's refusals and import notes, `occ farmacia:import` and the README's steps speak in «tú»; CI runs the
   org's voice check (#136).
+- Documentation, comments and shared code (#86, #100, #138, #140, #141, #142, #144, #145, #181): `docs/adr/` cites code
+  by symbol and file, never by line number, and a JS test fails on a line number; the shared agent rules are
+  re-rendered at APS-Conecta/.github@f55540f and the voice check is pinned to APS-Conecta/.github@5e646ea; aps-common's
+  copies in `src/aps/` and `vendor/aps/common/src/` are synced twice, first its docblock fixes only, then the new
+  `src/aps/dates.js` (`monthName`) and `compareText` in `src/aps/filters.js`, unused here yet; a comment in
+  `VocabularyService` no longer names another repository's service; the 0.13.0 section lists its ten 2026-10-27
+  changes.
 
 ### Fixed
 
@@ -37,6 +46,11 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
   sentence both (the log line stays) — so the undo row keeps its counts («37 deshechos», «3 sin
   deshacer») and the undone lote no longer offers «Deshacer» again; only the newest read's
   answer lands.
+- **The focus-reload waits for every request still owed an answer** (#95): a blur and focus while a vocabulary or
+  import write was still unanswered after «Cerrar» reloaded the page under it, so the answer's own effect — the
+  vocabulary list it was to replace, the reload a «Deshacer» owes — was lost. The reload's guard also counts the
+  requests in flight: two writes together hold it until the last one lands, and with nothing in flight the reload
+  behaves as before.
 - **Every reload the app makes keeps the lente, search and Ver retirados** (#94): the reloads
   after a successful «Aplicar», after a «Deshacer» closed with «Cerrar», and for a «Deshacer»
   answer that lands after «Cerrar» reloaded with nothing kept, so the page came back on Arsenal
@@ -168,6 +182,10 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
   import resolves a word by the fold of its label, so a label that folds to nothing would name no word on
   the way back — `VocabularyService::cleanLabel()` throws «El nombre necesita alguna letra o algún
   número.», which `addWord()` and `renameWord()` both meet.
+- **«Ver retirados» leaves no Lente highlighted** (#73): the Lente item stayed highlighted over the retired list,
+  which ignores the Lente. It is highlighted only over the live arsenal; the Lente picked earlier is kept, «Ver
+  activos» restores its highlight and narrowing, and picking a Lente while «Ver retirados» is on returns to the active
+  list with that Lente highlighted.
 - **Removing a Categoría terapéutica or a Canal de abastece no longer races a concurrent Medicamento
   save** (#70): the save checked its `categoryId` and `abastece` ids with plain reads before its write
   transaction opened, and the remove's count-and-delete transaction took no lock, so the two could
@@ -176,12 +194,22 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
   lock the word's row inside their own write transaction (`VocabularyService::lockWord()`): the
   remove that loses the lock refuses with the in-use sentence, the save that loses it with «La
   categoría %d no existe.» / «El canal de abastece %d no existe.».
+- **A late Revisar answer stays out of an import dialog that closed** (#72): the answer to an upload or to the reopen
+  of a lote that landed after «Cerrar», or after a close and reopen, put its review and its lote into the reopened
+  picker, and a stale flight's busy state reached the new opening. Each request now knows the opening it was sent
+  from: an answer from an ended opening writes nothing (its refusal sentence is dropped, the log line stays), keeps
+  the reopened picker from reading busy and releases no newer flight's busy.
 - **A non-scalar sent for `codigo`, `producto`, an optional text or `fdaEmbarazo` is refused with 422** (#69):
   the write path cast each text field with a bare `(string)`, so `codigo[]=X` (or a JSON array) was stored as the
   literal «Array» with 201/200, an object died in a fatal cast, and `fdaEmbarazo` was refused only after a PHP
   warning. One shared gate, `MedicationService::text()`, refuses a non-scalar with the field's own Spanish
   sentence before any cast — nothing is stored, no warning is logged, and null, strings and scalars read as
   before.
+- **The vocabulary dialog holds to one write at a time** (#71): a second Agregar, Guardar or Quitar while one was in
+  flight sent a duplicate request that could come back as a refusal for a write that had succeeded, and an answer
+  that landed out of order could bring back a list built before the newer change. A second write while one flies is
+  refused before any request: the dialog disarms Agregar, Guardar and the confirm Quitar and sends nothing on Enter,
+  a refusal releases the hold, and the adder keeps its typed text.
 - **A row a decision re-derives as skipped reads staged, as at stage time** (#68): a partial decision on a row
   whose medication was retired after the upload left the lote behind an `unresolved-vocabulary` row nothing could
   clear — only «Descartar» freed it; `judge()` and `decide()` now share one status rule, `statusFor()`.
