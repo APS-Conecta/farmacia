@@ -6,10 +6,9 @@ declare(strict_types=1);
 
 namespace OCA\Farmacia\Db;
 
-use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\IDBConnection;
 
-/** @template-extends QBMapper<MedicationRestriction> */
+/** @template-extends MedicationChildMapper<MedicationRestriction, string> */
 class MedicationRestrictionMapper extends MedicationChildMapper {
 	protected const VALUE_COLUMN = 'restriction';
 
@@ -21,36 +20,12 @@ class MedicationRestrictionMapper extends MedicationChildMapper {
 		return (string)$raw;
 	}
 
-	/** @return list<string> the restrictions, in insertion order */
-	public function findAllFor(int $medicationId): array {
-		$qb = $this->db->getQueryBuilder();
-		$qb->select('restriction')
-			->from($this->getTableName())
-			->where($qb->expr()->eq('medication_id', $qb->createNamedParameter($medicationId, IQueryBuilder::PARAM_INT)))
-			->orderBy('id', 'ASC');
+	protected function newRow(int $medicationId, int|string $value): MedicationRestriction {
+		$row = new MedicationRestriction();
+		$row->setMedicationId($medicationId);
+		$row->setRestriction($value);
 
-		$restrictions = [];
-		$result = $qb->executeQuery();
-		while ($row = $result->fetch()) {
-			$restrictions[] = (string)$row['restriction'];
-		}
-		$result->closeCursor();
-
-		return $restrictions;
+		return $row;
 	}
 
-	/** @param list<string> $restrictions */
-	public function replaceFor(int $medicationId, array $restrictions): void {
-		$qb = $this->db->getQueryBuilder();
-		$qb->delete($this->getTableName())
-			->where($qb->expr()->eq('medication_id', $qb->createNamedParameter($medicationId, IQueryBuilder::PARAM_INT)))
-			->executeStatement();
-
-		foreach ($restrictions as $restriction) {
-			$row = new MedicationRestriction();
-			$row->setMedicationId($medicationId);
-			$row->setRestriction($restriction);
-			$this->insert($row);
-		}
-	}
 }
