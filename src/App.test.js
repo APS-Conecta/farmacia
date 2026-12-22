@@ -886,6 +886,20 @@ async function remount() {
 	await flushPromises()
 }
 
+/** The list's headers, a sort from a title, and which header says it is sorted. */
+function headers() {
+	return wrapper.findAll('thead th')
+}
+
+async function sortBy(title) {
+	await headers().find((th) => th.text().startsWith(title)).find('button').trigger('click')
+}
+
+function sorted() {
+	return headers().filter((th) => th.attributes('aria-sort'))
+		.map((th) => `${th.text().replace(/[↑↓]/g, '').trim()} ${th.attributes('aria-sort')}`)
+}
+
 /** Alt-tab away and back: the blur/focus pair the app reloads on. */
 function returnToWindow() {
 	window.dispatchEvent(new window.Event('blur'))
@@ -918,17 +932,15 @@ describe('the focus-reload keeps the view (#42)', () => {
 		expect(view()).toEqual(DEFAULTS)
 	})
 
-	const titleOf = (title) => wrapper.findAll('thead th').find((th) => th.text().startsWith(title))
 	const listShown = () => ({
-		sorted: wrapper.findAll('thead th[aria-sort]')
-			.map((th) => `${th.text().replace(/[↑↓]/g, '').trim()} ${th.attributes('aria-sort')}`),
+		sorted: sorted(),
 		cards: wrapper.find('table').classes().includes('medication-list__table--cards'),
 	})
 	const FRESH = { sorted: ['Medicamento ascending'], cards: false }
 
 	it('keeps «Tarjetas» and the sort across the focus-reload, once', async () => {
-		await titleOf('Embarazo').find('button').trigger('click')
-		await titleOf('Embarazo').find('button').trigger('click')
+		await sortBy('Embarazo')
+		await sortBy('Embarazo')
 		await click('Tarjetas')
 		returnToWindow()
 
@@ -1501,10 +1513,6 @@ describe('the Medicamentos table (#194)', () => {
 	})
 
 	const cells = (row) => wrapper.findAll('tbody tr')[row].findAll('td').map((cell) => cell.text())
-	const headers = () => wrapper.findAll('thead th')
-	const sortBy = (title) => headers().find((th) => th.text().startsWith(title)).find('button').trigger('click')
-	const sorted = () => headers().filter((th) => th.attributes('aria-sort'))
-		.map((th) => `${th.text().replace(/[↑↓]/g, '').trim()} ${th.attributes('aria-sort')}`)
 
 	it('shows every field without opening the Medicamento, in one table ordered by name', () => {
 		show()
