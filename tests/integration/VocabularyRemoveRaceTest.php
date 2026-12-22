@@ -15,6 +15,7 @@ use OCA\Farmacia\Db\MedicationAbasteceMapper;
 use OCA\Farmacia\Db\MedicationGesMapper;
 use OCA\Farmacia\Db\MedicationMapper;
 use OCA\Farmacia\Db\MedicationRestrictionMapper;
+use OCA\Farmacia\Service\MedicationChildren;
 use OCA\Farmacia\Service\MedicationService;
 use OCA\Farmacia\Service\VocabularyService;
 use OCP\AppFramework\Db\DoesNotExistException;
@@ -124,6 +125,7 @@ final class VocabularyRemoveRaceTest extends VocabularyRaceTestCase {
 			$vocabulary === 'category' ? $parked : Server::get(CategoryMapper::class),
 			$vocabulary === 'category' ? Server::get(ChannelMapper::class) : $parked,
 			Server::get(VocabularyService::class),
+			Server::get(MedicationChildren::class),
 		);
 	}
 

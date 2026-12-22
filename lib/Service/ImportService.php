@@ -13,10 +13,7 @@ use OCA\Farmacia\Db\ImportBatch;
 use OCA\Farmacia\Db\ImportBatchMapper;
 use OCA\Farmacia\Db\ImportRow;
 use OCA\Farmacia\Db\ImportRowMapper;
-use OCA\Farmacia\Db\MedicationAbasteceMapper;
-use OCA\Farmacia\Db\MedicationGesMapper;
 use OCA\Farmacia\Db\MedicationMapper;
-use OCA\Farmacia\Db\MedicationRestrictionMapper;
 use OCA\Farmacia\Exception\InvalidImportException;
 use OCP\AppFramework\Db\DoesNotExistException;
 
@@ -64,9 +61,7 @@ class ImportService {
 		private CategoryMapper $categories,
 		private ChannelMapper $channels,
 		private MedicationMapper $medications,
-		private MedicationGesMapper $ges,
-		private MedicationRestrictionMapper $restrictions,
-		private MedicationAbasteceMapper $abastece,
+		private MedicationChildren $children,
 		private ImportBatchMapper $batches,
 		private ImportRowMapper $rows,
 	) {
@@ -305,10 +300,7 @@ class ImportService {
 				$stored = [
 					'retired' => (bool)$medication->getRetired(),
 					'comparable' => $medication->comparable(),
-					'ges' => $this->ges->findAllFor((int)$medication->getId()),
-					'restricciones' => $this->restrictions->findAllFor((int)$medication->getId()),
-					'abastece' => $this->abastece->findAllFor((int)$medication->getId()),
-				];
+				] + $this->children->for((int)$medication->getId());
 			} catch (DoesNotExistException) {
 				// A código that stops resolving leaves $stored null: a row judged
 				// against a stored record stays an update below, so the apply's
@@ -604,9 +596,7 @@ class ImportService {
 		$all = [...$this->medications->findAll(), ...$this->medications->findRetired()];
 		$ids = array_map(static fn ($m): int => (int)$m->getId(), $all);
 
-		$ges = $this->ges->forIds($ids);
-		$restrictions = $this->restrictions->forIds($ids);
-		$abastece = $this->abastece->forIds($ids);
+		$children = $this->children->forIds($ids);
 
 		$byCodigo = [];
 		foreach ($all as $medication) {
@@ -614,10 +604,7 @@ class ImportService {
 			$byCodigo[$medication->getCodigo()] = [
 				'retired' => (bool)$medication->getRetired(),
 				'comparable' => $medication->comparable(),
-				'ges' => $ges[$id] ?? [],
-				'restricciones' => $restrictions[$id] ?? [],
-				'abastece' => $abastece[$id] ?? [],
-			];
+			] + $children[$id];
 		}
 
 		return $byCodigo;

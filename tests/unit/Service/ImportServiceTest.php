@@ -15,13 +15,11 @@ use OCA\Farmacia\Db\ImportBatchMapper;
 use OCA\Farmacia\Db\ImportRow;
 use OCA\Farmacia\Db\ImportRowMapper;
 use OCA\Farmacia\Db\Medication;
-use OCA\Farmacia\Db\MedicationAbasteceMapper;
-use OCA\Farmacia\Db\MedicationGesMapper;
 use OCA\Farmacia\Db\MedicationMapper;
-use OCA\Farmacia\Db\MedicationRestrictionMapper;
 use OCA\Farmacia\Exception\InvalidImportException;
 use OCA\Farmacia\Service\CsvReader;
 use OCA\Farmacia\Service\ImportService;
+use OCA\Farmacia\Service\MedicationChildren;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 
@@ -39,9 +37,7 @@ final class ImportServiceTest extends TestCase {
 	private CategoryMapper&MockObject $categories;
 	private ChannelMapper&MockObject $channels;
 	private MedicationMapper&MockObject $medications;
-	private MedicationGesMapper&MockObject $ges;
-	private MedicationRestrictionMapper&MockObject $restrictions;
-	private MedicationAbasteceMapper&MockObject $abastece;
+	private MedicationChildren&MockObject $children;
 	private ImportBatchMapper&MockObject $batches;
 	private ImportRowMapper&MockObject $rows;
 	private ImportService $service;
@@ -54,14 +50,12 @@ final class ImportServiceTest extends TestCase {
 		$this->categories = $this->createMock(CategoryMapper::class);
 		$this->channels = $this->createMock(ChannelMapper::class);
 		$this->medications = $this->createMock(MedicationMapper::class);
-		$this->ges = $this->createMock(MedicationGesMapper::class);
-		$this->restrictions = $this->createMock(MedicationRestrictionMapper::class);
-		$this->abastece = $this->createMock(MedicationAbasteceMapper::class);
+		$this->children = $this->createMock(MedicationChildren::class);
 		$this->batches = $this->createMock(ImportBatchMapper::class);
 		$this->rows = $this->createMock(ImportRowMapper::class);
 		$this->service = new ImportService(
 			$this->csv, $this->categories, $this->channels, $this->medications,
-			$this->ges, $this->restrictions, $this->abastece, $this->batches, $this->rows,
+			$this->children, $this->batches, $this->rows,
 		);
 
 		// The mapper mocks the transaction and the inserts run through: the
@@ -142,9 +136,7 @@ final class ImportServiceTest extends TestCase {
 	private function wireStored(Medication $medication, array $ges = [], array $restrictions = [], array $abastece = []): void {
 		$this->medications->method('findAll')->willReturn([$medication]);
 		$this->medications->method('findRetired')->willReturn($medication->getRetired() ? [$medication] : []);
-		$this->ges->method('forIds')->willReturn([(int)$medication->getId() => $ges]);
-		$this->restrictions->method('forIds')->willReturn([(int)$medication->getId() => $restrictions]);
-		$this->abastece->method('forIds')->willReturn([(int)$medication->getId() => $abastece]);
+		$this->children->method('forIds')->willReturn([(int)$medication->getId() => ['ges' => $ges, 'restricciones' => $restrictions, 'abastece' => $abastece]]);
 	}
 
 	/** A stored record a fullCells row matches cell for cell: the sí/no cells are the only ones that can move the disposition. */
@@ -249,7 +241,7 @@ final class ImportServiceTest extends TestCase {
 		// The real reader: the case is the path from a short line to the judgement.
 		$service = new ImportService(
 			new CsvReader(), $this->categories, $this->channels, $this->medications,
-			$this->ges, $this->restrictions, $this->abastece, $this->batches, $this->rows,
+			$this->children, $this->batches, $this->rows,
 		);
 
 		$doc = $service->stage(
@@ -865,7 +857,7 @@ final class ImportServiceTest extends TestCase {
 		// the refusal, not the reader's own fold.
 		$service = new ImportService(
 			new CsvReader(), $this->categories, $this->channels, $this->medications,
-			$this->ges, $this->restrictions, $this->abastece, $this->batches, $this->rows,
+			$this->children, $this->batches, $this->rows,
 		);
 
 		try {
