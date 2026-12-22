@@ -297,7 +297,7 @@ class VocabularyService {
 
 		throw new InvalidVocabularyException(sprintf(
 			'No se puede quitar «%s»: hay %d %s, incluidos los retirados. '
-			. 'Para verlos, pulsa «Ver retirados» en la lista. %s y vuelve a intentarlo.',
+			. 'Los retirados aparecen al buscarlos en la lista. %s y vuelve a intentarlo.',
 			$label,
 			$count,
 			$what,

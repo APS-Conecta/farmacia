@@ -215,7 +215,8 @@ import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import NcSelect from '@nextcloud/vue/components/NcSelect'
 import NcTextArea from '@nextcloud/vue/components/NcTextArea'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
-import { FDA_MEANINGS, FDA_OPTIONS, problemsOf } from '../payload.js'
+import { pregnancyLabel } from '../filters.js'
+import { FDA_OPTIONS, problemsOf } from '../payload.js'
 
 export default {
 	name: 'MedicationDetail',
@@ -258,7 +259,7 @@ export default {
 
 	data() {
 		return {
-			fdaOptions: FDA_OPTIONS.map((letter) => ({ id: letter, label: `${letter} · ${FDA_MEANINGS[letter]}` })),
+			fdaOptions: FDA_OPTIONS.map((letter) => ({ id: letter, label: pregnancyLabel(letter) })),
 			// The sentence beside each field the last Guardar could not send.
 			problems: {},
 			confirmingRetire: false,

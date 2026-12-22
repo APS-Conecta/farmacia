@@ -1,23 +1,49 @@
 /**
- * The arsenal filter: which medications the list shows.
+ * The list's filter: which Medicamentos it shows.
  *
- * One filter object and three lenses over one dataset. A lens is an initial
- * filter — click "Fármacos en embarazo" and the list narrows to the FDA set
- * with the search cleared. The filter records the current lens and query;
- * the retired toggle is separate because it switches between two datasets
- * entirely (live arsenal vs. recovery screen), not a third narrowing.
- *
- * Every function is pure, so a component can hand its filter around without
- * worrying who else might change it. None of it ever leaves the browser.
+ * One filter object over one dataset: the search and one choice per dropdown (ADR-0007). An empty
+ * string narrows nothing; NO_DATA lists the records without data. Every function is pure, so a
+ * component can hand its filter around without worrying who else might change it. None of it ever
+ * leaves the browser.
  */
 
-import { fold, listFor as sharedListFor, textMatches } from './aps/filters.js'
+import { fold, textMatches } from './aps/filters.js'
+import { FDA_MEANINGS } from './payload.js'
 
 export { fold }
 
-/** Nothing narrowed: the full arsenal, no search typed. */
+/** The option that lists the records without data: empty means «sin dato», not safe. */
+export const NO_DATA = '-'
+
+/** The Seguimiento dropdown's options. */
+export const SEGMENTS = { ges: 'GES', trazador: 'Trazadores' }
+
+/** What each dropdown reads in a record: the options it falls under. */
+const VALUES = {
+	category: (m) => [String(m.categoryId)],
+	segment: (m) => [...(m.ges?.length ? ['ges'] : []), ...(m.trazador ? ['trazador'] : [])],
+	channel: (m) => (m.abastece ?? []).map(String),
+	programa: (m) => m.programa ? [m.programa] : [],
+	pregnancy: (m) => [m.fdaEmbarazo || NO_DATA],
+	renal: (m) => [m.ajusteRenal ? 'yes' : NO_DATA],
+	elderly: (m) => m.riesgoColinergicoAm ? ['yes'] : [],
+}
+
+/** The safety dropdowns whose missing data is worth a notice, and how it names them. */
+const MISSING_TOPICS = { pregnancy: 'embarazo', renal: 'ajuste renal' }
+
+/** Nothing narrowed: the whole list, no search typed. */
 export function emptyFilter() {
-	return { lens: 'arsenal', query: '' }
+	return { query: '', ...Object.fromEntries(Object.keys(VALUES).map((key) => [key, ''])) }
+}
+
+/**
+ * How many dropdowns hold a choice.
+ *
+ * @param filter
+ */
+export function activeCount(filter) {
+	return Object.keys(VALUES).filter((key) => filter[key]).length
 }
 
 /**
@@ -40,67 +66,91 @@ export function matches(medication, query, categoryLabel) {
 }
 
 /**
- * The lens predicate: which medications the current lens keeps.
- *
- * - arsenal: everything
- * - embarazo: FDA set — rows where fdaEmbarazo is set (null/empty = sin dato)
- * - renal: renal-adjusted — rows where ajusteRenal is set
- *
- * @param lens
- */
-export function lensPredicate(lens) {
-	switch (lens) {
-		case 'embarazo':
-			return (m) => m.fdaEmbarazo !== null && m.fdaEmbarazo !== ''
-		case 'renal':
-			return (m) => m.ajusteRenal !== null && m.ajusteRenal !== ''
-		case 'arsenal':
-		default:
-			return () => true
-	}
-}
-
-/**
- * The one filtered set: lens predicate + search, applied in one place.
- *
- * Both narrowings live here so the list and any future counts cannot drift
- * apart — territorio's filterFeatures() doctrine, restated for a single-level
- * vocabulary.
+ * The one filtered set: every chosen dropdown and the search, applied in one place.
  *
  * @param medications
  * @param filter
  * @param categoriesById
  */
 export function filterMedications(medications, filter, categoriesById) {
-	const predicate = lensPredicate(filter.lens)
+	const chosen = Object.entries(VALUES).filter(([key]) => filter[key])
 
-	return medications.filter((m) => predicate(m)
+	return medications.filter((m) => chosen.every(([key, values]) => values(m).includes(filter[key]))
 		&& matches(m, filter.query, categoriesById.get(m.categoryId)?.label))
 }
 
 /**
- * What the list shows: the live arsenal, or the retired recovery screen.
+ * How many records each option of one dropdown lists.
  *
- * The retired list deliberately ignores the lens — it is the recovery screen,
- * and a lens is a browsing choice someone forgot they left on. The search
- * DOES reach the retired list: a query is someone saying out loud what they
- * are looking for, and ignoring it would overrule an explicit instruction.
- *
- * @param root0
- * @param root0.medications
- * @param root0.retiredMedications
- * @param root0.showRetired
- * @param root0.filter
- * @param root0.categoriesById
+ * @param medications
+ * @param key a key of the filter other than query
  */
-export function listFor({ medications, retiredMedications, showRetired, filter, categoriesById }) {
-	return sharedListFor({
-		live: medications,
-		retired: retiredMedications,
-		showRetired,
-		filterLive: (live) => filterMedications(live, filter, categoriesById),
-		matchesOf: (m) => matches(m, filter.query, categoriesById.get(m.categoryId)?.label),
-	})
+export function optionCounts(medications, key) {
+	const counts = new Map()
+	for (const value of medications.flatMap(VALUES[key])) {
+		counts.set(value, (counts.get(value) ?? 0) + 1)
+	}
+	return counts
+}
+
+/**
+ * While a level of a safety dropdown is chosen: how many Medicamentos of the other active filters
+ * have no data on it. The count is the length of the list that choosing NO_DATA opens.
+ *
+ * @param medications
+ * @param filter
+ * @param categoriesById
+ */
+export function missingData(medications, filter, categoriesById) {
+	return Object.entries(MISSING_TOPICS)
+		.filter(([key]) => filter[key] && filter[key] !== NO_DATA)
+		.map(([key, topic]) => ({
+			key,
+			topic,
+			count: filterMedications(medications, { ...filter, [key]: NO_DATA }, categoriesById).length,
+		}))
+		.filter(({ count }) => count > 0)
+}
+
+/**
+ * The retired Medicamentos a search names, listed under the results. No search, none; the
+ * dropdowns do not narrow them.
+ *
+ * @param retired
+ * @param query
+ * @param categoriesById
+ */
+export function retiredMatches(retired, query, categoriesById) {
+	return query.trim() === ''
+		? []
+		: retired.filter((m) => matches(m, query, categoriesById.get(m.categoryId)?.label))
+}
+
+/**
+ * What is being shown, in words: «Cardiovasculares + Embarazo: categoría X». Empty when nothing narrows.
+ *
+ * @param filter
+ * @param categoriesById
+ * @param channels
+ */
+export function filterWords(filter, categoriesById, channels) {
+	const { category, segment, channel, programa, pregnancy, renal, elderly, query } = filter
+
+	return [
+		category && (categoriesById.get(Number(category))?.label ?? 'Categoría: ya no existe'),
+		pregnancy && `Embarazo: ${pregnancy === NO_DATA ? 'sin dato' : `categoría ${pregnancy}`}`,
+		renal && `Ajuste renal: ${renal === NO_DATA ? 'sin dato' : 'requiere ajuste'}`,
+		elderly && 'Adulto mayor: riesgo colinérgico',
+		SEGMENTS[segment],
+		channel && (channels.find((c) => String(c.id) === channel)?.label ?? 'Abastece: ya no existe'),
+		programa,
+		query.trim() && `«${query.trim()}»`,
+	].filter(Boolean).join(' + ')
+}
+
+/** What each pregnancy option reads: the letter and its meaning. */
+export function pregnancyLabel(letter) {
+	return `${letter} · ${FDA_MEANINGS[letter]}`
 }
 
 /**
@@ -115,8 +165,8 @@ export function medicationName({ farmaco, mg, producto }) {
 	return farmaco ? [farmaco, mg].filter(Boolean).join(' ') : producto
 }
 
-// Worst first; its place in this string is what the Embarazo column sorts by.
-const FDA_WORST_FIRST = 'XDCBA'
+// Worst first; its place in this string is what the Embarazo column sorts by, and the options' order.
+export const FDA_WORST_FIRST = 'XDCBA'
 
 /** What each sortable column compares. An empty string means no data. */
 const SORT_VALUES = {

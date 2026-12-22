@@ -20,6 +20,10 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
   Observaciones labelled «Comentarios», and a question before unsaved changes are lost. «Retirar» takes two presses
   and offers «Deshacer» (#197).
 - The search, in the app and through `?search=`, also finds by código, indication and Programa (#195).
+- A top banner replaces the lentes: one dropdown each for Categoría, Seguimiento, Abastece, Programa, Embarazo, Ajuste
+  renal (ERC) and Adulto mayor, each option with its count, a line that says in words what is shown, and a notice that
+  counts the records without pregnancy or renal data. «Ver retirados» goes: an editor's search lists the retired
+  Medicamentos under the results (ADR-0007, #196).
 
 ## [0.14.2] - 2026-12-19
 

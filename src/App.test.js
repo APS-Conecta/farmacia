@@ -25,8 +25,7 @@ vi.mock('@nextcloud/router', async (importOriginal) => ({
 	generateUrl: (path) => path,
 }))
 
-// Amoxicilina carries an FDA category, Losartán does not: the embarazo
-// Lente narrows the arsenal to the row that has one (#73).
+// Amoxicilina carries an FDA category, Losartán does not, so «Embarazo» tells them apart.
 const A = { id: 1, codigo: 'F-001', producto: 'Amoxicilina', categoryId: 1, fdaEmbarazo: 'C', retired: false }
 const B = { id: 2, codigo: 'F-002', producto: 'Losartán', categoryId: 1, fdaEmbarazo: null, retired: false }
 const C = { id: 3, codigo: 'F-003', producto: 'Clorfenamina', categoryId: 1, retired: true }
@@ -101,6 +100,12 @@ function button(text) {
 
 async function click(text) {
 	await button(text).trigger('click')
+}
+
+/** The way to a retired Medicamento: a search that names it. */
+async function openRetired(producto) {
+	await type({ Buscar: producto })
+	await click('Ver ficha')
 }
 
 async function closeSidebar() {
@@ -291,20 +296,19 @@ describe('a Retirar in flight holds the sidebar on its record (#40)', () => {
 		await request.resolve({ ...A, retired: true })
 
 		expect(sidebarName()).toBeNull()
-		await click('Ver retirados')
-		expect(rowNames()).toContain('Amoxicilina')
+		await type({ Buscar: 'amoxi' })
+		expect(wrapper.text()).toContain('Amoxicilina está retirado.')
 	})
 })
 
 describe('a Restaurar in flight holds the sidebar on its record (#40)', () => {
 	it('lands the restored record in the sidebar it was sent from', async () => {
-		await click('Ver retirados')
-		await select('Clorfenamina')
+		await openRetired('Clorfenamina')
 		const request = hold('post')
 		await click('Restaurar')
 
 		expect(button('Restaurar').attributes('disabled')).toBeDefined()
-		await click('Ver activos')
+		await type({ Buscar: '' })
 		await select('Losartán')
 		expect(sidebarName()).toBe('Clorfenamina')
 
@@ -833,28 +837,28 @@ describe('a late Revisar answer lands only in the dialog that asked (#72)', () =
 })
 
 const KEPT = 'farmacia.view'
-const DEFAULTS = { lens: 'arsenal', query: '', showRetired: false, active: ['Arsenal Farmacológico'] }
+const DEFAULTS = { query: '', category: '', segment: '', channel: '', programa: '', pregnancy: '', renal: '', elderly: '' }
 function fails(name) {
 	return () => {
 		throw new window.DOMException(name, name)
 	}
 }
 
-function navItems() {
-	return wrapper.findAllComponents({ name: 'NcAppNavigationItem' })
+/** The dropdown of the banner with this label. */
+function dropdown(label) {
+	return wrapper.findAllComponents(NcSelect).find((select) => select.props('inputLabel') === label)
 }
 
-/** Picks a lente the way a person does: its navigation entry's link. */
-async function pickLens(name) {
-	const item = navItems().find((candidate) => candidate.props('name') === name)
-	await item.get('.app-navigation-entry-link').trigger('click')
+/** Chooses an option of a dropdown as NcSelect reports it, by the option's text. */
+async function choose(label, text) {
+	const option = dropdown(label).props('options').find((candidate) => candidate.label.startsWith(`${text} (`))
+	dropdown(label).vm.$emit('update:modelValue', option)
+	await nextTick()
 }
 
-/** What the person sees: the list's lente, search and Ver retirados, and the highlighted lente. */
+/** What the person sees: the search and the chosen dropdowns. */
 function view() {
-	const { filter, showRetired } = wrapper.getComponent(MedicationList).props()
-	const active = navItems().filter((item) => item.props('active')).map((item) => item.props('name'))
-	return { ...filter, showRetired, active }
+	return { ...wrapper.getComponent(MedicationList).props('filter') }
 }
 
 /** The page the focus-reload loads: the app root mounted again. */
@@ -884,16 +888,14 @@ describe('the focus-reload keeps the view (#42)', () => {
 		vi.unstubAllGlobals()
 	})
 
-	it('keeps the lente, search and Ver retirados across the focus-reload, once', async () => {
-		await pickLens('Fármacos en embarazo')
-		wrapper.getComponent(MedicationList).vm.$emit('update:query', 'amoxi')
-		wrapper.getComponent(MedicationList).vm.$emit('update:showRetired', true)
+	it('keeps the filters and search across the focus-reload, once', async () => {
+		await choose('Embarazo', 'C · Riesgo no descartado')
+		await type({ Buscar: 'amoxi' })
 		returnToWindow()
 		expect(reload).toHaveBeenCalledTimes(1)
 
 		await remount()
-		expect(view()).toMatchObject({ lens: 'embarazo', query: 'amoxi', showRetired: true })
-		expect(view().active).toEqual([])
+		expect(view()).toEqual({ ...DEFAULTS, pregnancy: 'C', query: 'amoxi' })
 		await remount()
 		expect(view()).toEqual(DEFAULTS)
 	})
@@ -903,9 +905,8 @@ describe('the focus-reload keeps the view (#42)', () => {
 		['nothing kept', () => {}],
 		['accessor throws', () => vi.spyOn(window, 'sessionStorage', 'get').mockImplementation(fails('SecurityError'))],
 		['malformed', keep('{')],
-		['unknown lens', keep('{"lens":"pediatria","query":"x","showRetired":true}')],
-		['query not a string', keep('{"lens":"renal","query":5,"showRetired":true}')],
-		['showRetired not a boolean', keep('{"lens":"renal","query":"x","showRetired":"yes"}')],
+		['a view from before the dropdowns', keep('{"lens":"renal","query":"x","showRetired":true}')],
+		['a choice that is not a string', keep(JSON.stringify({ ...DEFAULTS, renal: 5 }))],
 	])('mounts the defaults and throws nothing: %s', async (_, arrange) => {
 		const blocked = arrange()
 		await remount()
@@ -947,11 +948,10 @@ describe('the import reloads keep the view (#94)', () => {
 		vi.unstubAllGlobals()
 	})
 
-	/** The view each reload below owes the next mount: a lente, a search and Ver retirados. */
+	/** The view each reload below owes the next mount: a filter and a search. */
 	async function pickTheView() {
-		await pickLens('Fármacos en embarazo')
-		wrapper.getComponent(MedicationList).vm.$emit('update:query', 'amoxi')
-		wrapper.getComponent(MedicationList).vm.$emit('update:showRetired', true)
+		await choose('Embarazo', 'C · Riesgo no descartado')
+		await type({ Buscar: 'amoxi' })
 	}
 
 	/** Each import reload, driven the way a person drives it. */
@@ -976,14 +976,14 @@ describe('the import reloads keep the view (#94)', () => {
 		}],
 	]
 
-	it.each(importReloads)('keeps the lente, search and Ver retirados across %s', async (_, drive) => {
+	it.each(importReloads)('keeps the filters and search across %s', async (_, drive) => {
 		await pickTheView()
 		await openImport()
 		await drive()
 
 		expect(reload).toHaveBeenCalledTimes(1)
 		await remount()
-		expect(view()).toMatchObject({ lens: 'embarazo', query: 'amoxi', showRetired: true })
+		expect(view()).toEqual({ ...DEFAULTS, pregnancy: 'C', query: 'amoxi' })
 	})
 
 	it.each(importReloads)('still reloads when the storage save throws: %s', async (_, drive) => {
@@ -1023,27 +1023,99 @@ describe('the import reloads keep the view (#94)', () => {
 	})
 })
 
-describe('the lente highlight over the retired screen (#73)', () => {
-	it('no lente is highlighted while Ver retirados is on; both come back with Ver activos', async () => {
-		await pickLens('Fármacos en embarazo')
-		expect(view()).toEqual({ lens: 'embarazo', query: '', showRetired: false, active: ['Fármacos en embarazo'] })
-		expect(rowNames()).toEqual(['Amoxicilina'])
+describe('the filter banner (#196)', () => {
+	const summary = () => [...wrapper.get('.medication-list__summary').element.children].map((child) => child.textContent.trim()).join(' ')
+	const active = () => wrapper.findAll('.filter-banner__dropdown--active').length
 
-		await click('Ver retirados')
-		expect(view()).toEqual({ lens: 'embarazo', query: '', showRetired: true, active: [] })
-		expect(rowNames()).toEqual(['Clorfenamina'])
+	it('lists by the chosen dropdowns, says so in words and clears them', async () => {
+		expect(summary()).toBe('2 medicamentos')
+		expect(dropdown('Embarazo').props('options').map((option) => option.label)).toEqual([
+			'X · Contraindicado (0)',
+			'D · Riesgo demostrado (0)',
+			'C · Riesgo no descartado (1)',
+			'B · Sin riesgo en animales (0)',
+			'A · Sin riesgo en estudios (0)',
+			'Sin dato (1)',
+		])
 
-		await click('Ver activos')
-		expect(view()).toEqual({ lens: 'embarazo', query: '', showRetired: false, active: ['Fármacos en embarazo'] })
+		await choose('Categoría', 'Otros')
+		await choose('Embarazo', 'C · Riesgo no descartado')
+
 		expect(rowNames()).toEqual(['Amoxicilina'])
+		expect(summary()).toContain('1 medicamento de 2: Otros + Embarazo: categoría C')
+		expect(active()).toBe(2)
+
+		await click('Limpiar filtros')
+
+		expect(rowNames()).toEqual(['Amoxicilina', 'Losartán'])
+		expect(active()).toBe(0)
 	})
 
-	it('picking a lente while Ver retirados is on returns to the active list, highlighted', async () => {
-		await pickLens('Fármacos en embarazo')
-		await click('Ver retirados')
-		await pickLens('Arsenal Farmacológico')
-		expect(view()).toEqual(DEFAULTS)
+	it('counts the records without data, and lists them on a press', async () => {
+		await choose('Embarazo', 'C · Riesgo no descartado')
+		await click('1 sin dato de embarazo: revísalos aparte')
+
+		expect(rowNames()).toEqual(['Losartán'])
+		expect(summary()).toContain('Embarazo: sin dato')
+		expect(wrapper.find('.medication-list__missing').exists()).toBe(false)
+	})
+
+	it('keeps a chosen Programa in its dropdown after the last record leaves it', async () => {
+		wrapper.unmount()
+		window.sessionStorage.setItem(KEPT, JSON.stringify({ ...DEFAULTS, programa: 'Salud mental' }))
+		wrapper = mount(App)
+
+		expect(dropdown('Programa').props('modelValue').label).toBe('Salud mental (0)')
+	})
+
+	it('says a chosen Categoría that left its vocabulary, and clears it', async () => {
+		wrapper.unmount()
+		window.sessionStorage.setItem(KEPT, JSON.stringify({ ...DEFAULTS, category: '99' }))
+		wrapper = mount(App)
+
+		expect(summary()).toContain('0 medicamentos de 2: Categoría: ya no existe')
+		expect(wrapper.text()).toContain('Nada coincide con lo que buscas')
+		expect(wrapper.text()).not.toContain('Todavía no hay medicamentos')
+
+		await click('Limpiar filtros')
+
 		expect(rowNames()).toEqual(['Amoxicilina', 'Losartán'])
+	})
+
+	it('says nothing matched when the choices list nothing', async () => {
+		await choose('Adulto mayor', 'Riesgo colinérgico')
+
+		expect(wrapper.text()).toContain('Nada coincide con lo que buscas')
+	})
+
+	it('shows a retired Medicamento only under a search that matches it, and opens its ficha', async () => {
+		expect(wrapper.text()).not.toContain('Clorfenamina')
+		await type({ Buscar: 'losar' })
+		expect(wrapper.text()).not.toContain('Clorfenamina')
+
+		await type({ Buscar: 'clorfe' })
+		expect(wrapper.text()).toContain('Clorfenamina está retirado.')
+		expect(rowNames()).toEqual([])
+		await click('Ver ficha')
+
+		expect(sidebarName()).toBe('Clorfenamina')
+		expect(button('Restaurar')).toBeDefined()
+	})
+
+	it('folds the dropdowns behind «Filtros» on a phone, which says how many are chosen', async () => {
+		const width = window.innerWidth
+		wrapper.unmount()
+		window.innerWidth = 400
+		wrapper = mount(App, { attachTo: document.body })
+		window.innerWidth = width
+		const shown = () => dropdown('Categoría').isVisible()
+
+		expect(shown()).toBe(false)
+		await click('Filtros')
+		expect(shown()).toBe(true)
+		await choose('Categoría', 'Otros')
+		await click('Filtros (1)')
+		expect(shown()).toBe(false)
 	})
 })
 
@@ -1293,17 +1365,15 @@ describe('App, for a person who does not edit', () => {
 
 	it('shows no write or export action', () => {
 		expect(rowNames()).toEqual(['Amoxicilina', 'Losartán'])
-		for (const text of ['Importar planilla', 'Exportar planilla', 'Agregar medicamento', 'Categorías', 'Abastece', 'Ver retirados']) {
+		for (const text of ['Importar planilla', 'Exportar planilla', 'Agregar medicamento', 'Categorías', 'Abastece']) {
 			expect(button(text)).toBeUndefined()
 		}
 	})
 
-	it('ignores a kept retired view', () => {
-		wrapper.unmount()
-		window.sessionStorage.setItem('farmacia.view', JSON.stringify({ lens: 'arsenal', query: '', showRetired: true }))
-		wrapper = mount(App)
+	it('lists no retired Medicamento, whatever the search', async () => {
+		await type({ Buscar: 'clorfe' })
 
-		expect(rowNames()).toEqual(['Amoxicilina', 'Losartán'])
+		expect(wrapper.text()).not.toContain('está retirado')
 	})
 
 	it('shows the failure card when the page does not say who is viewing', () => {
@@ -1436,7 +1506,7 @@ describe('the Medicamentos table (#194)', () => {
 		expect(wrapper.find('table').classes()).toContain('medication-list__table--cards')
 	})
 
-	it('marks X apart from D, leaves the other categories unmarked, and tags a retired row', async () => {
+	it('marks X apart from D and leaves the other categories unmarked', async () => {
 		show()
 		const tag = () => wrapper.findAll('tbody tr')[1].findAll('td')[2].find('.medication-list__tag').classes()
 		expect(tag()).toContain('medication-list__tag--error')
@@ -1447,10 +1517,6 @@ describe('the Medicamentos table (#194)', () => {
 			wrapper = mount(App)
 			expect(tag()).toEqual(classes)
 		}
-
-		expect(wrapper.text()).not.toContain('Retirado')
-		await click('Ver retirados')
-		expect(cells(0)[0]).toContain('Retirado')
 	})
 
 	it('finds a Medicamento by its indication, código or Programa from «Buscar»', async () => {
@@ -1615,8 +1681,7 @@ describe('the panel opens to read, and one form serves adding and editing (#197)
 			await click('Retirar')
 		}],
 		['Restaurar', 'post', async () => {
-			await click('Ver retirados')
-			await select('Clorfenamina')
+			await openRetired('Clorfenamina')
 		}],
 	])('keeps the ficha and says why when %s is refused', async (text, verb, open) => {
 		await open()
