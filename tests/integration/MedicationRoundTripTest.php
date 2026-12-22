@@ -67,6 +67,19 @@ final class MedicationRoundTripTest extends IntegrationTestCase {
 		self::assertTrue($payload['trazador']);
 	}
 
+	/** The Trazadores page sends the mark alone (#201). */
+	public function testTheTrazadorMarkAloneChangesNothingElse(): void {
+		$id = $this->medication('F-103', ['farmaco' => 'Sertralina', 'mg' => '50', 'ges' => [1, 17], 'restricciones' => ['Solo con receta']]);
+		$before = $this->service->read($id);
+
+		foreach ([true, false] as $mark) {
+			$after = $this->service->update($id, ['trazador' => $mark]);
+			self::assertSame($mark, $after['trazador']);
+			$unchanged = ['trazador' => 0, 'updatedAt' => 0, 'updatedBy' => 0];
+			self::assertSame(array_diff_key($before, $unchanged), array_diff_key($after, $unchanged));
+		}
+	}
+
 	/** @return array<string, array{mixed, bool}> */
 	public static function flagSpellings(): array {
 		return [
