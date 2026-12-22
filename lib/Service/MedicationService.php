@@ -290,6 +290,11 @@ class MedicationService {
 			$medication->setUnit(null);
 		}
 
+		// A value that carries its unit never gets a second one.
+		if (array_key_exists('unit', $input) && $medication->getMg() !== null && $medication->getUnit() !== null) {
+			$medication->setMg(self::valueBeside($medication->getMg(), $medication->getUnit()));
+		}
+
 		// A write that names neither leaves a record without its unit as it is.
 		if (!$fromPlanilla && (array_key_exists('mg', $input) || array_key_exists('unit', $input))) {
 			$mg = $medication->getMg();
@@ -384,6 +389,20 @@ class MedicationService {
 		$offered = array_merge(...array_values(json_decode((string)file_get_contents(__DIR__ . '/../units.json'), true)));
 
 		return in_array($unit, $offered, true) ? [$parts[1], $unit] : [$cell, null];
+	}
+
+	/**
+	 * The value to store beside a unit: without the known unit it carries, when that is the same one.
+	 *
+	 * @throws InvalidMedicationException when the value carries another unit, or a lone «U»
+	 */
+	public static function valueBeside(string $mg, string $unit): string {
+		[$value, $carried] = self::splitUnit($mg);
+		if ($carried !== null && $carried !== $unit) {
+			throw new InvalidMedicationException(sprintf('La concentración «%s» ya trae la unidad «%s» y no se le puede poner «%s».', $mg, $carried, $unit));
+		}
+
+		return $value;
 	}
 
 	private function fda(mixed $value): ?string {

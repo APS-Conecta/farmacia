@@ -7,6 +7,7 @@ declare(strict_types=1);
 
 namespace OCA\Farmacia\Tests\Integration;
 
+use OCA\Farmacia\Db\MedicationMapper;
 use OCA\Farmacia\Exception\InvalidMedicationException;
 use OCA\Farmacia\Service\ApplyService;
 use OCA\Farmacia\Service\MedicationService;
@@ -125,6 +126,80 @@ final class UnitTest extends IntegrationTestCase {
 		self::assertSame('mg', $after['unit']);
 		$changes = array_flip(['unit', 'updatedAt', 'updatedBy']);
 		self::assertSame(array_diff_key($before, $changes), array_diff_key($after, $changes));
+	}
+
+	/** @return array<string, array{array<string, string>}> what «Falta la unidad», the form and OCS send */
+	public static function writesOfTheUnitAlreadyCarried(): array {
+		return [
+			'the unit alone' => [['unit' => 'mg']],
+			'value and unit' => [['mg' => '500 mg', 'unit' => 'mg']],
+		];
+	}
+
+	/** @dataProvider writesOfTheUnitAlreadyCarried */
+	public function testAUnitTheValueAlreadyCarriesIsStoredOnce(array $input): void {
+		$id = $this->withoutUnit('UN-ONCE', '500 mg');
+
+		$after = $this->medications->update($id, $input);
+
+		self::assertSame(['500', 'mg'], [$after['mg'], $after['unit']]);
+	}
+
+	public function testACreateThatRepeatsTheUnitStoresItOnce(): void {
+		$after = $this->medications->read($this->medication('UN-NEW', ['mg' => '100 µg', 'unit' => 'mcg']));
+
+		self::assertSame(['100', 'mcg'], [$after['mg'], $after['unit']]);
+	}
+
+	/** @dataProvider writesOfTheUnitAlreadyCarried */
+	public function testAnotherUnitThanTheValueCarriesIsRefused(array $input): void {
+		$id = $this->withoutUnit('UN-TWO', '500 mg');
+
+		$this->assertRefused('La concentración «500 mg» ya trae la unidad «mg» y no se le puede poner «mcg».', fn () => $this->medications->update($id, ['unit' => 'mcg'] + $input));
+
+		self::assertSame(['500 mg', null], [$this->medications->read($id)['mg'], $this->medications->read($id)['unit']]);
+	}
+
+	public function testAValueWithoutAKnownUnitTakesTheUnitAsGiven(): void {
+		$id = $this->withoutUnit('UN-RATIO', '10 mg/2 mL');
+
+		$after = $this->medications->update($id, ['unit' => 'mg']);
+
+		self::assertSame(['10 mg/2 mL', 'mg'], [$after['mg'], $after['unit']]);
+	}
+
+	public function testAPlanillaUnitOverAValueThatCarriesItAndItsUndo(): void {
+		$this->withoutUnit('UN-COL', '500 mg');
+		$apply = Server::get(ApplyService::class);
+		$doc = $this->stage("Código;Unidad\nUN-COL;mg\n");
+
+		$apply->apply((int)$doc['batch']['id']);
+		$stored = $this->stored('UN-COL');
+		self::assertSame(['500', 'mg'], [$stored['mg'], $stored['unit']]);
+
+		$this->createdBatches[] = (int)$apply->revert((int)$doc['batch']['id'], 'test')['id'];
+		$stored = $this->stored('UN-COL');
+		self::assertSame(['500 mg', null], [$stored['mg'], $stored['unit']]);
+	}
+
+	public function testAPlanillaUnitOtherThanTheValuesIsAProblemRow(): void {
+		$this->withoutUnit('UN-COL', '500 mg');
+
+		$row = $this->stage("Código;Unidad\nUN-COL;mcg\n")['rows'][0];
+
+		self::assertSame(['unsupported', 'invalid', 'La concentración «500 mg» ya trae la unidad «mg» y no se le puede poner «mcg».'], [$row['disposition'], $row['status'], $row['notes']]);
+	}
+
+	/** A record that was given a second unit before the rule: its row is a problem row, not a refused Lote. */
+	public function testARowRepeatingTwoStoredUnitsIsAProblemRow(): void {
+		$mapper = Server::get(MedicationMapper::class);
+		$medication = $mapper->find($this->withoutUnit('UN-DOUBLE', '500 mg'));
+		$medication->setUnit('mcg');
+		$mapper->update($medication);
+
+		$row = $this->stage("Código;Mg;Unidad;Programa\nUN-DOUBLE;500 mg;mcg;Cardiovascular\n")['rows'][0];
+
+		self::assertSame(['invalid', 'La concentración «500 mg» ya trae la unidad «mg» y no se le puede poner «mcg».'], [$row['status'], $row['notes']]);
 	}
 
 	public function testUndoingALoteRestoresARecordThatHadNoUnit(): void {
