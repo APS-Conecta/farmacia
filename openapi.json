@@ -117,7 +117,7 @@
                 ],
                 "responses": {
                     "200": {
-                        "description": "The arsenal — every medication's full payload, children attached (the served 22 keys: Medication::toClient()'s 19 + ges/restricciones/abastece)",
+                        "description": "The arsenal — every medication's full payload, children attached (the served 23 keys: Medication::toClient()'s 20 + ges/restricciones/abastece)",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -160,6 +160,7 @@
                                                             "retired",
                                                             "updatedAt",
                                                             "updatedBy",
+                                                            "unavailableSince",
                                                             "ges",
                                                             "restricciones",
                                                             "abastece"
@@ -233,6 +234,10 @@
                                                                 "nullable": true
                                                             },
                                                             "updatedBy": {
+                                                                "type": "string",
+                                                                "nullable": true
+                                                            },
+                                                            "unavailableSince": {
                                                                 "type": "string",
                                                                 "nullable": true
                                                             },
@@ -308,6 +313,7 @@
                                                             "retired",
                                                             "updatedAt",
                                                             "updatedBy",
+                                                            "unavailableSince",
                                                             "ges",
                                                             "restricciones",
                                                             "abastece"
@@ -381,6 +387,10 @@
                                                                 "nullable": true
                                                             },
                                                             "updatedBy": {
+                                                                "type": "string",
+                                                                "nullable": true
+                                                            },
+                                                            "unavailableSince": {
                                                                 "type": "string",
                                                                 "nullable": true
                                                             },
@@ -456,6 +466,7 @@
                                                             "retired",
                                                             "updatedAt",
                                                             "updatedBy",
+                                                            "unavailableSince",
                                                             "ges",
                                                             "restricciones",
                                                             "abastece"
@@ -529,6 +540,10 @@
                                                                 "nullable": true
                                                             },
                                                             "updatedBy": {
+                                                                "type": "string",
+                                                                "nullable": true
+                                                            },
+                                                            "unavailableSince": {
                                                                 "type": "string",
                                                                 "nullable": true
                                                             },

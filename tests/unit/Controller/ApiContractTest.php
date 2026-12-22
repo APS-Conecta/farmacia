@@ -25,7 +25,7 @@ final class ApiContractTest extends TestCase {
 		'id', 'codigo', 'producto', 'farmaco', 'mg', 'presentacion', 'programa',
 		'trazador', 'indicacion', 'dosificacion', 'precauciones', 'observaciones',
 		'riesgoColinergicoAm', 'fdaEmbarazo', 'ajusteRenal', 'categoryId',
-		'retired', 'updatedAt', 'updatedBy',
+		'retired', 'updatedAt', 'updatedBy', 'unavailableSince',
 		// MedicationService::withChildren()/payloadOf() attach the three
 		// child lists onto toClient()'s row.
 		'ges', 'restricciones', 'abastece',

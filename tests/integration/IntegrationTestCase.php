@@ -6,6 +6,8 @@ declare(strict_types=1);
 
 namespace OCA\Farmacia\Tests\Integration;
 
+use OC\DB\Connection;
+use OC\DB\MigrationService;
 use OCA\Farmacia\Db\CategoryMapper;
 use OCA\Farmacia\Service\ImportService;
 use OCA\Farmacia\Service\MedicationService;
@@ -185,6 +187,17 @@ abstract class IntegrationTestCase extends TestCase {
 		$this->created[] = $id;
 
 		return $id;
+	}
+
+	/** An upgrade runs the step alone, on a table that lacks the column; a second run finds it and changes nothing. */
+	protected function upgradeColumn(string $column, string $step): void {
+		$connection = Server::get(Connection::class);
+		$table = $connection->getPrefix() . 'farmacia_medication';
+		$connection->executeStatement("ALTER TABLE $table DROP COLUMN IF EXISTS $column");
+
+		$migrations = new MigrationService('farmacia', $connection);
+		$migrations->executeStep($step);
+		$migrations->executeStep($step);
 	}
 
 	/**

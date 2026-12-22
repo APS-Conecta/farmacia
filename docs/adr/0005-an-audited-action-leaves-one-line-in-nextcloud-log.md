@@ -17,7 +17,7 @@ record.
 
 **Each audited action writes one `HIPAA_AUDIT` line to `nextcloud.log`.**
 
-- Sidebar create, update, retire and restore (`MedicationController`), OCS create, update and
+- Sidebar create, update, retire, restore and the «Sin disponibilidad» mark (`MedicationController`), OCS create, update and
   single-medication read (`ApiController`), and import apply and revert (`ImportController`) each
   write one line through `AuditLog`, which writes it through the app's `Psr\Log\LoggerInterface`
   at `warning`: the lowest level an instance at the default `loglevel` 2 keeps.

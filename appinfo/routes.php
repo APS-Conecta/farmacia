@@ -26,6 +26,10 @@ return [
 			'requirements' => ['id' => '\d+']],
 		['name' => 'medication#restore', 'url' => '/medications/{id}/restore', 'verb' => 'POST',
 			'requirements' => ['id' => '\d+']],
+		['name' => 'medication#markUnavailable', 'url' => '/medications/{id}/unavailable', 'verb' => 'POST',
+			'requirements' => ['id' => '\d+']],
+		['name' => 'medication#markAvailable', 'url' => '/medications/{id}/unavailable', 'verb' => 'DELETE',
+			'requirements' => ['id' => '\d+']],
 
 		// The vocabulary is the clinic's own data the moment the seed lands
 		// (EnsureSeedData's words), and removing a word in use is refused.

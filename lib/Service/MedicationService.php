@@ -134,11 +134,7 @@ class MedicationService {
 
 	/** @param array<string, mixed> $input */
 	public function update(int $id, array $input): array {
-		$medication = $this->medications->find($id);
-
-		if ($medication->getRetired()) {
-			throw new InvalidMedicationException('El registro está retirado. Restáuralo antes de editarlo.');
-		}
+		$medication = $this->findActive($id);
 
 		$before = $medication->comparable();
 		$childrenBefore = $this->children->for((int)$medication->getId());
@@ -202,6 +198,28 @@ class MedicationService {
 		}
 
 		return $this->payloadOf($this->medications->restore($medication));
+	}
+
+	/** «Sin disponibilidad» on or off. A record already marked keeps the date it began. */
+	public function setUnavailable(int $id, bool $unavailable): array {
+		$medication = $this->findActive($id);
+
+		if ($unavailable !== ($medication->getUnavailableSince() !== null)) {
+			$medication->setUnavailableSince($unavailable ? new \DateTime() : null);
+			$this->medications->update($medication);
+		}
+
+		return $this->payloadOf($medication);
+	}
+
+	/** The record an edit may change: a retired one is restored first. */
+	private function findActive(int $id): Medication {
+		$medication = $this->medications->find($id);
+		if ($medication->getRetired()) {
+			throw new InvalidMedicationException('El registro está retirado. Restáuralo antes de editarlo.');
+		}
+
+		return $medication;
 	}
 
 	private function apply(Medication $medication, array $input, bool $whole): Medication {

@@ -41,6 +41,8 @@ final class MedicationControllerTest extends TestCase {
 			'update' => ['UPDATE_MEDICATION', 'update', 'update', [7]],
 			'retire' => ['RETIRE_MEDICATION', 'destroy', 'retire', [7]],
 			'restore' => ['RESTORE_MEDICATION', 'restore', 'restore', [7]],
+			'mark unavailable' => ['MARK_UNAVAILABLE_MEDICATION', 'markUnavailable', 'setUnavailable', [7]],
+			'mark available' => ['MARK_AVAILABLE_MEDICATION', 'markAvailable', 'setUnavailable', [7]],
 		];
 	}
 

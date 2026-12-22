@@ -130,6 +130,7 @@
 					@cancel="cancelEdit"
 					@retire="retire"
 					@restore="restore"
+					@availability="setUnavailable"
 					@discard="discardChanges"
 					@keep="pending = null" />
 			</NcAppSidebar>
@@ -292,7 +293,8 @@ export default {
 			// The Medicamento just retired, while its «Deshacer» is offered.
 			retiredNotice: null,
 			// One write at a time; the sidebar stays on its record while it
-			// flies. The write in flight ('save', 'retire' or 'restore'), null
+			// flies. The write in flight ('save', 'retire', 'restore' or
+			// 'availability'), null
 			// when none is (#97).
 			writing: null,
 			error: '',
@@ -604,9 +606,9 @@ export default {
 		},
 
 		/**
-		 * Guardar, Retirar, Restaurar and Deshacer: one write at a time. While it
-		 * flies, leave() refuses, so the answer lands on the record it was sent
-		 * for. Unlike the import dialog's never-disabled Cerrar (decideRow), the
+		 * Guardar, Retirar, Restaurar, Deshacer and the «Sin disponibilidad» mark:
+		 * one write at a time. While it flies, leave() refuses, so the answer
+		 * lands on the record it was sent for. Unlike the import dialog's never-disabled Cerrar (decideRow), the
 		 * sidebar is held: a refused Guardar must stay on the form that holds its
 		 * typed edits.
 		 *
@@ -688,6 +690,24 @@ export default {
 
 		async restore() {
 			const data = await this.restoreMedication(this.draft.id)
+			if (data !== null) {
+				this.show(draftFrom(data))
+			}
+		},
+
+		/**
+		 * «Marcar sin disponibilidad» and «Marcar disponible».
+		 *
+		 * @param unavailable
+		 */
+		async setUnavailable(unavailable) {
+			const url = generateUrl(`/apps/farmacia/medications/${this.draft.id}/unavailable`)
+			const data = await this.writeMedication({
+				request: () => unavailable ? axios.post(url) : axios.delete(url),
+				label: 'could not set the availability',
+				fallback: 'No se pudo cambiar la disponibilidad. Revisa la conexión e inténtalo de nuevo.',
+				kind: 'availability',
+			})
 			if (data !== null) {
 				this.show(draftFrom(data))
 			}

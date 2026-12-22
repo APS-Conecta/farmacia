@@ -142,11 +142,12 @@ describe('payload', () => {
 		expect(sent.restricciones).toEqual(['Con receta, retenida'])
 	})
 
-	it('never sends id, key, updatedAt, updatedBy or retired', () => {
+	it('never sends id, key, updatedAt, updatedBy, unavailableSince or retired', () => {
 		const sent = payload(draftFrom({
 			id: 9,
 			retired: true,
 			updatedAt: '2026-09-18 10:00:00',
+			unavailableSince: '2026-12-20 10:00:00',
 			codigo: 'F-009',
 			producto: 'P',
 		}))
@@ -155,6 +156,7 @@ describe('payload', () => {
 		expect(sent).not.toHaveProperty('key')
 		expect(sent).not.toHaveProperty('updatedAt')
 		expect(sent).not.toHaveProperty('updatedBy')
+		expect(sent).not.toHaveProperty('unavailableSince')
 		expect(sent).not.toHaveProperty('retired')
 	})
 })
