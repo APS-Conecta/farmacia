@@ -9,6 +9,8 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- The «Tabla»/«Tarjetas» choice and the sort of the Medicamentos list survive the app's own reload, as the search and
+  the filters do (#244).
 - The Planilla carries «Unidad» beside «Mg», and the import splits a known unit out of «Mg» («500 mg»). A value that
   changes with no unit drops the stored one. The import also reads the heading «Comentarios» as «Observaciones»
   (#203).

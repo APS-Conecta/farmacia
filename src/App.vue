@@ -110,12 +110,14 @@
 				<!-- Hidden, not removed: a visit to a page keeps the sort and the view. -->
 				<MedicationList
 					v-show="vocabulary === null"
+					ref="list"
 					:medications="medications"
 					:retiredMedications="retired"
 					:categories="categories"
 					:abastece="abastece"
 					:filter="filter"
 					:canEdit="canEdit"
+					:kept="kept"
 					@update:filter="filter = $event"
 					@select="openDraft"
 					@manageTrazadores="openPage('trazadores')" />
@@ -244,20 +246,21 @@ function readState(key) {
 }
 
 /**
- * The kept filters of every app reload (#42, #94): keepView writes this
- * tab's search and dropdown choices just before each reload the app root
- * makes; takeView reads and removes them on the next mount, so they are used
- * once. A storage failure means the default view, never an error.
+ * The kept view of every app reload (#42, #94, #244): keepView writes this
+ * tab's search, dropdown choices, list sort and «Tarjetas» choice just before
+ * each reload the app root makes; takeView reads and removes them on the next
+ * mount, so they are used once. A storage failure means the default view, never an error.
  */
 const VIEW_KEY = 'farmacia.view'
 
 /**
  *
  * @param filter
+ * @param list the MedicationList, absent when the app never showed it
  */
-function keepView(filter) {
+function keepView(filter, list) {
 	try {
-		window.sessionStorage.setItem(VIEW_KEY, JSON.stringify(filter))
+		window.sessionStorage.setItem(VIEW_KEY, JSON.stringify({ ...filter, sort: list?.sort, cards: list?.cardsChosen }))
 	} catch {
 		// No storage: the reload still runs, on the default view.
 	}
@@ -268,17 +271,18 @@ function keepView(filter) {
  */
 function takeView() {
 	const filter = emptyFilter()
+	let kept = {}
 	try {
 		const raw = window.sessionStorage.getItem(VIEW_KEY)
 		window.sessionStorage.removeItem(VIEW_KEY)
-		const kept = JSON.parse(raw) ?? {}
+		kept = JSON.parse(raw) ?? {}
 		if (Object.keys(filter).every((key) => typeof kept[key] === 'string')) {
-			return Object.fromEntries(Object.keys(filter).map((key) => [key, kept[key]]))
+			return { filter: Object.fromEntries(Object.keys(filter).map((key) => [key, kept[key]])), kept }
 		}
 	} catch {
 		// Blocked or throwing storage, or a malformed value: the defaults.
 	}
-	return filter
+	return { filter, kept }
 }
 
 export default {
@@ -311,6 +315,7 @@ export default {
 	},
 
 	data() {
+		const { filter, kept } = takeView()
 		return {
 			// Whether this account edits; the server refuses the rest anyway.
 			canEdit: readState('edits'),
@@ -318,7 +323,9 @@ export default {
 			retired: readState('retired'),
 			categories: readState('categories'),
 			abastece: readState('abastece'),
-			filter: takeView(),
+			filter,
+			// The list's sort and «Tarjetas» choice before the reload; the list checks them.
+			kept,
 			// The draft IS the selection: one sidebar, one record, no
 			// selectedId to keep in step with it.
 			draft: null,
@@ -1079,7 +1086,7 @@ export default {
 		 * next mount first (keepView); a failed save never blocks it.
 		 */
 		reloadKeepingView() {
-			keepView(this.filter)
+			keepView(this.filter, this.$refs.list)
 			window.location.reload()
 		},
 

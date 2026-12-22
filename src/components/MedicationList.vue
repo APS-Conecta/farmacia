@@ -191,17 +191,20 @@ export default {
 		abastece: { type: Array, required: true },
 		filter: { type: Object, required: true },
 		canEdit: { type: Boolean, required: true },
+		kept: { type: Object, default: () => ({}) },
 	},
 
 	emits: ['select', 'update:filter', 'manageTrazadores'],
 
 	data() {
+		const { key, direction } = this.kept.sort ?? {}
+		const sortable = COLUMNS.some((column) => column.sort && column.sort === key) && [1, -1].includes(direction)
 		return {
 			columns: COLUMNS,
 			FDA_TAGS,
 			NO_DATA,
-			sort: { key: 'name', direction: 1 },
-			cardsChosen: false,
+			sort: sortable ? { key, direction } : { key: 'name', direction: 1 },
+			cardsChosen: this.kept.cards === true,
 			phone: window.innerWidth <= PHONE_WIDTH,
 		}
 	},

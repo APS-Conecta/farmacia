@@ -918,6 +918,36 @@ describe('the focus-reload keeps the view (#42)', () => {
 		expect(view()).toEqual(DEFAULTS)
 	})
 
+	const titleOf = (title) => wrapper.findAll('thead th').find((th) => th.text().startsWith(title))
+	const listShown = () => ({
+		sorted: wrapper.findAll('thead th[aria-sort]')
+			.map((th) => `${th.text().replace(/[↑↓]/g, '').trim()} ${th.attributes('aria-sort')}`),
+		cards: wrapper.find('table').classes().includes('medication-list__table--cards'),
+	})
+	const FRESH = { sorted: ['Medicamento ascending'], cards: false }
+
+	it('keeps «Tarjetas» and the sort across the focus-reload, once', async () => {
+		await titleOf('Embarazo').find('button').trigger('click')
+		await titleOf('Embarazo').find('button').trigger('click')
+		await click('Tarjetas')
+		returnToWindow()
+
+		await remount()
+		expect(listShown()).toEqual({ sorted: ['Embarazo descending'], cards: true })
+		await remount()
+		expect(listShown()).toEqual(FRESH)
+	})
+
+	it.each([
+		['a column that does not sort', { sort: { key: 'renal', direction: 1 } }],
+		['a direction that is neither way', { sort: { key: 'ges', direction: 0 } }],
+		['a sort that is not an object', { sort: 'ges', cards: 'yes' }],
+	])('opens the table by name over %s', async (_, kept) => {
+		window.sessionStorage.setItem(KEPT, JSON.stringify({ ...DEFAULTS, ...kept }))
+		await remount()
+		expect(listShown()).toEqual(FRESH)
+	})
+
 	const keep = (value) => () => window.sessionStorage.setItem(KEPT, value)
 	it.each([
 		['nothing kept', () => {}],
@@ -935,6 +965,17 @@ describe('the focus-reload keeps the view (#42)', () => {
 			blocked.mockRestore()
 		}
 		expect(window.sessionStorage.getItem(KEPT)).toBeNull()
+	})
+
+	it('keeps the filters on a page that never showed the list', async () => {
+		const { medications } = STATE
+		STATE.medications = null
+		await remount()
+		returnToWindow()
+		STATE.medications = medications
+
+		expect(wrapper.find('.farmacia__state-failed').exists()).toBe(true)
+		expect(JSON.parse(window.sessionStorage.getItem(KEPT))).toEqual(DEFAULTS)
 	})
 
 	it('a save that throws still reloads', async () => {
