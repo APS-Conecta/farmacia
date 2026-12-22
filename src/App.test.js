@@ -541,6 +541,17 @@ describe('App lote undo (#43)', () => {
 		expect(window.location.reload).toHaveBeenCalledTimes(1)
 	})
 
+	it('leaves the «Configuración» page on opening the import, so Cerrar reloads after an undo', async () => {
+		await menu('Categorías')
+		await openImport()
+		axios.post.mockResolvedValueOnce({ data: REVERT })
+		axios.get.mockResolvedValueOnce({ data: [REVERT, { ...APPLIED, undone: true }] })
+		await clickInDialog('Deshacer')
+		await clickInDialog('Cerrar')
+
+		expect(window.location.reload).toHaveBeenCalledTimes(1)
+	})
+
 	it('shows a refused undo and never reloads', async () => {
 		await openImport()
 		axios.post.mockRejectedValueOnce({ response: { status: 422, data: { message: ALREADY_UNDONE } } })
@@ -1840,6 +1851,17 @@ describe('the left menu is the editors\' workplace (#198)', () => {
 
 		await click('← Volver a medicamentos')
 		expect(wrapper.find('table').isVisible()).toBe(true)
+	})
+
+	it('counts the Medicamentos of a canal de abastece and keeps a used one', async () => {
+		wrapper.unmount()
+		const medications = STATE.medications
+		STATE.medications = [{ ...A, abastece: [1] }]
+		wrapper = mount(App, { attachTo: document.body })
+		STATE.medications = medications
+
+		await menu('Canales de abastece')
+		expect(uses()).toEqual([{ word: 'CESFAM', uses: '1 medicamento', removable: false }])
 	})
 
 	it('shows a refusal of the server on the page it came from', async () => {

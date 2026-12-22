@@ -705,6 +705,7 @@ export default {
 		},
 
 		openImport() {
+			this.closeVocabulary()
 			this.importOpening += 1
 			this.importing = true
 			this.importError = ''
