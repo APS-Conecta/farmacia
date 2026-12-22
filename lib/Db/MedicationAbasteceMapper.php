@@ -21,22 +21,12 @@ class MedicationAbasteceMapper extends MedicationChildMapper {
 		return (int)$raw;
 	}
 
-	/** @return list<int> the channel ids, in insertion order */
-	public function findAllFor(int $medicationId): array {
-		$qb = $this->db->getQueryBuilder();
-		$qb->select('channel_id')
-			->from($this->getTableName())
-			->where($qb->expr()->eq('medication_id', $qb->createNamedParameter($medicationId, IQueryBuilder::PARAM_INT)))
-			->orderBy('id', 'ASC');
+	protected function newRow(int $medicationId, int|string $value): MedicationAbastece {
+		$row = new MedicationAbastece();
+		$row->setMedicationId($medicationId);
+		$row->setChannelId($value);
 
-		$channels = [];
-		$result = $qb->executeQuery();
-		while ($row = $result->fetch()) {
-			$channels[] = (int)$row['channel_id'];
-		}
-		$result->closeCursor();
-
-		return $channels;
+		return $row;
 	}
 
 	/**
@@ -57,20 +47,5 @@ class MedicationAbasteceMapper extends MedicationChildMapper {
 		$result->closeCursor();
 
 		return $count;
-	}
-
-	/** @param list<int> $channelIds */
-	public function replaceFor(int $medicationId, array $channelIds): void {
-		$qb = $this->db->getQueryBuilder();
-		$qb->delete($this->getTableName())
-			->where($qb->expr()->eq('medication_id', $qb->createNamedParameter($medicationId, IQueryBuilder::PARAM_INT)))
-			->executeStatement();
-
-		foreach ($channelIds as $channelId) {
-			$row = new MedicationAbastece();
-			$row->setMedicationId($medicationId);
-			$row->setChannelId($channelId);
-			$this->insert($row);
-		}
 	}
 }

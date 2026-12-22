@@ -6,7 +6,6 @@ declare(strict_types=1);
 
 namespace OCA\Farmacia\Db;
 
-use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\IDBConnection;
 
 /** @template-extends QBMapper<MedicationGes> */
@@ -21,36 +20,12 @@ class MedicationGesMapper extends MedicationChildMapper {
 		return (int)$raw;
 	}
 
-	/** @return list<int> the numbers, in insertion order */
-	public function findAllFor(int $medicationId): array {
-		$qb = $this->db->getQueryBuilder();
-		$qb->select('number')
-			->from($this->getTableName())
-			->where($qb->expr()->eq('medication_id', $qb->createNamedParameter($medicationId, IQueryBuilder::PARAM_INT)))
-			->orderBy('id', 'ASC');
+	protected function newRow(int $medicationId, int|string $value): MedicationGes {
+		$row = new MedicationGes();
+		$row->setMedicationId($medicationId);
+		$row->setNumber($value);
 
-		$numbers = [];
-		$result = $qb->executeQuery();
-		while ($row = $result->fetch()) {
-			$numbers[] = (int)$row['number'];
-		}
-		$result->closeCursor();
-
-		return $numbers;
+		return $row;
 	}
 
-	/** @param list<int> $numbers */
-	public function replaceFor(int $medicationId, array $numbers): void {
-		$qb = $this->db->getQueryBuilder();
-		$qb->delete($this->getTableName())
-			->where($qb->expr()->eq('medication_id', $qb->createNamedParameter($medicationId, IQueryBuilder::PARAM_INT)))
-			->executeStatement();
-
-		foreach ($numbers as $number) {
-			$row = new MedicationGes();
-			$row->setMedicationId($medicationId);
-			$row->setNumber($number);
-			$this->insert($row);
-		}
-	}
 }

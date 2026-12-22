@@ -20,11 +20,24 @@ use PHPUnit\Framework\TestCase;
  * The child mappers' bulk read, forIds(): Nextcloud's QueryBuilder logs a core
  * error for an array parameter over 1000 entries and Oracle rejects the query,
  * so a longer id list (MedicationChildMapper::MAX_IDS_PER_QUERY) is read in
- * chunks into the same map one query would give.
+ * chunks into the same map one query would give. Their per-medication read,
+ * findAllFor(), and write, replaceFor(), behave the same on every child mapper.
  */
 class MedicationChildMappersTest extends TestCase {
 	/** @var list<list<int>> the id list each executed query carried */
 	private array $executed = [];
+	private int $queries = 0;
+	/** @var list<array{string, string}> */
+	private array $orderBy = [];
+	/** @var list<mixed> */
+	private array $bound = [];
+	/** @var list<string> the statement kinds executed, in order */
+	private array $statements = [];
+	/** @var list<array<string, mixed>> */
+	private array $inserted = [];
+	/** @var array<string, mixed> */
+	private array $row = [];
+	private string $pending = '';
 
 	/** @return array<string, array{class-string, string, callable-string}> */
 	public static function mapperProvider(): array {
@@ -76,6 +89,101 @@ class MedicationChildMappersTest extends TestCase {
 		$db->expects(self::never())->method('getQueryBuilder');
 
 		self::assertSame([], (new $class($db))->forIds([]));
+	}
+
+	/** @dataProvider mapperProvider */
+	public function testFindAllForReadsOneMedicationsValuesInInsertionOrderInOneQuery(string $class, string $column, string $cast): void {
+		$qb = $this->recordingQueryBuilder();
+		$qb->method('executeQuery')->willReturnCallback(function () use ($column) {
+			$this->queries++;
+			$rows = array_map(fn (string $v) => ['medication_id' => '42', $column => $v], ['3', '1', '2']);
+			$result = $this->createMock(IResult::class);
+			$result->method('fetch')->willReturnCallback(function () use (&$rows) {
+				return array_shift($rows) ?? false;
+			});
+			return $result;
+		});
+
+		$values = (new $class($this->dbReturning($qb)))->findAllFor(42);
+
+		self::assertSame([$cast('3'), $cast('1'), $cast('2')], $values);
+		self::assertSame(1, $this->queries);
+		self::assertSame([['id', 'ASC']], $this->orderBy);
+	}
+
+	/** @dataProvider mapperProvider */
+	public function testReplaceForDeletesTheMedicationsRowsThenInsertsEachValue(string $class, string $column, string $cast): void {
+		$qb = $this->recordingQueryBuilder();
+
+		(new $class($this->dbReturning($qb)))->replaceFor(42, [$cast('5'), $cast('6')]);
+
+		self::assertSame(['delete', 'insert', 'insert'], $this->statements);
+		self::assertSame([
+			['medication_id' => 42, $column => $cast('5')],
+			['medication_id' => 42, $column => $cast('6')],
+		], $this->inserted);
+		self::assertContains(42, $this->bound);
+	}
+
+	/** @dataProvider mapperProvider */
+	public function testReplaceForWithNoValuesOnlyDeletes(string $class): void {
+		$qb = $this->recordingQueryBuilder();
+
+		(new $class($this->dbReturning($qb)))->replaceFor(42, []);
+
+		self::assertSame(['delete'], $this->statements);
+		self::assertSame([], $this->inserted);
+	}
+
+	private function dbReturning(IQueryBuilder $qb): IDBConnection {
+		$db = $this->createMock(IDBConnection::class);
+		$db->method('getQueryBuilder')->willReturn($qb);
+
+		return $db;
+	}
+
+	/**
+	 * A query builder that records the ordering, the bound values, each
+	 * executed statement kind and the column values of each inserted row.
+	 */
+	private function recordingQueryBuilder(): IQueryBuilder {
+		$qb = $this->createMock(IQueryBuilder::class);
+		foreach (['select', 'from', 'where'] as $method) {
+			$qb->method($method)->willReturnSelf();
+		}
+		$qb->method('expr')->willReturn($this->createMock(IExpressionBuilder::class));
+		$qb->method('createNamedParameter')->willReturnCallback(function ($value) {
+			$this->bound[] = $value;
+			return $value;
+		});
+		$qb->method('orderBy')->willReturnCallback(function (...$args) use ($qb) {
+			$this->orderBy[] = $args;
+			return $qb;
+		});
+		$qb->method('delete')->willReturnCallback(function () use ($qb) {
+			$this->pending = 'delete';
+			return $qb;
+		});
+		$qb->method('insert')->willReturnCallback(function () use ($qb) {
+			$this->pending = 'insert';
+			$this->row = [];
+			return $qb;
+		});
+		$qb->method('setValue')->willReturnCallback(function ($column, $value) use ($qb) {
+			$this->row[$column] = $value;
+			return $qb;
+		});
+		$qb->method('executeStatement')->willReturnCallback(function () {
+			$this->statements[] = $this->pending;
+			if ($this->pending === 'insert') {
+				unset($this->row['id']);
+				$this->inserted[] = $this->row;
+			}
+			return 1;
+		});
+		$qb->method('getLastInsertId')->willReturn(1);
+
+		return $qb;
 	}
 
 	/**

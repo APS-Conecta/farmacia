@@ -6,6 +6,7 @@ declare(strict_types=1);
 
 namespace OCA\Farmacia\Db;
 
+use OCP\AppFramework\Db\Entity;
 use OCP\AppFramework\Db\QBMapper;
 use OCP\DB\QueryBuilder\IQueryBuilder;
 
@@ -31,6 +32,29 @@ abstract class MedicationChildMapper extends QBMapper {
 	/** @param mixed $raw the column value as the database returns it
 	 * @return V */
 	abstract protected function cast(mixed $raw): int|string;
+
+	/**
+	 * @param V $value
+	 * @return T a new row, not yet inserted
+	 */
+	abstract protected function newRow(int $medicationId, int|string $value): Entity;
+
+	/** @return list<V> the values, in insertion order */
+	public function findAllFor(int $medicationId): array {
+		return $this->forIds([$medicationId])[$medicationId] ?? [];
+	}
+
+	/** @param list<V> $values */
+	public function replaceFor(int $medicationId, array $values): void {
+		$qb = $this->db->getQueryBuilder();
+		$qb->delete($this->getTableName())
+			->where($qb->expr()->eq('medication_id', $qb->createNamedParameter($medicationId, IQueryBuilder::PARAM_INT)))
+			->executeStatement();
+
+		foreach ($values as $value) {
+			$this->insert($this->newRow($medicationId, $value));
+		}
+	}
 
 	/**
 	 * @param int[] $medicationIds
