@@ -8,12 +8,13 @@
  * record is edited at a time, and copying it back and forth would only add a
  * second place for the two to disagree.
  *
- * `retired`, `updatedAt` and `updatedBy` ride the draft for display only — retirement is
- * its own guarded action (never part of a save) and the server stamps
- * updated_at itself; `key` rides it only to key the sidebar's mount (L2-16),
- * and each blank draft carries its own so one never shares a mount with the
- * draft it replaces (#76). payload() strips all three; a save that cannot
- * change them must not pretend to.
+ * `retired`, `updatedAt`, `updatedBy` and `unavailableSince` ride the draft for
+ * display only — retirement and the «Sin disponibilidad» mark are each their own
+ * guarded action (never part of a save) and the server stamps updated_at itself;
+ * `key` rides it only to key the sidebar's mount (L2-16), and each blank draft
+ * carries its own so one never shares a mount with the draft it replaces (#76).
+ * payload() strips these fields; a save that cannot change them must not pretend
+ * to.
  */
 
 /**
@@ -157,10 +158,10 @@ export function draftFrom(medication) {
  * @param draft
  */
 export function payload(draft) {
-	// id rides the URL; updatedAt and updatedBy are stamped by the server; retirement is its
-	// own guarded action; key only mounts the sidebar. Everything else is
-	// the record's editable content.
-	// eslint-disable-next-line no-unused-vars -- the rest pattern leaves these five fields out of the payload.
+	// id rides the URL; updatedAt and updatedBy are stamped by the server; retirement and
+	// the mark behind unavailableSince are their own guarded actions; key only mounts the
+	// sidebar. Everything else is the record's editable content.
+	// eslint-disable-next-line no-unused-vars -- the rest pattern leaves these fields out of the payload.
 	const { id, key, updatedAt, updatedBy, unavailableSince, retired, ...fields } = draft
 
 	return {

@@ -100,7 +100,7 @@ class ApiController extends OCSController {
 	 * @param ?string $renal_ajuste `1`, `true` or `sí` to keep only renal-adjusted rows, `0`, `false`, `no` or empty to not narrow — the one sí/no rule the writes read (case, accents and surrounding spaces aside), anything else is 400
 	 * @return DataResponse<Http::STATUS_OK|Http::STATUS_BAD_REQUEST|Http::STATUS_NOT_FOUND, list<array{id: int, codigo: string, producto: string, farmaco: ?string, mg: ?string, presentacion: ?string, programa: ?string, trazador: bool, indicacion: ?string, dosificacion: ?string, precauciones: ?string, observaciones: ?string, riesgoColinergicoAm: bool, fdaEmbarazo: ?string, ajusteRenal: ?string, categoryId: int, retired: bool, updatedAt: ?string, updatedBy: ?string, unavailableSince: ?string, ges: list<string>, restricciones: list<string>, abastece: list<string>}>, array{}>
 	 *
-	 * 200: The arsenal — every medication's full payload, children attached (the served 22 keys: Medication::toClient()'s 19 + ges/restricciones/abastece)
+	 * 200: The arsenal — every medication's full payload, children attached (the served 23 keys: Medication::toClient()'s 20 + ges/restricciones/abastece)
 	 * 400: The request cannot be understood — {message: what the parameter must be} (gestación outside A–X, renal_ajuste not a flag)
 	 * 404: No category carries that slug
 	 */

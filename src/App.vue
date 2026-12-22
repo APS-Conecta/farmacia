@@ -293,7 +293,8 @@ export default {
 			// The Medicamento just retired, while its «Deshacer» is offered.
 			retiredNotice: null,
 			// One write at a time; the sidebar stays on its record while it
-			// flies. The write in flight ('save', 'retire' or 'restore'), null
+			// flies. The write in flight ('save', 'retire', 'restore' or
+			// 'availability'), null
 			// when none is (#97).
 			writing: null,
 			error: '',
@@ -605,9 +606,9 @@ export default {
 		},
 
 		/**
-		 * Guardar, Retirar, Restaurar and Deshacer: one write at a time. While it
-		 * flies, leave() refuses, so the answer lands on the record it was sent
-		 * for. Unlike the import dialog's never-disabled Cerrar (decideRow), the
+		 * Guardar, Retirar, Restaurar, Deshacer and the «Sin disponibilidad» mark:
+		 * one write at a time. While it flies, leave() refuses, so the answer
+		 * lands on the record it was sent for. Unlike the import dialog's never-disabled Cerrar (decideRow), the
 		 * sidebar is held: a refused Guardar must stay on the form that holds its
 		 * typed edits.
 		 *
