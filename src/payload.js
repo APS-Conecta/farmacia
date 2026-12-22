@@ -17,6 +17,8 @@
  * to.
  */
 
+import { fold } from './aps/filters.js'
+
 /**
  * The FDA pregnancy categories — MedicationService::FDA_CATEGORIES' twin,
  * stated here because TWO spellings of a five-letter domain are one too
@@ -249,4 +251,33 @@ export function problemsOf(draft, takenCodes) {
 	}
 
 	return problems
+}
+
+/**
+ * The other Medicamento with the same active ingredient, concentración with its unit and
+ * presentación, accents and case aside; null without an active ingredient. It only warns:
+ * it may be another product.
+ *
+ * @param draft
+ * @param medications the active Medicamentos
+ */
+export function twinOf(draft, medications) {
+	if (draft.farmaco.trim() === '') {
+		return null
+	}
+	const wanted = likeness(draft)
+
+	return medications.find((m) => m.id !== draft.id && likeness(m) === wanted) ?? null
+}
+
+/**
+ * The four compared fields as one text. The unit reads as MedicationService::unit stores it.
+ *
+ * @param medication
+ */
+function likeness(medication) {
+	const { farmaco, mg, unit, presentacion } = medication
+	const written = (unit ?? '').replace(/[µμ]g/g, 'mcg').replace(/\bcc\b/gi, 'mL')
+
+	return fold(JSON.stringify([farmaco, mg, written, presentacion].map((value) => (value ?? '').trim())))
 }
