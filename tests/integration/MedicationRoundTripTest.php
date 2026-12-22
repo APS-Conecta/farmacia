@@ -178,7 +178,7 @@ final class MedicationRoundTripTest extends IntegrationTestCase {
 	public static function optionalTextFieldsProvider(): array {
 		return [
 			'farmaco' => ['farmaco', 'El fármaco (DCI) tiene que ser un texto.'],
-			'mg' => ['mg', 'Las mg tiene que ser un texto.'],
+			'mg' => ['mg', 'La concentración tiene que ser un texto.'],
 			'presentacion' => ['presentacion', 'La presentación tiene que ser un texto.'],
 			'programa' => ['programa', 'El programa tiene que ser un texto.'],
 			'indicacion' => ['indicacion', 'La indicación tiene que ser un texto.'],

@@ -42,7 +42,7 @@ class MedicationService {
 		// asks the TEXT bounds to be DECIDED, and the decision is "none,
 		// because the column is TEXT"].
 		'farmaco' => ['setFarmaco', 'El fármaco (DCI)', 255],
-		'mg' => ['setMg', 'Las mg', 64],
+		'mg' => ['setMg', 'La concentración', 64],
 		'unit' => ['setUnit', 'La unidad', 64],
 		'presentacion' => ['setPresentacion', 'La presentación', 255],
 		'programa' => ['setPrograma', 'El programa', 128],
@@ -265,6 +265,7 @@ class MedicationService {
 			$medication->setCategoryId($categoryId);
 		}
 
+		$storedMg = $medication->getMg();
 		foreach (self::OPTIONAL_TEXT as $key => [$setter, $label, $cap]) {
 			if (!array_key_exists($key, $input)) {
 				continue;
@@ -281,7 +282,10 @@ class MedicationService {
 
 		// A write that names neither leaves a record without its unit as it is.
 		if (!$fromPlanilla && (array_key_exists('mg', $input) || array_key_exists('unit', $input))) {
-			if ($medication->getMg() !== null && $medication->getUnit() === null) {
+			$mg = $medication->getMg();
+			// A changed value names its unit: the stored one may not be the new value's.
+			$changed = $storedMg !== null && $mg !== trim($storedMg) && !array_key_exists('unit', $input);
+			if ($mg !== null && ($changed || $medication->getUnit() === null)) {
 				throw new InvalidMedicationException('Falta la unidad de la concentración.');
 			}
 			if ($medication->getMg() === null && $medication->getUnit() !== null) {

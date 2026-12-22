@@ -52,6 +52,12 @@ final class UnitTest extends IntegrationTestCase {
 		$this->assertRefused('Falta la unidad de la concentración.', fn () => $this->medications->update($id, ['unit' => '']));
 		$this->assertRefused('Falta la concentración: escríbela o borra la unidad.', fn () => $this->medications->update($id, ['mg' => '']));
 		self::assertSame('mg', $this->medications->read($id)['unit']);
+
+		// A changed value takes its unit with it; the same value sent back does not.
+		$this->assertRefused('Falta la unidad de la concentración.', fn () => $this->medications->update($id, ['mg' => '0.5']));
+		self::assertSame(['875/125', 'mg'], [$this->medications->read($id)['mg'], $this->medications->read($id)['unit']]);
+		$this->medications->update($id, ['mg' => '875/125', 'observaciones' => 'Nota']);
+		self::assertSame(['875/125', 'mg'], [$this->medications->read($id)['mg'], $this->medications->read($id)['unit']]);
 	}
 
 	/** @return array<string, array{string, string}> typed, stored */

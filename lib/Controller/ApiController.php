@@ -241,8 +241,9 @@ class ApiController extends OCSController {
 	 * spaces aside); any other value is refused with 422.
 	 *
 	 * An edit that sends `mg` or `unit` needs the stored pair to end with both
-	 * or neither (422 otherwise); an edit that sends neither leaves a record
-	 * without its unit as it is. `unit` is written as on create.
+	 * or neither (422 otherwise); an edit that changes a stored `mg` to another
+	 * value must send `unit` too (422 otherwise). An edit that sends neither
+	 * leaves a record without its unit as it is. `unit` is written as on create.
 	 *
 	 * @param int $id the medication's id, as the list served it
 	 * @return DataResponse<Http::STATUS_OK|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_UNPROCESSABLE_ENTITY, array<string, mixed>, array{}>
