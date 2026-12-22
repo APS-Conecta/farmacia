@@ -19,6 +19,7 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
   medicamento» opens: GES numbers separated by commas, restricciones one per line, each FDA letter with its meaning,
   Observaciones labelled «Comentarios», and a question before unsaved changes are lost. «Retirar» takes two presses
   and offers «Deshacer» (#197).
+- The search, in the app and through `?search=`, also finds by código, indication and Programa (#195).
 
 ## [0.14.2] - 2026-12-19
 

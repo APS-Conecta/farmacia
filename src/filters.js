@@ -23,8 +23,8 @@ export function emptyFilter() {
 /**
  * Whether a medication answers to what someone typed.
  *
- * Matches producto, fármaco (DCI), and the category label. categoryLabel
- * comes from the Map built by indexCategories(); resolved before calling so
+ * Matches producto, fármaco (DCI), código, the category label, indication
+ * and Programa. categoryLabel comes from the Map built by indexCategories(); resolved before calling so
  * this function stays pure.
  *
  * ponytail: substring over folded text, no ranking. One CESFAM's vademécum is
@@ -35,7 +35,8 @@ export function emptyFilter() {
  * @param categoryLabel
  */
 export function matches(medication, query, categoryLabel) {
-	return textMatches(query, [medication.producto, medication.farmaco, categoryLabel])
+	const { producto, farmaco, codigo, indicacion, programa } = medication
+	return textMatches(query, [producto, farmaco, codigo, categoryLabel, indicacion, programa])
 }
 
 /**

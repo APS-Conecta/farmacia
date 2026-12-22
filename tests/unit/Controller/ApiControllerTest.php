@@ -129,12 +129,20 @@ final class ApiControllerTest extends TestCase {
 		self::assertSame(Http::STATUS_NOT_FOUND, $this->controller->index(null, 'no-existe', null, null)->getStatus());
 	}
 
-	public function testSearchFoldsAccentsAndMatchesProductoFarmacoAndTheCategoryLabel(): void {
+	public function testSearchFoldsAccentsAndMatchesItsSixFields(): void {
 		// The same needle the UI folds: a missed accent still finds the row.
 		self::assertSame([self::ROWS[0]], $this->answered($this->controller->index('paracetámol', null, null, null)));
-		// The category label is the third field the app's own search
-		// matches (filters.js's one definition, mirrored).
+		// The fields are the app's own search's (filters.js's one definition,
+		// mirrored).
 		self::assertSame([self::ROWS[1]], $this->answered($this->controller->index('cardiovascular', null, null, null)));
+
+		$this->rows = [
+			self::ROWS[0],
+			self::ROWS[1] + ['codigo' => 'FAR-0042', 'indicacion' => 'Hipertensión arterial', 'programa' => 'Salud del adulto'],
+		];
+		foreach (['far-0042', 'hipertension', 'SALUD DEL ADULTO'] as $needle) {
+			self::assertSame([$this->rows[1]], $this->answered($this->controller->index($needle, null, null, null)), $needle);
+		}
 	}
 
 	public function testSearchFindsAWordPastTheSlugCut(): void {
