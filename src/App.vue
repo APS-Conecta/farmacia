@@ -74,7 +74,7 @@
 					:medications="medications"
 					:error="error"
 					:busy="writeInFlight"
-					@close="closeVocabulary"
+					@close="openPage(null)"
 					@mark="setTrazador" />
 
 				<VocabularyPage

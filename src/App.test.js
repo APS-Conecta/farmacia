@@ -1961,7 +1961,7 @@ describe('the Trazadores page keeps the list the pharmacy follows (#201)', () =>
 
 	beforeEach(() => {
 		wrapper.unmount()
-		STATE.medications = [A, { ...B, trazador: true }]
+		STATE.medications = [{ ...A, presentacion: 'Cápsula' }, { ...B, trazador: true }]
 		wrapper = mount(App)
 	})
 
@@ -1986,7 +1986,7 @@ describe('the Trazadores page keeps the list the pharmacy follows (#201)', () =>
 	it('adds one to the list, the filter\'s count and the ficha, sending only the mark', async () => {
 		await menu('Trazadores')
 		expect(listed()).toEqual(['Losartán'])
-		expect(options().map((option) => option.label)).toEqual(['Amoxicilina · F-001'])
+		expect(options().map((option) => option.label)).toEqual(['Amoxicilina · F-001 · Cápsula'])
 		expect(button('Agregar').element.disabled).toBe(true)
 
 		await pick('Amoxicilina')
@@ -2033,11 +2033,21 @@ describe('the Trazadores page keeps the list the pharmacy follows (#201)', () =>
 
 		expect(wrapper.find('.trazadores-page .notecard--error').text()).toBe(SENTENCE)
 		expect(listed()).toEqual(['Losartán'])
-		expect(selector().props('modelValue').label).toBe('Amoxicilina · F-001')
+		expect(selector().props('modelValue').label).toBe('Amoxicilina · F-001 · Cápsula')
 
 		await menu('Medicamentos')
 		await menu('Trazadores')
 		expect(wrapper.find('.trazadores-page .notecard--error').exists()).toBe(false)
+	})
+
+	it('holds «← Volver a medicamentos» while a write is in flight, so a refusal is read', async () => {
+		await menu('Trazadores')
+		const request = hold('put')
+		await click('Quitar')
+		await click('← Volver a medicamentos')
+		await request.reject(REFUSED)
+
+		expect(wrapper.find('.trazadores-page .notecard--error').text()).toBe(SENTENCE)
 	})
 
 	it('offers «Administrar trazadores» beside the count only under the Trazadores filter', async () => {

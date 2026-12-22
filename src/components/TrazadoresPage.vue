@@ -87,7 +87,7 @@ export default {
 
 		options() {
 			return this.medications.filter((m) => !m.trazador)
-				.map((m) => ({ id: m.id, label: `${medicationName(m)} · ${m.codigo}` }))
+				.map((m) => ({ id: m.id, label: `${medicationName(m)} · ${this.detail(m)}` }))
 		},
 	},
 
