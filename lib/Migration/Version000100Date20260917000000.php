@@ -87,8 +87,8 @@ class Version000100Date20260917000000 extends SimpleMigrationStep {
 			// a glance, not a grade anyone distinguishes at that moment.
 			$table->addColumn('riesgo_colinergico_am', Types::BOOLEAN, ['notnull' => true, 'default' => false]);
 			// A | B | C | D | X — the FDA pregnancy categories. Null = sin dato:
-			// a missing category is not a safe one, and the pregnancy lens
-			// shows exactly the rows where it is set.
+			// a missing category is not a safe one, and the Embarazo dropdown
+			// lists those rows under «Sin dato».
 			$table->addColumn('fda_embarazo', Types::STRING, ['notnull' => false, 'length' => 1]);
 			$table->addColumn('ajuste_renal', Types::TEXT, ['notnull' => false]);
 			$table->addColumn('category_id', Types::BIGINT, ['notnull' => true]);

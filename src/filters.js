@@ -137,12 +137,12 @@ export function filterWords(filter, categoriesById, channels) {
 	const { category, segment, channel, programa, pregnancy, renal, elderly, query } = filter
 
 	return [
-		category && categoriesById.get(Number(category))?.label,
+		category && (categoriesById.get(Number(category))?.label ?? 'Categoría: ya no existe'),
 		pregnancy && `Embarazo: ${pregnancy === NO_DATA ? 'sin dato' : `categoría ${pregnancy}`}`,
 		renal && `Ajuste renal: ${renal === NO_DATA ? 'sin dato' : 'requiere ajuste'}`,
 		elderly && 'Adulto mayor: riesgo colinérgico',
 		SEGMENTS[segment],
-		channel && channels.find((c) => String(c.id) === channel)?.label,
+		channel && (channels.find((c) => String(c.id) === channel)?.label ?? 'Abastece: ya no existe'),
 		programa,
 		query.trim() && `«${query.trim()}»`,
 	].filter(Boolean).join(' + ')

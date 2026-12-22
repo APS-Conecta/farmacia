@@ -137,6 +137,11 @@ describe('filterWords', () => {
 		expect(filterWords(chosen({ pregnancy: NO_DATA, renal: 'yes' }), byId, CHANNELS)).toBe('Embarazo: sin dato + Ajuste renal: requiere ajuste')
 		expect(filterWords(emptyFilter(), byId, CHANNELS)).toBe('')
 	})
+
+	it('says a chosen Categoría or Abastece that left its vocabulary', () => {
+		expect(filterWords(chosen({ category: '99' }), byId, CHANNELS)).toBe('Categoría: ya no existe')
+		expect(filterWords(chosen({ channel: '99' }), byId, CHANNELS)).toBe('Abastece: ya no existe')
+	})
 })
 
 describe('medicationName', () => {

@@ -1068,6 +1068,20 @@ describe('the filter banner (#196)', () => {
 		expect(dropdown('Programa').props('modelValue').label).toBe('Salud mental (0)')
 	})
 
+	it('says a chosen Categoría that left its vocabulary, and clears it', async () => {
+		wrapper.unmount()
+		window.sessionStorage.setItem(KEPT, JSON.stringify({ ...DEFAULTS, category: '99' }))
+		wrapper = mount(App)
+
+		expect(summary()).toContain('0 medicamentos de 2: Categoría: ya no existe')
+		expect(wrapper.text()).toContain('Nada coincide con lo que buscas')
+		expect(wrapper.text()).not.toContain('Todavía no hay medicamentos')
+
+		await click('Limpiar filtros')
+
+		expect(rowNames()).toEqual(['Amoxicilina', 'Losartán'])
+	})
+
 	it('says nothing matched when the choices list nothing', async () => {
 		await choose('Adulto mayor', 'Riesgo colinérgico')
 
