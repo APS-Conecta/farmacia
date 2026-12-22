@@ -12,6 +12,9 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 - Only the members of `role-jefe-farmacia` and `role-quimico-farmaceutico`, and Nextcloud administrators, change or
   export the data; everyone else reads. A refusal is 403 with a Spanish sentence, and a reader's page carries no
   retired record (ADR-0006, #193).
+- The active Medicamentos read in one bordered table, or as cards with «Tarjetas» and always on a phone: name,
+  presentación, código, «Riesgo colinérgico», «Trazador», indication and dose, pregnancy, renal adjustment, GES,
+  Abastece and «Comentarios» (the stored Observaciones). Medicamento, Embarazo and GES sort from their titles (#194).
 
 ## [0.14.2] - 2026-12-19
 
