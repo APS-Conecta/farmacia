@@ -12,6 +12,8 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 - The Planilla carries «Unidad» beside «Mg», and the import splits a known unit out of «Mg» («500 mg»). A value that
   changes with no unit drops the stored one. The import also reads the heading «Comentarios» as «Observaciones»
   (#203).
+- The form warns when another active Medicamento has the same active ingredient, concentración with its unit and
+  presentación, accents and case aside, names it with its código and still saves (#206).
 - Presentación suggests the ISP pharmaceutical forms by route and the ones already in use, takes any other text, and
   points «tableta», «gragea» and «pastilla» to «comprimido» (#205).
 - «Falta la unidad», under «Por completar» in the left menu while an active Medicamento has a value without its unit:

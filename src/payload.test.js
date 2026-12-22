@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { blankDraft, draftFrom, FDA_OPTIONS, mergeMedication, payload, problemsOf, unitKind, unitOptions } from '../src/payload.js'
+import { blankDraft, draftFrom, FDA_OPTIONS, mergeMedication, payload, problemsOf, twinOf, unitKind, unitOptions } from '../src/payload.js'
 
 // fileURLToPath, not .pathname — territorio's twins.test.js note, still true.
 // '../', not '../../': farmacia's js suite lives IN src/ (one level deep);
@@ -225,5 +225,18 @@ describe('problemsOf', () => {
 		['  ', '', {}],
 	])('pairs the concentración «%s» with the unit «%s»', (mg, unit, problems) => {
 		expect(problemsOf({ ...whole, mg, unit }, [])).toEqual(problems)
+	})
+})
+
+describe('twinOf', () => {
+	it.each([
+		['mcg', 'µg'],
+		['mL', 'cc'],
+		['mcg/mL', 'μg/cc'],
+	])('reads a stored «%s» and a typed «%s» as one unit, as the server stores it', (stored, typed) => {
+		const twin = { id: 1, farmaco: 'Fentanilo', mg: '50', unit: stored, presentacion: null }
+		const draft = { ...blankDraft(), farmaco: 'Fentanilo', mg: '50', unit: typed }
+
+		expect(twinOf(draft, [twin])).toBe(twin)
 	})
 })
