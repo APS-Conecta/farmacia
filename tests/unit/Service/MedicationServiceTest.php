@@ -18,6 +18,7 @@ use OCA\Farmacia\Db\MedicationRestrictionMapper;
 use OCA\Farmacia\Service\MedicationChildren;
 use OCA\Farmacia\Service\MedicationService;
 use OCA\Farmacia\Service\VocabularyService;
+use OCP\IUserManager;
 use PHPUnit\Framework\TestCase;
 
 final class MedicationServiceTest extends TestCase {
@@ -71,6 +72,7 @@ final class MedicationServiceTest extends TestCase {
 			$this->createMock(ChannelMapper::class),
 			$vocabulary,
 			$this->createMock(MedicationChildren::class),
+			$this->createMock(IUserManager::class),
 		);
 
 		$service->create(['codigo' => 'F-001', 'producto' => 'Producto', 'categoryId' => 1,

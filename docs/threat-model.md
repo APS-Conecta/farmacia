@@ -10,6 +10,9 @@ work.*
   (`abastece`), plus staged CSV imports. Tables: `farmacia_medication`, `farmacia_category`,
   `farmacia_abastece`, `farmacia_medication_abastece`, `farmacia_medication_ges`,
   `farmacia_medication_restriction`, `farmacia_import`, `farmacia_import_row` (`lib/Migration/`).
+- **Who last changed each Medicamento.** `farmacia_medication.updated_by` holds the account's uid.
+  The uid is not served; its display name is served to every logged-in reader, in the app and over
+  OCS.
 - **No patient data, no quantities and no expiry dates.** The README says so (`README.md`, Qué hace).
 
 ## What an attacker wants

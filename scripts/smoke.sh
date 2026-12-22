@@ -174,6 +174,9 @@ expect "$created" '"trazador":false' \
 expect "$created" '"riesgoColinergicoAm":false' \
 	"a form-encoded riesgoColinergicoAm=false is stored as false" \
 	"a form-encoded riesgoColinergicoAm=false was NOT stored as false"
+expect "$created" "\"updatedBy\":\"$USER_ID\"" \
+	"the write records the account that made it" \
+	"the write did NOT record the account that made it"
 
 refused="$(web -H "$OCSH" -w ' HTTP %{http_code}' \
 	-d "codigo=$CODIGO-flag" -d 'producto=Prueba de humo' -d "categoryId=$CATEGORY_ID" -d trazador=quizas \

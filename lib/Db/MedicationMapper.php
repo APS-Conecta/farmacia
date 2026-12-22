@@ -12,11 +12,15 @@ use OCP\AppFramework\Db\Entity;
 use OCP\AppFramework\Db\QBMapper;
 use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\IDBConnection;
+use OCP\IUserSession;
 use Throwable;
 
 /** @template-extends QBMapper<Medication> */
 class MedicationMapper extends QBMapper {
-	public function __construct(IDBConnection $db) {
+	public function __construct(
+		IDBConnection $db,
+		private IUserSession $session,
+	) {
 		parent::__construct($db, 'farmacia_medication', Medication::class);
 	}
 
@@ -33,15 +37,21 @@ class MedicationMapper extends QBMapper {
 	}
 
 	public function insert(Entity $entity): Entity {
-		$entity->setUpdatedAt(new \DateTime());
+		$this->stamp($entity);
 
 		return parent::insert($entity);
 	}
 
 	public function update(Entity $entity): Entity {
-		$entity->setUpdatedAt(new \DateTime());
+		$this->stamp($entity);
 
 		return parent::update($entity);
+	}
+
+	/** When and by whom: no one is signed in under occ, which leaves the person empty. */
+	private function stamp(Medication $medication): void {
+		$medication->setUpdatedAt(new \DateTime());
+		$medication->setUpdatedBy($this->session->getUser()?->getUID());
 	}
 
 	public function retire(Medication $medication): Medication {

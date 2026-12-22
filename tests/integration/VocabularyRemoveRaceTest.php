@@ -20,6 +20,7 @@ use OCA\Farmacia\Service\MedicationService;
 use OCA\Farmacia\Service\VocabularyService;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\IDBConnection;
+use OCP\IUserManager;
 use OCP\Server;
 use Throwable;
 
@@ -126,6 +127,7 @@ final class VocabularyRemoveRaceTest extends VocabularyRaceTestCase {
 			$vocabulary === 'category' ? Server::get(ChannelMapper::class) : $parked,
 			Server::get(VocabularyService::class),
 			Server::get(MedicationChildren::class),
+			Server::get(IUserManager::class),
 		);
 	}
 

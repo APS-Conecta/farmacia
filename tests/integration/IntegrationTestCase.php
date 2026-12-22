@@ -12,6 +12,10 @@ use OCA\Farmacia\Service\MedicationService;
 use OCA\Farmacia\Service\VocabularyService;
 use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\IDBConnection;
+use OCP\IGroupManager;
+use OCP\IUser;
+use OCP\IUserManager;
+use OCP\IUserSession;
 use OCP\Server;
 use PHPUnit\Framework\TestCase;
 
@@ -38,7 +42,16 @@ abstract class IntegrationTestCase extends TestCase {
 	/** @var int[] import batches this test staged, to be removed afterwards */
 	protected array $createdBatches = [];
 
+	/** @var IUser[] accounts this test made, to be removed afterwards */
+	private array $accounts = [];
+
 	protected function tearDown(): void {
+		Server::get(IUserSession::class)->setUser(null);
+		foreach ($this->accounts as $account) {
+			$account->delete();
+		}
+		$this->accounts = [];
+
 		$db = Server::get(IDBConnection::class);
 
 		// Import batches this test staged, if any: the rows first (they carry
@@ -106,6 +119,20 @@ abstract class IntegrationTestCase extends TestCase {
 
 			$this->created = [];
 		}
+	}
+
+	/** Signs in a fresh account, in $group when one is named. The cargo groups stay, as on the suite. */
+	protected function signIn(?string $group = null): IUser {
+		$uid = 'farmacia-test-' . bin2hex(random_bytes(6));
+		$account = Server::get(IUserManager::class)->createUser($uid, bin2hex(random_bytes(24)));
+		self::assertNotFalse($account);
+		$this->accounts[] = $account;
+		if ($group !== null) {
+			Server::get(IGroupManager::class)->createGroup($group)?->addUser($account);
+		}
+		Server::get(IUserSession::class)->setUser($account);
+
+		return $account;
 	}
 
 	final protected function db(): IDBConnection {

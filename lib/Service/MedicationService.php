@@ -17,6 +17,7 @@ use OCA\Farmacia\Db\MedicationRestrictionMapper;
 use OCA\Farmacia\Exception\InvalidMedicationException;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\DB\Exception as DbException;
+use OCP\IUserManager;
 
 class MedicationService {
 	/** The Categoría FDA values; empty, no data, is not one of them. */
@@ -84,6 +85,7 @@ class MedicationService {
 		private ChannelMapper $channels,
 		private VocabularyService $vocabulary,
 		private MedicationChildren $children,
+		private IUserManager $accounts,
 	) {
 	}
 
@@ -438,10 +440,17 @@ class MedicationService {
 	private function withChildren(array $medications): array {
 		$ids = array_map(static fn (Medication $m): int => (int)$m->getId(), $medications);
 		$children = $this->children->forIds($ids);
-		return array_map(static fn (Medication $m): array => $m->toClient() + $children[(int)$m->getId()], $medications);
+		return array_map(fn (Medication $m): array => $this->toPayload($m, $children[(int)$m->getId()]), $medications);
 	}
 
 	private function payloadOf(Medication $medication): array {
-		return $medication->toClient() + $this->children->for((int)$medication->getId());
+		return $this->toPayload($medication, $this->children->for((int)$medication->getId()));
+	}
+
+	/** An account that no longer exists has no name, so its change shows the date alone. */
+	private function toPayload(Medication $medication, array $children): array {
+		$uid = $medication->getUpdatedBy();
+
+		return $medication->toClient($uid === null ? null : $this->accounts->getDisplayName($uid)) + $children;
 	}
 }

@@ -7,6 +7,12 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- The ficha ends with the day of the last change and the display name of the account that made it. A record with no
+  stored account, one changed through occ, and one whose account no longer exists show only the date. The API adds
+  `updatedBy` (#199).
+
 ### Changed
 
 - Only the members of `role-jefe-farmacia` and `role-quimico-farmaceutico`, and Nextcloud administrators, change or
