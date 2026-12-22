@@ -42,6 +42,11 @@
 						</NcButton>
 					</li>
 					<NcAppNavigationCaption name="Configuración" />
+					<NcAppNavigationItem name="Trazadores" :active="vocabulary === 'trazadores'" @click="openPage('trazadores')">
+						<template #counter>
+							{{ trazadorCount }}
+						</template>
+					</NcAppNavigationItem>
 					<NcAppNavigationItem name="Categorías" :active="vocabulary === 'categories'" @click="openPage('categories')">
 						<template #counter>
 							{{ categories.length }}
@@ -64,8 +69,16 @@
 					Menú
 				</NcButton>
 
+				<TrazadoresPage
+					v-if="vocabulary === 'trazadores'"
+					:medications="medications"
+					:error="error"
+					:busy="writeInFlight"
+					@close="closeVocabulary"
+					@mark="setTrazador" />
+
 				<VocabularyPage
-					v-if="vocabulary !== null"
+					v-else-if="vocabulary !== null"
 					:key="vocabulary"
 					:which="vocabulary"
 					:entries="vocabulary === 'categories' ? categories : abastece"
@@ -87,7 +100,8 @@
 					:filter="filter"
 					:canEdit="canEdit"
 					@update:filter="filter = $event"
-					@select="openDraft" />
+					@select="openDraft"
+					@manageTrazadores="openPage('trazadores')" />
 
 				<NcNoteCard v-if="retiredNotice" class="farmacia__notice" type="success">
 					{{ retiredNotice.name }} se retiró.
@@ -186,6 +200,7 @@ import ExportDialog from './components/ExportDialog.vue'
 import ImportDialog from './components/ImportDialog.vue'
 import MedicationDetail from './components/MedicationDetail.vue'
 import MedicationList from './components/MedicationList.vue'
+import TrazadoresPage from './components/TrazadoresPage.vue'
 import VocabularyPage from './components/VocabularyPage.vue'
 import { messageFrom, safeError } from './api.js'
 import { emptyFilter, medicationName } from './filters.js'
@@ -253,6 +268,7 @@ export default {
 		ImportDialog,
 		MedicationDetail,
 		MedicationList,
+		TrazadoresPage,
 		VocabularyPage,
 		DownloadIcon,
 		PlusIcon,
@@ -293,9 +309,8 @@ export default {
 			// The Medicamento just retired, while its «Deshacer» is offered.
 			retiredNotice: null,
 			// One write at a time; the sidebar stays on its record while it
-			// flies. The write in flight ('save', 'retire', 'restore' or
-			// 'availability'), null
-			// when none is (#97).
+			// flies. The write in flight ('save', 'retire', 'restore',
+			// 'availability' or 'trazador'), null when none is (#97).
 			writing: null,
 			error: '',
 			// The import review: one flag for the dialog, one document for
@@ -321,7 +336,7 @@ export default {
 			importReverted: false,
 			// The export's said-before screen: one flag, nothing to hold.
 			exporting: false,
-			// The «Configuración» page shown instead of the list: 'categories' | 'abastece' | null.
+			// The «Configuración» page shown instead of the list: 'trazadores' | 'categories' | 'abastece' | null.
 			vocabulary: null,
 			vocabularyError: '',
 			// The live opening of the page: openVocabulary ends the previous
@@ -357,6 +372,10 @@ export default {
 				}
 			}
 			return uses
+		},
+
+		trazadorCount() {
+			return this.medications.filter((m) => m.trazador).length
 		},
 
 		panelName() {
@@ -711,6 +730,22 @@ export default {
 			if (data !== null) {
 				this.show(draftFrom(data))
 			}
+		},
+
+		/**
+		 * «Agregar» and «Quitar» on the Trazadores page: the mark alone is sent, so nothing else changes.
+		 *
+		 * @param root0
+		 * @param root0.id
+		 * @param root0.trazador
+		 */
+		setTrazador({ id, trazador }) {
+			return this.writeMedication({
+				request: () => axios.put(generateUrl(`/apps/farmacia/medications/${id}`), { trazador }),
+				label: 'could not set the Trazador mark',
+				fallback: 'No se pudo cambiar el trazador. Revisa la conexión e inténtalo de nuevo.',
+				kind: 'trazador',
+			})
 		},
 
 		async undoRetire() {

@@ -9,6 +9,8 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- «Configuración» gains a Trazadores page: editors add any other active Medicamento and take one off with «Quitar»,
+  and under the Trazadores filter «Administrar trazadores» leads there (#201).
 - «Sin disponibilidad»: editors mark a Medicamento and unmark it with one button in the ficha. The table, the cards
   and the ficha show the mark, the ficha with the date it began, and Seguimiento filters by it. It counts nothing, and
   the Planilla and the Lotes leave it alone. The API adds `unavailableSince` (#200).

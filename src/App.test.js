@@ -1833,7 +1833,7 @@ describe('the left menu is the editors\' workplace (#198)', () => {
 	}))
 
 	it('offers the list, the three actions and the Configuración pages with their counts', () => {
-		expect(entries()).toEqual(['Medicamentos2', 'Agregar medicamento', 'Importar planilla', 'Exportar planilla', 'Configuración', 'Categorías1', 'Canales de abastece1'])
+		expect(entries()).toEqual(['Medicamentos2', 'Agregar medicamento', 'Importar planilla', 'Exportar planilla', 'Configuración', 'Trazadores0', 'Categorías1', 'Canales de abastece1'])
 		for (const text of ['Agregar medicamento', 'Importar planilla', 'Exportar planilla']) {
 			expect(button(text).find('svg').exists(), text).toBe(true)
 		}
@@ -1953,5 +1953,112 @@ describe('«Sin disponibilidad» is one button in the ficha (#200)', () => {
 
 		expect(errorCard()).toContain(SENTENCE)
 		expect(row('Amoxicilina')).not.toContain('Sin disponibilidad')
+	})
+})
+
+describe('the Trazadores page keeps the list the pharmacy follows (#201)', () => {
+	const medications = STATE.medications
+
+	beforeEach(() => {
+		wrapper.unmount()
+		STATE.medications = [A, { ...B, trazador: true }]
+		wrapper = mount(App)
+	})
+
+	afterEach(() => {
+		STATE.medications = medications
+		STATE.edits = true
+	})
+
+	const listed = () => wrapper.findAll('.trazadores-page__name').map((name) => name.text())
+	const selector = () => wrapper.findAllComponents(NcSelect)
+		.find((select) => select.props('inputLabel') === 'Medicamento para agregar como trazador')
+	const options = () => selector().props('options')
+	const counter = () => wrapper.findAll('.app-navigation-entry-wrapper')
+		.find((entry) => entry.find('a').text() === 'Trazadores').find('.app-navigation-entry__counter-wrapper').text()
+	const filterOption = () => dropdown('Seguimiento').props('options').find((option) => option.id === 'trazador').label
+
+	async function pick(name) {
+		selector().vm.$emit('update:modelValue', options().find((option) => option.label.startsWith(name)))
+		await nextTick()
+	}
+
+	it('adds one to the list, the filter\'s count and the ficha, sending only the mark', async () => {
+		await menu('Trazadores')
+		expect(listed()).toEqual(['Losartán'])
+		expect(options().map((option) => option.label)).toEqual(['Amoxicilina · F-001'])
+		expect(button('Agregar').element.disabled).toBe(true)
+
+		await pick('Amoxicilina')
+		const request = hold('put')
+		await click('Agregar')
+		expect(button('Quitar').element.disabled).toBe(true)
+		await request.resolve({ ...A, trazador: true })
+
+		expect(axios.put.mock.calls).toEqual([['/apps/farmacia/medications/1', { trazador: true }]])
+		expect(listed()).toEqual(['Amoxicilina', 'Losartán'])
+		expect(options()).toEqual([])
+		expect(selector().props('modelValue')).toBeNull()
+		expect(counter()).toBe('2')
+
+		await menu('Medicamentos')
+		expect(filterOption()).toBe('Trazadores (2)')
+		await select('Amoxicilina')
+		expect(ficha().text()).toMatch(/Trazador\s*Sí/)
+	})
+
+	it('«Quitar» takes one off the list, the filter\'s count and the ficha', async () => {
+		await menu('Trazadores')
+		const request = hold('put')
+		await click('Quitar')
+		await request.resolve({ ...B, trazador: false })
+
+		expect(axios.put.mock.calls).toEqual([['/apps/farmacia/medications/2', { trazador: false }]])
+		expect(listed()).toEqual([])
+		expect(wrapper.find('.trazadores-page').text()).toContain('Todavía no hay trazadores.')
+		expect(counter()).toBe('0')
+
+		await menu('Medicamentos')
+		expect(filterOption()).toBe('Trazadores (0)')
+		await select('Losartán')
+		expect(ficha().text()).not.toContain('Trazador')
+	})
+
+	it('says why a change is refused, keeps the list and the choice, and forgets it on the next visit', async () => {
+		await menu('Trazadores')
+		await pick('Amoxicilina')
+		const request = hold('put')
+		await click('Agregar')
+		await request.reject(REFUSED)
+
+		expect(wrapper.find('.trazadores-page .notecard--error').text()).toBe(SENTENCE)
+		expect(listed()).toEqual(['Losartán'])
+		expect(selector().props('modelValue').label).toBe('Amoxicilina · F-001')
+
+		await menu('Medicamentos')
+		await menu('Trazadores')
+		expect(wrapper.find('.trazadores-page .notecard--error').exists()).toBe(false)
+	})
+
+	it('offers «Administrar trazadores» beside the count only under the Trazadores filter', async () => {
+		expect(button('Administrar trazadores')).toBeUndefined()
+		await choose('Seguimiento', 'Trazadores')
+		await click('Administrar trazadores')
+
+		expect(listed()).toEqual(['Losartán'])
+
+		await click('← Volver a medicamentos')
+		expect(wrapper.find('.trazadores-page').exists()).toBe(false)
+		expect(rowNames()).toEqual(['Losartán'])
+	})
+
+	it('offers no «Administrar trazadores» to someone who does not edit', async () => {
+		wrapper.unmount()
+		STATE.edits = false
+		wrapper = mount(App)
+		await choose('Seguimiento', 'Trazadores')
+
+		expect(rowNames()).toEqual(['Losartán'])
+		expect(button('Administrar trazadores')).toBeUndefined()
 	})
 })

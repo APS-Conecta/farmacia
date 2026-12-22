@@ -25,6 +25,12 @@
 					@click="$emit('update:filter', { ...filter, [notice.key]: NO_DATA })">
 					{{ notice.count }} sin dato de {{ notice.topic }}: revísalos aparte
 				</NcButton>
+				<NcButton
+					v-if="canEdit && filter.segment === 'trazador'"
+					variant="secondary"
+					@click="$emit('manageTrazadores')">
+					Administrar trazadores
+				</NcButton>
 			</div>
 			<div
 				v-if="!phone"
@@ -187,7 +193,7 @@ export default {
 		canEdit: { type: Boolean, required: true },
 	},
 
-	emits: ['select', 'update:filter'],
+	emits: ['select', 'update:filter', 'manageTrazadores'],
 
 	data() {
 		return {
