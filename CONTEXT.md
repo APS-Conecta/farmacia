@@ -32,6 +32,9 @@ _Avoid_: familia, clase ATC (it is not the ATC classification).
 
 **Retirar / restaurar**: logical removal and recovery. Nothing is deleted. _Avoid_: eliminar.
 
+**Ficha**: the read-only view of one Medicamento in the right-hand panel, safety first. An editor's
+«Editar» turns it into the form.
+
 **Planilla**: the CSV that goes into and out of the app. The database is the source of truth;
 the CSV is a projection.
 

@@ -21,7 +21,7 @@ const Host = defineComponent({
 		return h(MedicationDetail, {
 			key: this.draft.key,
 			draft: this.draft,
-			retired: this.draft.retired,
+			canEdit: true,
 			categories: [],
 			abastece: [],
 		})
@@ -41,110 +41,116 @@ describe('MedicationDetail inside a keyed host (L2-16)', () => {
 		const wrapper = mount(Host)
 
 		// Arm the two-step confirm on record A.
-		detailOf(wrapper).vm.confirmingRetire = true
-		await nextTick()
-		expect(detailOf(wrapper).text()).toContain('Se retira del arsenal y de la lista')
+		await buttonNamed(detailOf(wrapper), 'Retirar').trigger('click')
+		expect(detailOf(wrapper).text()).toContain('Sale de la lista')
 
 		// Select record B: the key changes, the sidebar remounts, the armed
 		// confirm must not cross records.
 		wrapper.vm.draft = draftFrom({ id: 2, producto: 'B', retired: false })
 		await nextTick()
 
-		expect(detailOf(wrapper).vm.confirmingRetire).toBe(false)
-		expect(detailOf(wrapper).text()).not.toContain('Se retira del arsenal y de la lista')
-		expect(detailOf(wrapper).text()).toContain('Guardar')
+		expect(detailOf(wrapper).text()).not.toContain('Sale de la lista')
+		expect(buttonNamed(detailOf(wrapper), 'Editar')).toBeDefined()
 	})
 
-	it('resets the adder text the same way', async () => {
-		const wrapper = mount(Host)
+	it('offers each FDA letter of payload.js with its meaning (L2-18)', () => {
+		const wrapper = mount(MedicationDetail, {
+			props: { draft: blankDraft(), categories: [], abastece: [], editing: true },
+		})
 
-		detailOf(wrapper).vm.newRestriction = 'Solo receta retenida'
-		wrapper.vm.draft = draftFrom({ id: 2, producto: 'B', retired: false })
-		await nextTick()
-
-		expect(detailOf(wrapper).vm.newRestriction).toBe('')
-	})
-
-	it('resets the adder text when one new draft replaces another (#76)', async () => {
-		const wrapper = mount(Host)
-
-		// "Agregar medicamento": the sidebar opens a first new draft, still
-		// id-less. Text typed into its adders belongs to that draft alone.
-		wrapper.vm.draft = blankDraft()
-		await nextTick()
-		detailOf(wrapper).vm.newGes = '80'
-		detailOf(wrapper).vm.newRestriction = 'Solo receta retenida'
-
-		// "Agregar medicamento" again, over the open draft: a second new
-		// draft. Its mount must not carry the abandoned one's typed text —
-		// one click on "Agregar" would attach a GES or a Restricción the
-		// person never typed for this Medicamento.
-		wrapper.vm.draft = blankDraft()
-		await nextTick()
-
-		expect(detailOf(wrapper).vm.newGes).toBe('')
-		expect(detailOf(wrapper).vm.newRestriction).toBe('')
-	})
-
-	it('renders the FDA options from payload.js (L2-18)', () => {
-		const wrapper = mount(Host)
-
-		// The import is the value's one home — the component's copy is gone,
-		// and the picker serves exactly the five the server refuses by.
-		expect(detailOf(wrapper).vm.FDA_OPTIONS).toEqual(FDA_OPTIONS)
-		expect(FDA_OPTIONS).toEqual(['A', 'B', 'C', 'D', 'X'])
-	})
-
-	it('adds GES and restriction items on Enter key press', async () => {
-		const wrapper = mount(Host)
-		const detail = detailOf(wrapper)
-
-		const textFields = detail.findAllComponents({ name: 'NcTextField' })
-		const gesField = textFields.find((tf) => tf.props('label') === 'Agregar número GES')
-		await gesField.find('input').setValue('80')
-		await gesField.find('input').trigger('keydown.enter')
-
-		expect(wrapper.vm.draft.ges).toContain('80')
-		expect(detail.vm.newGes).toBe('')
-
-		const restrictionField = textFields.find((tf) => tf.props('label') === 'Agregar restricción')
-		await restrictionField.find('input').setValue('Solo receta retenida')
-		await restrictionField.find('input').trigger('keydown.enter')
-
-		expect(wrapper.vm.draft.restricciones).toContain('Solo receta retenida')
-		expect(detail.vm.newRestriction).toBe('')
+		const fda = wrapper.findAllComponents({ name: 'NcSelect' })
+			.find((select) => select.props('inputLabel') === 'Categoría FDA en embarazo')
+		expect(fda.props('options').map((option) => option.label)).toEqual([
+			'A · Sin riesgo en estudios',
+			'B · Sin riesgo en animales',
+			'C · Riesgo no descartado',
+			'D · Riesgo demostrado',
+			'X · Contraindicado',
+		])
+		expect(fda.props('options').map((option) => option.id)).toEqual(FDA_OPTIONS)
 	})
 
 	it('disarms Retirar when the same record is retired and restored', async () => {
 		const wrapper = mount(Host)
 		const detail = detailOf(wrapper)
 
-		await buttonNamed(detail, 'Retirar del arsenal').trigger('click')
+		await buttonNamed(detail, 'Retirar').trigger('click')
 		expect(buttonNamed(detail, 'Cancelar')).toBeDefined()
 
-		// App's retire, then restore: a fresh draft with the same id, so the
-		// keyed sidebar patches this instance instead of remounting it.
+		// A fresh draft with the same id, so the keyed sidebar patches this
+		// instance instead of remounting it.
 		wrapper.vm.draft = draftFrom({ id: 1, producto: 'A', retired: true })
 		await nextTick()
+		expect(buttonNamed(detail, 'Restaurar')).toBeDefined()
+		expect(buttonNamed(detail, 'Editar')).toBeUndefined()
+		expect(detail.text()).toContain('Está retirado: no aparece en la lista.')
 		wrapper.vm.draft = draftFrom({ id: 1, producto: 'A', retired: false })
 		await nextTick()
 
 		expect(detailOf(wrapper).vm).toBe(detail.vm)
-		expect(buttonNamed(detail, 'Retirar del arsenal')).toBeDefined()
-		expect(buttonNamed(detail, 'Retirar')).toBeUndefined()
+		expect(buttonNamed(detail, 'Editar')).toBeDefined()
 		expect(buttonNamed(detail, 'Cancelar')).toBeUndefined()
 	})
 
-	it('disarms on Cancelar and emits retire once on Retirar', async () => {
+	it('disarms on Cancelar and emits retire once on the second Retirar', async () => {
 		const wrapper = mount(Host)
 		const detail = detailOf(wrapper)
 
-		await buttonNamed(detail, 'Retirar del arsenal').trigger('click')
+		await buttonNamed(detail, 'Retirar').trigger('click')
 		await buttonNamed(detail, 'Cancelar').trigger('click')
 		expect(buttonNamed(detail, 'Cancelar')).toBeUndefined()
 
-		await buttonNamed(detail, 'Retirar del arsenal').trigger('click')
+		await buttonNamed(detail, 'Retirar').trigger('click')
+		expect(detail.emitted('retire')).toBeUndefined()
 		await buttonNamed(detail, 'Retirar').trigger('click')
 		expect(detail.emitted('retire')).toHaveLength(1)
+	})
+
+	it('shows every filled-in field of a full record on the ficha, grouped', () => {
+		const draft = draftFrom({
+			id: 1,
+			codigo: 'F-001',
+			producto: 'Marca',
+			mg: '50',
+			presentacion: 'Comprimido',
+			categoryId: 1,
+			programa: 'Salud mental',
+			trazador: true,
+			ges: [34, 85],
+			restricciones: ['Uno', 'Dos'],
+			abastece: [2],
+			indicacion: 'Ind',
+			dosificacion: 'Dos al día',
+			precauciones: 'Pre',
+			observaciones: 'Obs',
+			riesgoColinergicoAm: true,
+			fdaEmbarazo: 'X',
+			ajusteRenal: 'Reducir',
+		})
+		const wrapper = mount(MedicationDetail, {
+			props: { draft, categories: [{ id: 1, label: 'Otros' }], abastece: [{ id: 2, label: 'CESFAM' }] },
+		})
+
+		expect(wrapper.findAll('h3').map((h) => h.text()))
+			.toEqual(['Seguridad', 'Uso clínico', 'Comentarios de farmacia', 'Cobertura', 'Identificación'])
+		expect(wrapper.findAll('dd').map((dd) => dd.element.textContent.trim())).toEqual([
+			'Categoría X',
+			'Reducir',
+			'Riesgo colinérgico',
+			'Ind',
+			'Dos al día',
+			'Pre',
+			'Uno\nDos',
+			'Obs',
+			'34, 85',
+			'Salud mental',
+			'CESFAM',
+			'Sí',
+			'F-001',
+			'50',
+			'Comprimido',
+			'Otros',
+		])
+		expect(wrapper.text()).not.toContain('Está retirado')
 	})
 })

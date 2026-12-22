@@ -15,6 +15,10 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 - The active Medicamentos read in one bordered table, or as cards with «Tarjetas» and always on a phone: name,
   presentación, código, «Riesgo colinérgico», «Trazador», indication and dose, pregnancy, renal adjustment, GES,
   Abastece and «Comentarios» (the stored Observaciones). Medicamento, Embarazo and GES sort from their titles (#194).
+- A Medicamento opens as a read-only ficha, safety first. Editors press «Editar» for the same form that «Agregar
+  medicamento» opens: GES numbers separated by commas, restricciones one per line, each FDA letter with its meaning,
+  Observaciones labelled «Comentarios», and a question before unsaved changes are lost. «Retirar» takes two presses
+  and offers «Deshacer» (#197).
 
 ## [0.14.2] - 2026-12-19
 
