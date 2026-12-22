@@ -53,9 +53,6 @@ use OCP\AppFramework\Db\DoesNotExistException;
  * doctrine).
  */
 class ImportService {
-	/** The FDA pregnancy categories, as MedicationService states them. */
-	private const FDA_CATEGORIES = ['A', 'B', 'C', 'D', 'X'];
-
 	/** The width of farmacia_import.actor, as Version000100Date20260917000000 sets it. */
 	private const ACTOR_MAX = 64;
 
@@ -384,7 +381,7 @@ class ImportService {
 
 		if (array_key_exists('fdaEmbarazo', $payload)) {
 			$fda = strtoupper(trim((string)$payload['fdaEmbarazo']));
-			if ($fda !== '' && !in_array($fda, self::FDA_CATEGORIES, true)) {
+			if ($fda !== '' && !in_array($fda, MedicationService::FDA_CATEGORIES, true)) {
 				$problems[] = sprintf('la celda FDA embarazo dice «%s»: A, B, C, D, X o vacía, para sin dato', (string)$payload['fdaEmbarazo']);
 			}
 		}
