@@ -57,11 +57,11 @@ class CsvReader {
 	 * Some fields accept two spellings: the canonical heading the export
 	 * emits and the shorter one a hand-typed planilla is likely to carry
 	 * («Fármaco» for «Fármaco (DCI)», «Riesgo colinérgico» for «Riesgo
-	 * colinérgico AM» — one or the other, never both: a planilla that
+	 * colinérgico AM», «Comentarios» for «Observaciones» — one or the other, never both: a planilla that
 	 * carries both is refused (columns()), because column order picking the
 	 * winner would stage the later cell's clears as if the file meant them.
 	 * The export's canonical set, which the round-trip
-	 * turns on: Código, Producto, Fármaco (DCI), Mg, Presentación,
+	 * turns on: Código, Producto, Fármaco (DCI), Mg, Unidad, Presentación,
 	 * Categoría, Trazador, GES, Restricciones, Abastece, Programa,
 	 * Indicación, Dosificación, Precauciones, Observaciones, Riesgo
 	 * colinérgico AM, FDA embarazo, Ajuste renal.
@@ -72,6 +72,7 @@ class CsvReader {
 		'farmaco' => 'farmaco',
 		'farmaco_dci' => 'farmaco',
 		'mg' => 'mg',
+		'unidad' => 'unit',
 		'presentacion' => 'presentacion',
 		'categoria' => 'categoria',
 		'categoria_terapeutica' => 'categoria',
@@ -84,6 +85,7 @@ class CsvReader {
 		'dosificacion' => 'dosificacion',
 		'precauciones' => 'precauciones',
 		'observaciones' => 'observaciones',
+		'comentarios' => 'observaciones',
 		'riesgo_colinergico_am' => 'riesgoColinergicoAm',
 		'riesgo_colinergico' => 'riesgoColinergicoAm',
 		'fda_embarazo' => 'fdaEmbarazo',
@@ -117,7 +119,7 @@ class CsvReader {
 			throw new InvalidImportException(
 				'La primera fila debe ser el encabezado y no tiene una columna «Código». '
 				. 'Las columnas que se leen son: Código, Producto, Fármaco (DCI), Mg, '
-				. 'Presentación, Categoría, Trazador, GES, Restricciones, Abastece, '
+				. 'Unidad, Presentación, Categoría, Trazador, GES, Restricciones, Abastece, '
 				. 'Programa, Indicación, Dosificación, Precauciones, Observaciones, '
 				. 'Riesgo colinérgico AM, FDA embarazo y Ajuste renal. Las demás se ignoran.',
 			);

@@ -9,6 +9,9 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- The Planilla carries «Unidad» beside «Mg», and the import splits a known unit out of «Mg» («500 mg»). A value that
+  changes with no unit drops the stored one. The import also reads the heading «Comentarios» as «Observaciones»
+  (#203).
 - A concentración carries its unit: the form offers the units by kind and takes another one, «µg» is stored as «mcg»
   and «cc» as «mL», a lone «U» is refused, and a value and its unit go together on the form and the API, which adds
   `unit`. A stored or imported value without a unit reads «falta la unidad» (#202).

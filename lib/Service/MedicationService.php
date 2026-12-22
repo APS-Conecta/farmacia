@@ -67,6 +67,7 @@ class MedicationService {
 		'producto' => [self::PRODUCTO_MAX, 'Producto'],
 		'farmaco' => [255, 'Fármaco (DCI)'],
 		'mg' => [64, 'Mg'],
+		'unit' => [64, 'Unidad'],
 		'presentacion' => [255, 'Presentación'],
 		'programa' => [128, 'Programa'],
 	];
@@ -351,12 +352,29 @@ class MedicationService {
 	}
 
 	/** A unit written one way: «µg» is «mcg», «cc» is «mL». Nothing converts between units. */
-	private static function unit(string $unit): string {
+	public static function unit(string $unit): string {
 		if (strcasecmp($unit, 'U') === 0) {
 			throw new InvalidMedicationException('Escribe «UI»: una «U» sola se puede leer como un cero.');
 		}
 
 		return (string)preg_replace(['/[µμ]g/u', '/\bcc\b/iu'], ['mcg', 'mL'], $unit);
+	}
+
+	/**
+	 * A «Mg» cell as value and unit: split only where it is a number followed by a unit the
+	 * app offers, so nothing is guessed.
+	 *
+	 * @return array{string, ?string}
+	 * @throws InvalidMedicationException on a lone «U»
+	 */
+	public static function splitUnit(string $cell): array {
+		if (preg_match('/^(\d[\d.,:\/+]*)\s*(\D.*)$/u', $cell, $parts) !== 1) {
+			return [$cell, null];
+		}
+		$unit = self::unit($parts[2]);
+		$offered = array_merge(...array_values(json_decode((string)file_get_contents(__DIR__ . '/../units.json'), true)));
+
+		return in_array($unit, $offered, true) ? [$parts[1], $unit] : [$cell, null];
 	}
 
 	private function fda(mixed $value): ?string {

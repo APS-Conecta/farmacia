@@ -1,0 +1,8 @@
+{
+	"Frecuentes": ["mg", "mcg", "g", "mg/mL", "mg/5 mL", "mcg/dosis", "UI", "UI/mL", "%"],
+	"Masa": ["ng"],
+	"Volumen": ["L", "mL", "gotas"],
+	"Concentración": ["mcg/mL", "g/100 mL", "% p/v", "% p/p", "% v/v", "dilución"],
+	"Actividad": ["mEq", "mmol", "UFC", "MBq", "mCi"],
+	"Liberación": ["mg/h", "mcg/h", "mcg/kg/min", "mg/kg/h", "mcg/inhalación"]
+}

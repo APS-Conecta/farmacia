@@ -21,14 +21,31 @@ final class UnitTest extends IntegrationTestCase {
 	}
 
 	/** A record with a value and no unit, as the Planilla and every record before the column have it. */
-	private function withoutUnit(string $codigo): int {
-		$apply = Server::get(ApplyService::class);
-		$doc = $this->stage("Código;Producto;Categoría;Mg\n$codigo;Producto de prueba;Otros;500\n");
-		$apply->apply((int)$doc['batch']['id']);
-		$id = (int)array_column($this->medications->listAll(), 'id', 'codigo')[$codigo];
+	private function withoutUnit(string $codigo, string $mg = '500'): int {
+		// Through the service's import door: the staging would split a unit out of the value.
+		$id = (int)$this->medications->create([
+			'codigo' => $codigo,
+			'producto' => 'Producto de prueba',
+			'categoryId' => $this->categoryIdBySlug('otros'),
+			'mg' => $mg,
+		], fromPlanilla: true)['id'];
 		$this->created[] = $id;
 
 		return $id;
+	}
+
+	/** Stage and apply one Planilla, registering what it creates. */
+	private function import(string $planilla): void {
+		$doc = $this->stage($planilla);
+		Server::get(ApplyService::class)->apply((int)$doc['batch']['id']);
+		foreach ($doc['rows'] as $row) {
+			$this->created[] = (int)$this->stored($row['codigo'])['id'];
+		}
+	}
+
+	/** @return array<string, mixed> */
+	private function stored(string $codigo): array {
+		return array_column($this->medications->listAll(), null, 'codigo')[$codigo];
 	}
 
 	private function assertRefused(string $sentence, callable $write): void {
@@ -111,6 +128,91 @@ final class UnitTest extends IntegrationTestCase {
 
 		self::assertSame(1, $revert['updated']);
 		self::assertSame(['500', null], [$this->medications->read($id)['mg'], $this->medications->read($id)['unit']]);
+	}
+
+	/** @return array<string, array{string, string, ?string}> the cell, the value and the unit stored */
+	public static function cellsCarryingTheirUnit(): array {
+		return [
+			'mg' => ['500 mg', '500', 'mg'],
+			'micro sign' => ['100 µg', '100', 'mcg'],
+			'no space' => ['500mg', '500', 'mg'],
+			'per volume, per cc' => ['250 mg/5 cc', '250', 'mg/5 mL'],
+			'percent' => ['0,9 %', '0,9', '%'],
+			'no unit to take' => ['500', '500', null],
+			// Never a guess: neither cell ends in a unit the vocabulary knows.
+			'unknown unit' => ['10 mg/2 mL', '10 mg/2 mL', null],
+			'a ratio' => ['1:1.000', '1:1.000', null],
+		];
+	}
+
+	/** @dataProvider cellsCarryingTheirUnit */
+	public function testTheImportSplitsAKnownUnitOutOfTheMgCell(string $cell, string $mg, ?string $unit): void {
+		$this->import("Código;Producto;Categoría;Mg\nUN-SPLIT;Producto de prueba;Otros;$cell\n");
+
+		$stored = $this->stored('UN-SPLIT');
+		self::assertSame([$mg, $unit], [$stored['mg'], $stored['unit']]);
+	}
+
+	/** @return array<string, array{string, string, string}> headings, cells, the sentence */
+	public static function problemRows(): array {
+		$lone = 'Escribe «UI»: una «U» sola se puede leer como un cero.';
+
+		return [
+			'a lone U beside the value' => ['Mg;Unidad', '100;U', $lone],
+			'a lone U inside Mg' => ['Mg', '100 U', $lone],
+			'a unit without a value' => ['Mg;Unidad', ';mg', 'Falta la concentración: escríbela o borra la unidad.'],
+			'two units' => ['Mg;Unidad', '500 mg;mcg', 'la celda Mg dice «500 mg» y la celda Unidad «mcg»: deja una sola unidad'],
+			'an overlong unit' => ['Mg;Unidad', '1;' . str_repeat('a', 65), 'la celda Unidad pasa de 64 caracteres'],
+		];
+	}
+
+	/** @dataProvider problemRows */
+	public function testAUnitTheImportCannotReadIsAProblemRow(string $headings, string $cells, string $sentence): void {
+		$row = $this->stage("Código;Producto;Categoría;$headings\nUN-BAD;Producto de prueba;Otros;$cells\n")['rows'][0];
+
+		self::assertSame(['unsupported', 'invalid', $sentence], [$row['disposition'], $row['status'], $row['notes']]);
+	}
+
+	/** @return array<string, array{string, string, string, ?string, ?string}> headings, cells, disposition, value and unit after the Lote */
+	public static function planillasOverAStoredUnit(): array {
+		return [
+			'no Unidad column, same value' => ['Mg', '500', 'unchanged', '500', 'mg'],
+			'no Unidad column, same value and unit in Mg' => ['Mg', '500 mg', 'unchanged', '500', 'mg'],
+			'no Mg nor Unidad column' => ['Programa', 'Cardiovascular', 'update', '500', 'mg'],
+			'the same unit in both cells' => ['Mg;Unidad', '500 mg;mg', 'unchanged', '500', 'mg'],
+			'only the unit changes' => ['Unidad', 'g', 'update', '500', 'g'],
+			'a unit written another way' => ['Unidad', 'µg', 'update', '500', 'mcg'],
+			'a unit at the column width' => ['Unidad', str_repeat('a', 64), 'update', '500', str_repeat('a', 64)],
+			'another unit inside Mg' => ['Mg', '500 mcg', 'update', '500', 'mcg'],
+			'another value, no unit' => ['Mg', '250', 'update', '250', null],
+			'emptied Mg' => ['Mg', '', 'update', null, null],
+			'emptied Unidad' => ['Mg;Unidad', '500;', 'update', '500', null],
+		];
+	}
+
+	/** @dataProvider planillasOverAStoredUnit */
+	public function testAPlanillaOverAStoredUnitAndItsUndo(string $headings, string $cells, string $disposition, ?string $mg, ?string $unit): void {
+		$this->medication('UN-OVER', ['mg' => '500', 'unit' => 'mg']);
+		$apply = Server::get(ApplyService::class);
+		$doc = $this->stage("Código;$headings\nUN-OVER;$cells\n");
+		self::assertSame($disposition, $doc['rows'][0]['disposition']);
+
+		$apply->apply((int)$doc['batch']['id']);
+		$stored = $this->stored('UN-OVER');
+		self::assertSame([$mg, $unit], [$stored['mg'], $stored['unit']]);
+
+		$this->createdBatches[] = (int)$apply->revert((int)$doc['batch']['id'], 'test')['id'];
+		$stored = $this->stored('UN-OVER');
+		self::assertSame(['500', 'mg'], [$stored['mg'], $stored['unit']]);
+	}
+
+	/** A record written before the split may carry the unit inside its value: its own export leaves it alone. */
+	public function testAStoredValueCarryingItsUnitReadsUnchanged(): void {
+		$this->withoutUnit('UN-KEPT', '500 mg');
+
+		$row = $this->stage("Código;Mg;Unidad\nUN-KEPT;500 mg;\n")['rows'][0];
+
+		self::assertSame('unchanged', $row['disposition']);
 	}
 
 	public function testTheMigrationAddsTheColumn(): void {

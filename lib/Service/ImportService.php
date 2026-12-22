@@ -15,6 +15,7 @@ use OCA\Farmacia\Db\ImportRow;
 use OCA\Farmacia\Db\ImportRowMapper;
 use OCA\Farmacia\Db\MedicationMapper;
 use OCA\Farmacia\Exception\InvalidImportException;
+use OCA\Farmacia\Exception\InvalidMedicationException;
 use OCP\AppFramework\Db\DoesNotExistException;
 
 /**
@@ -397,6 +398,12 @@ class ImportService {
 			$problems[] = self::listCapProblem('Restricciones', 'restricciones');
 		}
 
+		try {
+			$payload = $this->concentration($payload, $stored);
+		} catch (InvalidMedicationException $e) {
+			$problems[] = $e->getMessage();
+		}
+
 		foreach (MedicationService::CELL_CAPS as $key => [$max, $column]) {
 			if (array_key_exists($key, $payload) && mb_strlen(trim((string)$payload[$key])) > $max) {
 				$problems[] = sprintf('la celda %s pasa de %d caracteres', $column, $max);
@@ -506,6 +513,43 @@ class ImportService {
 				? 'el registro está retirado: la importación no lo toca'
 				: $this->pendingNotes($pending),
 		];
+	}
+
+	/**
+	 * The row's value and unit, written into its payload: a unit inside the «Mg» cell is split
+	 * out, and a value that changes with no unit empties the stored one.
+	 *
+	 * @param array<string, mixed> $payload
+	 * @param ?array<string, mixed> $stored
+	 * @return array<string, mixed>
+	 * @throws InvalidMedicationException when the row's cells make no concentración
+	 */
+	private function concentration(array $payload, ?array $stored): array {
+		$unit = MedicationService::unit(trim((string)($payload['unit'] ?? '')));
+		if (array_key_exists('unit', $payload)) {
+			$payload['unit'] = $unit;
+		}
+		$mg = trim((string)($payload['mg'] ?? ''));
+		$storedMg = trim((string)($stored['comparable']['mg'] ?? ''));
+
+		// A cell that repeats the stored value stays as written, whatever it holds.
+		if (array_key_exists('mg', $payload) && $mg !== $storedMg) {
+			[$value, $inCell] = MedicationService::splitUnit($mg);
+			if ($inCell !== null) {
+				if ($unit !== '' && $unit !== $inCell) {
+					throw new InvalidMedicationException(sprintf('la celda Mg dice «%s» y la celda Unidad «%s»: deja una sola unidad', $mg, $unit));
+				}
+				[$payload['mg'], $payload['unit']] = [$value, $inCell];
+			} else {
+				$payload['unit'] = $unit;
+			}
+		}
+
+		if (($payload['unit'] ?? '') !== '' && trim((string)($payload['mg'] ?? $storedMg)) === '') {
+			throw new InvalidMedicationException('Falta la concentración: escríbela o borra la unidad.');
+		}
+
+		return $payload;
 	}
 
 	/**
@@ -664,7 +708,7 @@ class ImportService {
 			$input['producto'] = trim((string)$payload['producto']);
 		}
 
-		foreach (['farmaco', 'mg', 'presentacion', 'programa', 'indicacion', 'dosificacion', 'precauciones', 'observaciones', 'ajusteRenal'] as $key) {
+		foreach (['farmaco', 'mg', 'unit', 'presentacion', 'programa', 'indicacion', 'dosificacion', 'precauciones', 'observaciones', 'ajusteRenal'] as $key) {
 			if (array_key_exists($key, $payload)) {
 				$value = trim((string)$payload[$key]);
 				$input[$key] = $value === '' ? null : $value;

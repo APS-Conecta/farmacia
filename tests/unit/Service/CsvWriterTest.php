@@ -32,6 +32,7 @@ final class CsvWriterTest extends TestCase {
 		'producto' => 'Paracetamol 500 mg comprimidos',
 		'farmaco' => 'paracetamol',
 		'mg' => '500',
+		'unit' => 'mg',
 		'presentacion' => 'Comprimido',
 		'programa' => null,
 		'trazador' => true,
@@ -52,7 +53,7 @@ final class CsvWriterTest extends TestCase {
 	];
 
 	/** The canonical heading, in the reader's own documented order. */
-	private const HEADING = 'Código;Producto;Fármaco (DCI);Mg;Presentación;Categoría;Trazador;GES;Restricciones;Abastece;Programa;Indicación;Dosificación;Precauciones;Observaciones;Riesgo colinérgico AM;FDA embarazo;Ajuste renal';
+	private const HEADING = 'Código;Producto;Fármaco (DCI);Mg;Unidad;Presentación;Categoría;Trazador;GES;Restricciones;Abastece;Programa;Indicación;Dosificación;Precauciones;Observaciones;Riesgo colinérgico AM;FDA embarazo;Ajuste renal';
 
 	protected function setUp(): void {
 		$this->writer = new CsvWriter();
@@ -73,6 +74,7 @@ final class CsvWriterTest extends TestCase {
 		$cells = (new CsvReader())->read($this->writer->write([self::ROW]))[0]['cells'];
 
 		self::assertSame('F-001', $cells['codigo']);
+		self::assertSame('mg', $cells['unit']);
 		self::assertSame('Paracetamol 500 mg comprimidos', $cells['producto']);
 		self::assertSame('Analgésicos / antipiréticos / antiinflamatorios', $cells['categoria']);
 		self::assertSame('Sí', $cells['trazador'], 'the sí/no cells carry the planilla\'s own words');

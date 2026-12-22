@@ -55,6 +55,13 @@ final class RoundTripTest extends IntegrationTestCase {
 			'producto' => 'Enalapril 10 mg comprimidos',
 			'ajusteRenal' => 'Reducir dosis en insuficiencia renal',
 		]);
+		// A value without its unit, as an import leaves one.
+		$this->created[] = (int)Server::get(MedicationService::class)->create([
+			'codigo' => 'RT-003',
+			'producto' => 'Sin unidad',
+			'categoryId' => $this->categoryIdBySlug('otros'),
+			'mg' => '500',
+		], fromPlanilla: true)['id'];
 
 		$file = $this->exports->export();
 		self::assertSame('text/csv; charset=utf-8', $file['mime']);
@@ -62,7 +69,7 @@ final class RoundTripTest extends IntegrationTestCase {
 
 		$review = $this->stage($file['body'], $file['filename']);
 
-		self::assertSame(2, $review['batch']['unchanged'], 'every exported row reads unchanged against the arsenal it came from');
+		self::assertSame(3, $review['batch']['unchanged'], 'every exported row reads unchanged against the arsenal it came from');
 		self::assertSame(
 			0,
 			$review['batch']['created'] + $review['batch']['updated']
