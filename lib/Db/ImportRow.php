@@ -47,13 +47,25 @@ use OCP\AppFramework\Db\Entity;
  * @method void setNotes(?string $notes)
  */
 class ImportRow extends Entity {
+	public const DISPOSITION_CREATE = 'create';
+	public const DISPOSITION_UPDATE = 'update';
+	public const DISPOSITION_UNCHANGED = 'unchanged';
+	public const DISPOSITION_SKIPPED = 'skipped';
+	public const DISPOSITION_DUPLICATE = 'duplicate';
+	public const DISPOSITION_UNSUPPORTED = 'unsupported';
+	public const DISPOSITIONS = [self::DISPOSITION_CREATE, self::DISPOSITION_UPDATE, self::DISPOSITION_UNCHANGED, self::DISPOSITION_SKIPPED, self::DISPOSITION_DUPLICATE, self::DISPOSITION_UNSUPPORTED];
+
+	public const STATUS_STAGED = 'staged';
+	public const STATUS_UNRESOLVED_VOCABULARY = 'unresolved-vocabulary';
+	public const STATUS_INVALID = 'invalid';
+
 	protected $batchId = 0;
 	protected $lineNumber = 0;
 	protected $codigo = '';
 	protected $payload = '';
-	protected $disposition = 'create';
+	protected $disposition = self::DISPOSITION_CREATE;
 	protected $beforeValues = null;
-	protected $status = 'staged';
+	protected $status = self::STATUS_STAGED;
 	protected $notes = null;
 
 	public function __construct() {
