@@ -6,10 +6,10 @@ The domain's words, fixed so the code says what the team says. The terms are Spa
 screens and the people who read them say them in Spanish; the code around them is English, and
 its ADRs cite the terms as written here. _Avoid_ marks a term that must not appear.
 
-**Arsenal farmacológico**: the complete catalogue of medications the CESFAM uses.
-_Avoid_: stock, inventario, bodega.
+**Lista de medicamentos** («Medicamentos», «la lista»): the complete catalogue of medications the CESFAM uses.
+_Avoid_: arsenal, stock, inventario, bodega.
 
-**Medicamento**: one row of the arsenal: commercial product + active ingredient + presentation
+**Medicamento**: one row of the Lista de medicamentos: commercial product + active ingredient + presentation
 + coverage and clinical-safety data.
 
 **Concentración**: the strength of a Medicamento: a value as typed («500», «875/125», «1:1.000»),
@@ -44,5 +44,5 @@ the CSV is a projection.
 
 **Lote**: a reviewable and revertible import run, with its author and time.
 
-**Editor**: an account that changes and exports the arsenal: a member of `role-jefe-farmacia` or
+**Editor**: an account that changes and exports the Lista de medicamentos: a member of `role-jefe-farmacia` or
 `role-quimico-farmaceutico`, or a Nextcloud administrator. Everyone else reads (ADR-0006).

@@ -9,8 +9,8 @@
 	<NcDialog name="Exportar planilla" @closing="$emit('close')">
 		<div class="export-dialog">
 			<p class="export-dialog__hint">
-				El arsenal farmacológico completo como CSV, con todas las
-				columnas, listo para abrir en Excel o LibreOffice.
+				La lista completa de medicamentos como CSV, con todas las
+				columnas, lista para abrir en Excel o LibreOffice.
 			</p>
 			<p class="export-dialog__hint">
 				Las celdas con varios valores (GES, restricciones, canales de
@@ -18,7 +18,7 @@
 				revisión lo recibe fila por fila como cualquier planilla.
 			</p>
 			<p class="export-dialog__hint">
-				Los medicamentos retirados no van: la planilla es el arsenal que
+				Los medicamentos retirados no van: la planilla es la lista que
 				la app muestra.
 			</p>
 		</div>

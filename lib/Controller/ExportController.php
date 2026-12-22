@@ -16,8 +16,8 @@ use OCP\IRequest;
 
 /**
  * The planilla's other door. One route, one file, no branches: there is
- * nothing to refuse — the whole live arsenal is the export, and an empty
- * arsenal is an honest headings-only planilla, not an error — and nothing
+ * nothing to refuse — the whole live list is the export, and an empty
+ * list is an honest headings-only planilla, not an error — and nothing
  * to confirm, because no personal data is involved (territorio's
  * plain/withContacts split and its export log exist for contacts farmacia
  * never stores; the Not-Building line keeps it that way).

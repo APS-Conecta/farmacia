@@ -224,7 +224,7 @@ final class ApplyServiceTest extends TestCase {
 			$this->service->apply(11);
 			self::fail('a código that stopped resolving must refuse the apply');
 		} catch (InvalidImportException $e) {
-			self::assertSame('La línea 7 actualizaría el código «F-404», que ya no está en el arsenal: importa la planilla de nuevo.', $e->getMessage());
+			self::assertSame('La línea 7 actualizaría el código «F-404», que ya no está en la lista: importa la planilla de nuevo.', $e->getMessage());
 		}
 	}
 

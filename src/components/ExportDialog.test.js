@@ -8,6 +8,6 @@ describe('ExportDialog', () => {
 		mount(ExportDialog, {
 			attachTo: document.body,
 		})
-		expect(document.body.textContent).toContain('la planilla es el arsenal que la app muestra')
+		expect(document.body.textContent).toContain('la planilla es la lista que la app muestra')
 	})
 })

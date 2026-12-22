@@ -7,6 +7,11 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- Screens, refusals, the OpenAPI descriptions, the app's summary and the README call the catalogue «Medicamentos» or
+  «la lista»; `CONTEXT.md` names it «Lista de medicamentos» (#207).
+
 ### Added
 
 - The «Tabla»/«Tarjetas» choice and the sort of the Medicamentos list survive the app's own reload, as the search and
