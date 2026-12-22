@@ -31,6 +31,8 @@ class MedicationService {
 	 */
 	public const LIST_CAP = 200;
 
+	public const UNIT_WITHOUT_VALUE = 'Falta la concentración: escríbela o borra la unidad.';
+
 	private const CODIGO_MAX = 128;
 	private const PRODUCTO_MAX = 255;
 
@@ -118,7 +120,7 @@ class MedicationService {
 
 	/**
 	 * @param array<string, mixed> $input
-	 * @param bool $fromPlanilla a Planilla may bring a value without its unit
+	 * @param bool $fromPlanilla a Planilla's value may come without its unit, and is stored so
 	 */
 	public function create(array $input, bool $fromPlanilla = false): array {
 		$medication = $this->apply(new Medication(), $input, whole: true, fromPlanilla: $fromPlanilla);
@@ -139,7 +141,8 @@ class MedicationService {
 
 	/**
 	 * @param array<string, mixed> $input
-	 * @param bool $fromPlanilla an import, or its undo, may leave a value without its unit
+	 * @param bool $fromPlanilla an import, or its undo, may leave a value without its unit; a
+	 *                           value it changes without naming a unit empties the stored one
 	 */
 	public function update(int $id, array $input, bool $fromPlanilla = false): array {
 		$medication = $this->findActive($id);
@@ -281,6 +284,12 @@ class MedicationService {
 			$medication->$setter($value === '' ? null : $value);
 		}
 
+		// The stored unit may not be the new value's.
+		if ($fromPlanilla && array_key_exists('mg', $input) && !array_key_exists('unit', $input)
+			&& (string)$medication->getMg() !== trim((string)$storedMg)) {
+			$medication->setUnit(null);
+		}
+
 		// A write that names neither leaves a record without its unit as it is.
 		if (!$fromPlanilla && (array_key_exists('mg', $input) || array_key_exists('unit', $input))) {
 			$mg = $medication->getMg();
@@ -290,7 +299,7 @@ class MedicationService {
 				throw new InvalidMedicationException('Falta la unidad de la concentración.');
 			}
 			if ($medication->getMg() === null && $medication->getUnit() !== null) {
-				throw new InvalidMedicationException('Falta la concentración: escríbela o borra la unidad.');
+				throw new InvalidMedicationException(self::UNIT_WITHOUT_VALUE);
 			}
 		}
 

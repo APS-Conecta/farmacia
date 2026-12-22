@@ -516,8 +516,8 @@ class ImportService {
 	}
 
 	/**
-	 * The row's value and unit, written into its payload: a unit inside the «Mg» cell is split
-	 * out, and a value that changes with no unit empties the stored one.
+	 * The row's value and unit, written into its payload: the unit written one way, and a unit
+	 * inside the «Mg» cell split out into it.
 	 *
 	 * @param array<string, mixed> $payload
 	 * @param ?array<string, mixed> $stored
@@ -532,21 +532,20 @@ class ImportService {
 		$mg = trim((string)($payload['mg'] ?? ''));
 		$storedMg = trim((string)($stored['comparable']['mg'] ?? ''));
 
-		// A cell that repeats the stored value stays as written, whatever it holds.
-		if (array_key_exists('mg', $payload) && $mg !== $storedMg) {
+		// A cell that repeats the stored value, beside no unit or the stored one, stays as written.
+		$kept = $mg === $storedMg && ($unit === '' || $unit === (string)($stored['comparable']['unit'] ?? ''));
+		if (array_key_exists('mg', $payload) && !$kept) {
 			[$value, $inCell] = MedicationService::splitUnit($mg);
 			if ($inCell !== null) {
 				if ($unit !== '' && $unit !== $inCell) {
 					throw new InvalidMedicationException(sprintf('la celda Mg dice «%s» y la celda Unidad «%s»: deja una sola unidad', $mg, $unit));
 				}
 				[$payload['mg'], $payload['unit']] = [$value, $inCell];
-			} else {
-				$payload['unit'] = $unit;
 			}
 		}
 
 		if (($payload['unit'] ?? '') !== '' && trim((string)($payload['mg'] ?? $storedMg)) === '') {
-			throw new InvalidMedicationException('Falta la concentración: escríbela o borra la unidad.');
+			throw new InvalidMedicationException(MedicationService::UNIT_WITHOUT_VALUE);
 		}
 
 		return $payload;

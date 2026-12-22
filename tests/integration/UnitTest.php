@@ -228,6 +228,35 @@ final class UnitTest extends IntegrationTestCase {
 		self::assertSame('unchanged', $row['disposition']);
 	}
 
+	public function testAStoredValueCarryingItsUnitIsSplitWhenTheRowNamesThatUnit(): void {
+		$this->withoutUnit('UN-KEPT', '500 mg');
+		$doc = $this->stage("Código;Mg;Unidad\nUN-KEPT;500 mg;mg\n");
+
+		Server::get(ApplyService::class)->apply((int)$doc['batch']['id']);
+
+		$stored = $this->stored('UN-KEPT');
+		self::assertSame(['500', 'mg'], [$stored['mg'], $stored['unit']]);
+	}
+
+	public function testAStoredValueCarryingItsUnitRefusesAnotherUnit(): void {
+		$this->withoutUnit('UN-KEPT', '500 mg');
+
+		$row = $this->stage("Código;Mg;Unidad\nUN-KEPT;500 mg;mcg\n")['rows'][0];
+
+		self::assertSame(['unsupported', 'invalid', 'la celda Mg dice «500 mg» y la celda Unidad «mcg»: deja una sola unidad'], [$row['disposition'], $row['status'], $row['notes']]);
+	}
+
+	public function testAValueEditedDuringTheReviewLosesItsUnit(): void {
+		$id = $this->medication('UN-EDIT', ['mg' => '500', 'unit' => 'mg']);
+		$doc = $this->stage("Código;Mg;Programa\nUN-EDIT;500;Cardiovascular\n");
+		$this->medications->update($id, ['mg' => '250', 'unit' => 'mcg']);
+
+		Server::get(ApplyService::class)->apply((int)$doc['batch']['id']);
+
+		$stored = $this->stored('UN-EDIT');
+		self::assertSame(['500', null], [$stored['mg'], $stored['unit']]);
+	}
+
 	public function testTheMigrationAddsTheColumn(): void {
 		$this->upgradeColumn('unit', '001500Date20261222020000');
 
