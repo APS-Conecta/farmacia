@@ -50,36 +50,36 @@
 			{{ error }}
 		</NcNoteCard>
 
-		<fieldset class="medication-detail__section">
+		<!--
+			The write lock (#98) sits on each section. NcSelect and
+			NcCheckboxRadioSwitch keep their own: a disabled fieldset stops
+			neither a select's mousedown nor a click on a checkbox's text.
+		-->
+		<fieldset class="medication-detail__section" :disabled="writing">
 			<legend>Identidad</legend>
 
 			<NcTextField
 				v-model="draft.codigo"
 				class="medication-detail__field"
 				label="Código"
-				:disabled="writing"
 				required />
 			<NcTextField
 				v-model="draft.producto"
 				class="medication-detail__field"
 				label="Producto"
-				:disabled="writing"
 				required />
 			<NcTextField
 				v-model="draft.farmaco"
 				class="medication-detail__field"
-				label="Fármaco (DCI)"
-				:disabled="writing" />
+				label="Fármaco (DCI)" />
 			<NcTextField
 				v-model="draft.mg"
 				class="medication-detail__field"
-				label="Mg"
-				:disabled="writing" />
+				label="Mg" />
 			<NcTextField
 				v-model="draft.presentacion"
 				class="medication-detail__field"
-				label="Presentación"
-				:disabled="writing" />
+				label="Presentación" />
 
 			<!-- Object options ({id, label}) keyed by `label`; the draft keeps the
 			     id, and the select keeps the object — mapped through a computed. -->
@@ -93,7 +93,7 @@
 				label="label" />
 		</fieldset>
 
-		<fieldset class="medication-detail__section">
+		<fieldset class="medication-detail__section" :disabled="writing">
 			<legend>Cobertura</legend>
 
 			<NcSelect
@@ -108,8 +108,7 @@
 			<NcTextField
 				v-model="draft.programa"
 				class="medication-detail__field"
-				label="Programa"
-				:disabled="writing" />
+				label="Programa" />
 
 			<!-- No `name` attr: NcCheckboxRadioSwitch throws on mount when a
 		     NAMED checkbox's model is not an array (group contract) — a
@@ -138,7 +137,6 @@
 					<NcButton
 						variant="tertiary"
 						:aria-label="`Quitar el GES ${ges}`"
-						:disabled="writing"
 						@click="draft.ges.splice(index, 1)">
 						Quitar
 					</NcButton>
@@ -148,9 +146,8 @@
 						v-model="newGes"
 						label="Agregar número GES"
 						inputmode="numeric"
-						:disabled="writing"
 						@keydown.enter.prevent="addGes" />
-					<NcButton variant="tertiary" :disabled="newGes.trim() === '' || writing" @click="addGes">
+					<NcButton variant="tertiary" :disabled="newGes.trim() === ''" @click="addGes">
 						Agregar
 					</NcButton>
 				</div>
@@ -168,7 +165,6 @@
 					<NcButton
 						variant="tertiary"
 						:aria-label="`Quitar «${restriction}»`"
-						:disabled="writing"
 						@click="draft.restricciones.splice(index, 1)">
 						Quitar
 					</NcButton>
@@ -177,9 +173,8 @@
 					<NcTextField
 						v-model="newRestriction"
 						label="Agregar restricción"
-						:disabled="writing"
 						@keydown.enter.prevent="addRestriction" />
-					<NcButton variant="tertiary" :disabled="newRestriction.trim() === '' || writing" @click="addRestriction">
+					<NcButton variant="tertiary" :disabled="newRestriction.trim() === ''" @click="addRestriction">
 						Agregar
 					</NcButton>
 				</div>
@@ -189,32 +184,28 @@
 			</div>
 		</fieldset>
 
-		<fieldset class="medication-detail__section">
+		<fieldset class="medication-detail__section" :disabled="writing">
 			<legend>Clínica</legend>
 
 			<NcTextArea
 				v-model="draft.indicacion"
 				class="medication-detail__field"
-				label="Indicación"
-				:disabled="writing" />
+				label="Indicación" />
 			<NcTextArea
 				v-model="draft.dosificacion"
 				class="medication-detail__field"
-				label="Dosificación"
-				:disabled="writing" />
+				label="Dosificación" />
 			<NcTextArea
 				v-model="draft.precauciones"
 				class="medication-detail__field"
-				label="Precauciones"
-				:disabled="writing" />
+				label="Precauciones" />
 			<NcTextArea
 				v-model="draft.observaciones"
 				class="medication-detail__field"
-				label="Observaciones"
-				:disabled="writing" />
+				label="Observaciones" />
 		</fieldset>
 
-		<fieldset class="medication-detail__section">
+		<fieldset class="medication-detail__section" :disabled="writing">
 			<legend>Seguridad</legend>
 
 			<NcCheckboxRadioSwitch
@@ -240,8 +231,7 @@
 			<NcTextArea
 				v-model="draft.ajusteRenal"
 				class="medication-detail__field"
-				label="Ajuste renal (ERC)"
-				:disabled="writing" />
+				label="Ajuste renal (ERC)" />
 		</fieldset>
 
 		<fieldset class="medication-detail__section">

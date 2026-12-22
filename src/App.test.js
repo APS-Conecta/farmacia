@@ -154,11 +154,12 @@ function adderButtons() {
 		.filter((button) => ['Agregar', 'Quitar'].includes(button.text()))
 }
 
-/** A GES row to «Quitar» and text left in the adder: both adder buttons act. */
+/** A GES row to «Quitar» and text left in both adders: every adder button acts. */
 async function armTheAdder() {
 	await field('Agregar número GES').setValue('80')
 	await field('Agregar número GES').trigger('keydown.enter')
 	await field('Agregar número GES').setValue('90')
+	await field('Agregar restricción').setValue('Solo con receta')
 }
 
 /** Names the control a lock loop stopped at, so a red names its selector. */
@@ -170,7 +171,7 @@ function controlName(control) {
 function expectEveryControlLocked() {
 	expect(editableControls()).toHaveLength(18)
 	for (const control of editableControls()) {
-		expect(control.attributes('disabled'), `${controlName(control)} stayed editable`).toBeDefined()
+		expect(control.element.matches(':disabled'), `${controlName(control)} stayed editable`).toBe(true)
 	}
 }
 
@@ -178,14 +179,14 @@ function expectEveryControlLocked() {
 function expectAdderButtonsLocked() {
 	expect(adderButtons()).toHaveLength(3)
 	for (const button of adderButtons()) {
-		expect(button.attributes('disabled'), 'an adder button stayed clickable').toBeDefined()
+		expect(button.element.matches(':disabled'), 'an adder button stayed clickable').toBe(true)
 	}
 }
 
 /** The answer landed: every control is editable again, whatever it said. */
 function expectEveryControlFreed() {
 	for (const control of editableControls()) {
-		expect(control.attributes('disabled'), `${controlName(control)} stayed locked`).toBeUndefined()
+		expect(control.element.matches(':disabled'), `${controlName(control)} stayed locked`).toBe(false)
 	}
 }
 
@@ -468,6 +469,60 @@ describe('a write in flight locks the form controls (#98)', () => {
 		expectEveryControlFreed()
 		expect(field('Mg').element.value).toBe('500')
 		expect(errorCard()).toBe(sentence)
+	})
+})
+
+describe('the section lock (#179)', () => {
+	it('carries the lock once on each section that holds editable controls', async () => {
+		await select('Amoxicilina')
+		const request = hold('put')
+		await submit()
+
+		const sections = wrapper.findAll('fieldset').filter((section) => section.find('input, textarea').exists())
+		expect(sections).toHaveLength(4)
+		for (const section of sections) {
+			expect(section.attributes('disabled'), `${section.find('legend').text()} is unlocked`).toBeDefined()
+		}
+		await request.resolve(A)
+	})
+
+	// A disabled fieldset does not stop these two: a checkbox toggles from a
+	// click on its text, and a select opens from a mousedown on its value.
+	it('lets no checkbox toggle and no select open until the write answers', async () => {
+		await select('Amoxicilina')
+		const request = hold('put')
+		await submit()
+
+		/** Clicks every checkbox's text and reads which are ticked. */
+		const clickCheckboxes = async () => {
+			for (const text of wrapper.findAll('form .checkbox-radio-switch__content')) {
+				await text.trigger('click')
+			}
+			return wrapper.findAll('form input[type="checkbox"]').map((box) => box.element.checked)
+		}
+		/** Opens each select in turn and counts the options it offers. */
+		const openSelects = async () => {
+			const offered = []
+			for (const select of wrapper.findAll('form .v-select')) {
+				await select.find('.vs__selected-options').trigger('mousedown')
+				// NcSelect places its open list after a tick; let it, before closing.
+				await flushPromises()
+				offered.push(document.querySelectorAll('[role="option"]').length)
+				await select.find('input').trigger('blur')
+				await flushPromises()
+			}
+			return offered
+		}
+
+		expect(await clickCheckboxes()).toEqual([false, false])
+		expect(await openSelects()).toEqual([0, 0, 0])
+
+		await request.resolve(A)
+
+		expect(await clickCheckboxes()).toEqual([true, true])
+		const offered = await openSelects()
+		expect(offered).toHaveLength(3)
+		expect(Math.min(...offered)).toBeGreaterThan(0)
 	})
 })
 
