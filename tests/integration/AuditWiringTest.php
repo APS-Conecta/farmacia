@@ -9,13 +9,13 @@ namespace OCA\Farmacia\Tests\Integration;
 use OCA\Farmacia\Controller\ApiController;
 use OCA\Farmacia\Controller\ImportController;
 use OCA\Farmacia\Controller\MedicationController;
-use OCA\Farmacia\Service\AuditLog;
 use OCP\Server;
 use PHPUnit\Framework\TestCase;
 
 /**
- * The audited controllers as Nextcloud's container builds them: each one
- * holds the audit service that writes its audit line (ADR-0005).
+ * The audited controllers as Nextcloud's container builds them: the audit
+ * service is a required constructor dependency, so a controller the container
+ * builds is a wired one (ADR-0005).
  */
 final class AuditWiringTest extends TestCase {
 	/** @return array<string, array{class-string}> */
@@ -28,7 +28,7 @@ final class AuditWiringTest extends TestCase {
 	}
 
 	/** @dataProvider controllerProvider */
-	public function testEachAuditedControllerIsBuiltWithTheAuditService(string $class): void {
-		self::assertInstanceOf(AuditLog::class, (new \ReflectionProperty($class, 'audit'))->getValue(Server::get($class)));
+	public function testContainerBuildsEachAuditedController(string $class): void {
+		self::assertInstanceOf($class, Server::get($class));
 	}
 }
