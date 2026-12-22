@@ -6,17 +6,15 @@ declare(strict_types=1);
 
 namespace OCA\Farmacia\Db;
 
-use OCP\AppFramework\Db\Entity;
 use OCP\AppFramework\Db\QBMapper;
 use OCP\DB\QueryBuilder\IQueryBuilder;
-use OCP\IDBConnection;
 
 /**
  * The child list of a Medicamento kept one row per value (GES, Restricción,
  * Canal de abastece): a subclass names its table, entity and value column and
- * says how a column value is cast and a row is built.
+ * says how a column value is cast.
  *
- * @template T of Entity
+ * @template T of \OCP\AppFramework\Db\Entity
  * @template V of int|string
  * @template-extends QBMapper<T>
  */
@@ -27,41 +25,12 @@ abstract class MedicationChildMapper extends QBMapper {
 	 */
 	public const MAX_IDS_PER_QUERY = 1000;
 
-	/** @param class-string<T> $entityClass */
-	public function __construct(
-		IDBConnection $db,
-		string $table,
-		string $entityClass,
-		private string $valueColumn,
-	) {
-		parent::__construct($db, $table, $entityClass);
-	}
+	/** The column holding the child value; a subclass sets it. */
+	protected const VALUE_COLUMN = '';
 
 	/** @param mixed $raw the column value as the database returns it
 	 * @return V */
 	abstract protected function cast(mixed $raw): int|string;
-
-	/** @param V $value
-	 * @return T */
-	abstract protected function newChild(int $medicationId, int|string $value): Entity;
-
-	/** @return list<V> the values, in insertion order */
-	public function findAllFor(int $medicationId): array {
-		$qb = $this->db->getQueryBuilder();
-		$qb->select($this->valueColumn)
-			->from($this->getTableName())
-			->where($qb->expr()->eq('medication_id', $qb->createNamedParameter($medicationId, IQueryBuilder::PARAM_INT)))
-			->orderBy('id', 'ASC');
-
-		$values = [];
-		$result = $qb->executeQuery();
-		while ($row = $result->fetch()) {
-			$values[] = $this->cast($row[$this->valueColumn]);
-		}
-		$result->closeCursor();
-
-		return $values;
-	}
 
 	/**
 	 * @param int[] $medicationIds
@@ -73,7 +42,7 @@ abstract class MedicationChildMapper extends QBMapper {
 		}
 
 		$qb = $this->db->getQueryBuilder();
-		$qb->select('medication_id', $this->valueColumn)
+		$qb->select('medication_id', static::VALUE_COLUMN)
 			->from($this->getTableName())
 			->where($qb->expr()->in('medication_id', $qb->createParameter('ids')))
 			->orderBy('id', 'ASC');
@@ -84,23 +53,11 @@ abstract class MedicationChildMapper extends QBMapper {
 			$qb->setParameter('ids', $chunk, IQueryBuilder::PARAM_INT_ARRAY);
 			$result = $qb->executeQuery();
 			while ($row = $result->fetch()) {
-				$byMedication[(int)$row['medication_id']][] = $this->cast($row[$this->valueColumn]);
+				$byMedication[(int)$row['medication_id']][] = $this->cast($row[static::VALUE_COLUMN]);
 			}
 			$result->closeCursor();
 		}
 
 		return $byMedication;
-	}
-
-	/** @param list<V> $values */
-	public function replaceFor(int $medicationId, array $values): void {
-		$qb = $this->db->getQueryBuilder();
-		$qb->delete($this->getTableName())
-			->where($qb->expr()->eq('medication_id', $qb->createNamedParameter($medicationId, IQueryBuilder::PARAM_INT)))
-			->executeStatement();
-
-		foreach ($values as $value) {
-			$this->insert($this->newChild($medicationId, $value));
-		}
 	}
 }

@@ -19,7 +19,8 @@ use PHPUnit\Framework\TestCase;
 /**
  * The child mappers' bulk read, forIds(): Nextcloud's QueryBuilder logs a core
  * error for an array parameter over 1000 entries and Oracle rejects the query,
- * so a longer id list (MedicationChildMapper::MAX_IDS_PER_QUERY) is read in chunks into the same map one query would give.
+ * so a longer id list (MedicationChildMapper::MAX_IDS_PER_QUERY) is read in
+ * chunks into the same map one query would give.
  */
 class MedicationChildMappersTest extends TestCase {
 	/** @var list<list<int>> the id list each executed query carried */
@@ -41,7 +42,6 @@ class MedicationChildMappersTest extends TestCase {
 		$mapper = new $class($this->connection($column));
 		$byMedication = $mapper->forIds($all);
 
-		self::assertInstanceOf(MedicationChildMapper::class, $mapper);
 		self::assertSame([$max, $max, 500], array_map('count', $this->executed));
 		self::assertSame($all, array_merge(...$this->executed));
 		$expected = [];
