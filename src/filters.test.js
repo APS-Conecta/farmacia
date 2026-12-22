@@ -147,7 +147,8 @@ describe('filterWords', () => {
 
 describe('medicationName', () => {
 	it('reads the active ingredient and concentración, and the product without an active ingredient', () => {
-		expect(medicationName({ producto: 'Panadol', farmaco: 'Paracetamol', mg: '500 mg' })).toBe('Paracetamol 500 mg')
+		expect(medicationName({ producto: 'Panadol', farmaco: 'Paracetamol', mg: '500', unit: 'mg' })).toBe('Paracetamol 500 mg')
+		expect(medicationName({ producto: 'Panadol', farmaco: 'Paracetamol', mg: '500', unit: null })).toBe('Paracetamol 500 (falta la unidad)')
 		expect(medicationName({ producto: 'Panadol', farmaco: 'Paracetamol', mg: null })).toBe('Paracetamol')
 		expect(medicationName({ producto: 'Aerocámara', farmaco: null, mg: '' })).toBe('Aerocámara')
 	})

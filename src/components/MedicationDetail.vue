@@ -46,7 +46,30 @@
 			<legend>Identificación</legend>
 
 			<NcTextField v-model="draft.farmaco" class="medication-detail__field" label="Fármaco (DCI)" />
-			<NcTextField v-model="draft.mg" class="medication-detail__field" label="Mg" />
+			<NcTextField
+				v-model="draft.mg"
+				class="medication-detail__field"
+				label="Concentración"
+				:data-invalid="problems.mg ? '' : undefined"
+				:error="Boolean(problems.mg)"
+				:helperText="problems.mg" />
+			<div :data-invalid="problems.unit ? '' : undefined">
+				<NcSelect
+					v-model="unit"
+					class="medication-detail__field"
+					inputLabel="Unidad"
+					:options="units"
+					:disabled="writing"
+					taggable>
+					<template #option="{ label }">
+						{{ label }}
+						<small class="medication-detail__hint">{{ unitKind(label) }}</small>
+					</template>
+				</NcSelect>
+				<p v-if="problems.unit" class="medication-detail__problem">
+					{{ problems.unit }}
+				</p>
+			</div>
 			<NcTextField v-model="draft.presentacion" class="medication-detail__field" label="Presentación" />
 			<NcTextField
 				v-model="draft.producto"
@@ -222,8 +245,8 @@ import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import NcSelect from '@nextcloud/vue/components/NcSelect'
 import NcTextArea from '@nextcloud/vue/components/NcTextArea'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
-import { pregnancyLabel } from '../filters.js'
-import { FDA_OPTIONS, problemsOf } from '../payload.js'
+import { concentration, pregnancyLabel } from '../filters.js'
+import { FDA_OPTIONS, problemsOf, unitKind, unitOptions } from '../payload.js'
 
 export default {
 	name: 'MedicationDetail',
@@ -250,6 +273,8 @@ export default {
 		canEdit: { type: Boolean, default: false },
 		// The códigos of every other Medicamento, retired included.
 		takenCodes: { type: Array, default: () => [] },
+		// The unit of every stored Medicamento: the ones an editor typed are suggested again.
+		recordedUnits: { type: Array, default: () => [] },
 		// Unsaved changes wait for «Descartar cambios» or «Seguir editando».
 		asking: { type: Boolean, default: false },
 		// Any Medicamento write in flight, whichever it is: every button that
@@ -274,6 +299,21 @@ export default {
 	},
 
 	computed: {
+		units() {
+			return unitOptions(this.recordedUnits)
+		},
+
+		/** NcSelect clears to null, the draft keeps ''. */
+		unit: {
+			get() {
+				return this.draft.unit || null
+			},
+
+			set(unit) {
+				this.draft.unit = unit ?? ''
+			},
+		},
+
 		/** {id, label} object for the selected category; null when none. */
 		category: {
 			get() {
@@ -341,7 +381,7 @@ export default {
 				['Identificación', [
 					['Código', d.codigo],
 					// With an active ingredient the panel's title already reads it.
-					['Mg', d.farmaco ? '' : d.mg],
+					['Concentración', d.farmaco ? '' : concentration(d)],
 					['Presentación', d.presentacion],
 					['Categoría', this.category?.label],
 				]],
@@ -365,6 +405,8 @@ export default {
 	},
 
 	methods: {
+		unitKind,
+
 		/**
 		 * The day of a server stamp (UTC) where the person reads it.
 		 *

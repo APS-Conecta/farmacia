@@ -69,7 +69,7 @@ final class MedicationRoundTripTest extends IntegrationTestCase {
 
 	/** The Trazadores page sends the mark alone (#201). */
 	public function testTheTrazadorMarkAloneChangesNothingElse(): void {
-		$id = $this->medication('F-103', ['farmaco' => 'Sertralina', 'mg' => '50', 'ges' => [1, 17], 'restricciones' => ['Solo con receta']]);
+		$id = $this->medication('F-103', ['farmaco' => 'Sertralina', 'mg' => '50', 'unit' => 'mg', 'ges' => [1, 17], 'restricciones' => ['Solo con receta']]);
 		$before = $this->service->read($id);
 
 		foreach ([true, false] as $mark) {
@@ -178,7 +178,7 @@ final class MedicationRoundTripTest extends IntegrationTestCase {
 	public static function optionalTextFieldsProvider(): array {
 		return [
 			'farmaco' => ['farmaco', 'El fármaco (DCI) tiene que ser un texto.'],
-			'mg' => ['mg', 'Las mg tiene que ser un texto.'],
+			'mg' => ['mg', 'La concentración tiene que ser un texto.'],
 			'presentacion' => ['presentacion', 'La presentación tiene que ser un texto.'],
 			'programa' => ['programa', 'El programa tiene que ser un texto.'],
 			'indicacion' => ['indicacion', 'La indicación tiene que ser un texto.'],
@@ -206,7 +206,7 @@ final class MedicationRoundTripTest extends IntegrationTestCase {
 		// scalar keeps its cast, so neither answers a refusal.
 		$id = $this->medication('F-text-scalar', ['farmaco' => 'paracetamol']);
 
-		$payload = $this->service->update($id, ['farmaco' => null, 'mg' => 500]);
+		$payload = $this->service->update($id, ['farmaco' => null, 'mg' => 500, 'unit' => 'mg']);
 
 		self::assertSame([null, '500'], [$payload['farmaco'], $payload['mg']]);
 		self::assertSame([null, '500'], [$this->service->read($id)['farmaco'], $this->service->read($id)['mg']]);

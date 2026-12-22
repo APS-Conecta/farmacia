@@ -25,6 +25,8 @@ use OCP\AppFramework\Db\Entity;
  * @method void setFarmaco(?string $farmaco)
  * @method ?string getMg()
  * @method void setMg(?string $mg)
+ * @method ?string getUnit()
+ * @method void setUnit(?string $unit)
  * @method ?string getPresentacion()
  * @method void setPresentacion(?string $presentacion)
  * @method ?string getPrograma()
@@ -61,6 +63,7 @@ class Medication extends Entity {
 	protected $producto = '';
 	protected $farmaco = null;
 	protected $mg = null;
+	protected $unit = null;
 	protected $presentacion = null;
 	protected $programa = null;
 	protected $trazador = false;
@@ -108,6 +111,7 @@ class Medication extends Entity {
 			'producto' => $this->getProducto(),
 			'farmaco' => $this->getFarmaco(),
 			'mg' => $this->getMg(),
+			'unit' => $this->getUnit(),
 			'presentacion' => $this->getPresentacion(),
 			'programa' => $this->getPrograma(),
 			'trazador' => (bool)$this->getTrazador(),
@@ -132,6 +136,7 @@ class Medication extends Entity {
 			'producto' => $this->getProducto(),
 			'farmaco' => $this->getFarmaco(),
 			'mg' => $this->getMg(),
+			'unit' => $this->getUnit(),
 			'presentacion' => $this->getPresentacion(),
 			'programa' => $this->getPrograma(),
 			'trazador' => $this->getTrazador(),

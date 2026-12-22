@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { blankDraft, draftFrom, FDA_OPTIONS, mergeMedication, payload, problemsOf } from '../src/payload.js'
+import { blankDraft, draftFrom, FDA_OPTIONS, mergeMedication, payload, problemsOf, unitKind, unitOptions } from '../src/payload.js'
 
 // fileURLToPath, not .pathname — territorio's twins.test.js note, still true.
 // '../', not '../../': farmacia's js suite lives IN src/ (one level deep);
@@ -161,6 +161,40 @@ describe('payload', () => {
 	})
 })
 
+describe('unitOptions', () => {
+	it('lists the common units first, then by kind, then the ones only the records use', () => {
+		const options = unitOptions(['mg', 'mg/parche', null, 'mg/parche'])
+
+		expect(options.slice(0, 9)).toEqual(['mg', 'mcg', 'g', 'mg/mL', 'mg/5 mL', 'mcg/dosis', 'UI', 'UI/mL', '%'])
+		expect(options.slice(9)).toEqual([
+			'ng',
+			'L',
+			'mL',
+			'gotas',
+			'mcg/mL',
+			'g/100 mL',
+			'% p/v',
+			'% p/p',
+			'% v/v',
+			'dilución',
+			'mEq',
+			'mmol',
+			'UFC',
+			'MBq',
+			'mCi',
+			'mg/h',
+			'mcg/h',
+			'mcg/kg/min',
+			'mg/kg/h',
+			'mcg/inhalación',
+			'mg/parche',
+		])
+		expect(unitKind('mg')).toBe('Frecuentes')
+		expect(unitKind('mEq')).toBe('Actividad')
+		expect(unitKind('mg/parche')).toBe('Otras')
+	})
+})
+
 describe('problemsOf', () => {
 	const whole = { ...blankDraft(), codigo: 'F-001', producto: 'P', categoryId: 1, ges: '1, 080' }
 
@@ -181,5 +215,15 @@ describe('problemsOf', () => {
 
 	it.each(['0', 'x', '1.5', '-1', '3 4'])('refuses «%s» as a GES number', (entry) => {
 		expect(problemsOf({ ...whole, ges: `7, ${entry}` }, [])).toEqual({ ges: `«${entry}» no es un número GES.` })
+	})
+
+	it.each([
+		['500', '', { unit: 'Elige la unidad.' }],
+		['', 'mg', { mg: 'Escribe la concentración o borra la unidad.' }],
+		['1', ' u ', { unit: 'Escribe «UI»: una «U» sola se puede leer como un cero.' }],
+		['500', 'mg', {}],
+		['  ', '', {}],
+	])('pairs the concentración «%s» with the unit «%s»', (mg, unit, problems) => {
+		expect(problemsOf({ ...whole, mg, unit }, [])).toEqual(problems)
 	})
 })

@@ -138,6 +138,7 @@
 					:editing="editing"
 					:canEdit="canEdit"
 					:takenCodes="takenCodes"
+					:recordedUnits="recordedUnits"
 					:asking="pending !== null"
 					@save="save"
 					@edit="editDraft"
@@ -390,6 +391,10 @@ export default {
 			return [...this.medications ?? [], ...this.retired ?? []]
 				.filter((m) => m.id !== this.draft?.id)
 				.map((m) => m.codigo)
+		},
+
+		recordedUnits() {
+			return [...this.medications ?? [], ...this.retired ?? []].map((m) => m.unit)
 		},
 
 		/** A Medicamento write in flight, whichever of Guardar, Retirar and Restaurar it is. */

@@ -151,7 +151,7 @@ async function submit() {
  * Every editable control of the open Medicamento form, as the native
  * elements a person edits: the text fields, the checkboxes, the selects'
  * combobox inputs and the text areas. The count pins the walk (seven inputs,
- * three comboboxes, two checkboxes, six text areas): a control added to the
+ * four comboboxes, two checkboxes, six text areas): a control added to the
  * form must join the write lock, and this count goes red until it does (#98).
  */
 function editableControls() {
@@ -166,7 +166,7 @@ function controlName(control) {
 
 /** Every one of the form's controls is locked: a write flies (#98). */
 function expectEveryControlLocked() {
-	expect(editableControls()).toHaveLength(18)
+	expect(editableControls()).toHaveLength(19)
 	for (const control of editableControls()) {
 		expect(control.element.matches(':disabled'), `${controlName(control)} stayed editable`).toBe(true)
 	}
@@ -399,7 +399,8 @@ describe('a write in flight locks the form controls (#98)', () => {
 		},
 	])('a refused Guardar ($refusal) frees the controls with the typed edits kept', async ({ exception, sentence }) => {
 		await edit('Amoxicilina')
-		await type({ Mg: '500' })
+		await type({ Concentración: '500' })
+		await chooseUnit('mg')
 		const request = hold('put')
 		await submit()
 
@@ -410,7 +411,7 @@ describe('a write in flight locks the form controls (#98)', () => {
 		// The refusal frees the form with the person's edits still in place: a
 		// refused Guardar never replaces what was typed.
 		expectEveryControlFreed()
-		expect(field('Mg').element.value).toBe('500')
+		expect(field('Concentración').element.value).toBe('500')
 		expect(errorCard()).toBe(sentence)
 	})
 })
@@ -458,13 +459,13 @@ describe('the section lock (#179)', () => {
 		}
 
 		expect(await clickCheckboxes()).toEqual([false, false])
-		expect(await openSelects()).toEqual([0, 0, 0])
+		expect(await openSelects()).toEqual([0, 0, 0, 0])
 
 		await request.reject(REFUSED)
 
 		expect(await clickCheckboxes()).toEqual([true, true])
 		const offered = await openSelects()
-		expect(offered).toHaveLength(3)
+		expect(offered).toHaveLength(4)
 		expect(Math.min(...offered)).toBeGreaterThan(0)
 	})
 })
@@ -1426,7 +1427,8 @@ describe('the Medicamentos table (#194)', () => {
 		codigo: 'F-007',
 		producto: 'Marca',
 		farmaco: 'Sertralina',
-		mg: '50 mg',
+		mg: '50',
+		unit: 'mg',
 		presentacion: 'Comprimido',
 		categoryId: 1,
 		indicacion: 'Depresión',
@@ -1671,14 +1673,14 @@ describe('the panel opens to read, and one form serves adding and editing (#197)
 		['Cancelar', () => click('Cancelar'), () => expect(ficha().exists()).toBe(true)],
 	])('asks before %s drops unsaved changes', async (_, leave, left) => {
 		await edit('Amoxicilina')
-		await type({ Mg: '500' })
+		await type({ Concentración: '500' })
 
 		await leave()
 		expect(wrapper.text()).toContain('Tienes cambios sin guardar.')
 		await submit()
 		expect(axios.put).not.toHaveBeenCalled()
 		await click('Seguir editando')
-		expect(field('Mg').element.value).toBe('500')
+		expect(field('Concentración').element.value).toBe('500')
 		expect(wrapper.text()).not.toContain('Tienes cambios sin guardar.')
 
 		await leave()
@@ -1696,14 +1698,15 @@ describe('the panel opens to read, and one form serves adding and editing (#197)
 
 	it('names the panel by the active ingredient, the product under it', async () => {
 		await edit('Amoxicilina')
-		await type({ 'Fármaco (DCI)': 'Amoxicilina', Mg: '500' })
+		await type({ 'Fármaco (DCI)': 'Amoxicilina', Concentración: '500' })
+		await chooseUnit('mg')
 		const request = hold('put')
 		await submit()
-		await request.resolve({ ...A, farmaco: 'Amoxicilina', mg: '500' })
+		await request.resolve({ ...A, farmaco: 'Amoxicilina', mg: '500', unit: 'mg' })
 
-		expect(sidebarName()).toBe('Amoxicilina 500')
+		expect(sidebarName()).toBe('Amoxicilina 500 mg')
 		expect(wrapper.find('.app-sidebar-header__subname').text()).toBe('Amoxicilina')
-		expect(ficha().findAll('dt').map((dt) => dt.text())).not.toContain('Mg')
+		expect(ficha().findAll('dt').map((dt) => dt.text())).not.toContain('Concentración')
 	})
 
 	it.each([
@@ -1749,7 +1752,7 @@ describe('the panel opens to read, and one form serves adding and editing (#197)
 		}
 		await edit('Amoxicilina')
 		expect(unload()).toBe(false)
-		await type({ Mg: '500' })
+		await type({ Concentración: '500' })
 		expect(unload()).toBe(true)
 	})
 
@@ -1790,14 +1793,14 @@ describe('the panel opens to read, and one form serves adding and editing (#197)
 			clicked.push(this)
 		})
 		await edit('Amoxicilina')
-		await type({ Mg: '500' })
+		await type({ Concentración: '500' })
 		await click('Exportar planilla')
 		await clickInDialog('Descargar')
 
 		expect(clicked).toHaveLength(1)
 		expect(clicked[0].hasAttribute('download')).toBe(true)
 		expect(clicked[0].getAttribute('href')).toBe('/apps/farmacia/export')
-		expect(typed({ Mg: '500' })).toEqual({ Mg: '500' })
+		expect(typed({ Concentración: '500' })).toEqual({ Concentración: '500' })
 		anchorClick.mockRestore()
 	})
 
@@ -2072,3 +2075,102 @@ describe('the Trazadores page keeps the list the pharmacy follows (#201)', () =>
 		expect(button('Administrar trazadores')).toBeUndefined()
 	})
 })
+
+describe('every concentración carries its unit (#202)', () => {
+	const WITH = { id: 7, codigo: 'F-007', producto: 'Marca', farmaco: 'Sertralina', mg: '50', unit: 'mg/parche', categoryId: 1, retired: false }
+	const LEGACY = { id: 8, codigo: 'F-008', producto: 'Otra', farmaco: 'Losartán', mg: '100', unit: null, categoryId: 1, retired: false }
+	const BRAND = { id: 9, codigo: 'F-009', producto: 'Jarabe', mg: '5', unit: null, categoryId: 1, retired: false }
+	const medications = STATE.medications
+
+	beforeEach(() => {
+		wrapper.unmount()
+		STATE.medications = [WITH, LEGACY, BRAND]
+		wrapper = mount(App)
+		STATE.medications = medications
+	})
+
+	const unitSelect = () => dropdown('Unidad')
+
+	/** Types in «Unidad» as a person does, with its list open. */
+	async function search(text) {
+		await unitSelect().find('.vs__selected-options').trigger('mousedown')
+		await unitSelect().find('input').setValue(text)
+		// NcSelect places its open list after a tick; let it, before closing.
+		await flushPromises()
+	}
+
+	async function leaveUnit() {
+		await unitSelect().find('input').trigger('blur')
+		await flushPromises()
+	}
+
+	it('reads the unit, or «falta la unidad», in the table, the cards, the ficha and the panel title', async () => {
+		expect(rowNames()).toEqual(['Jarabe', 'Losartán 100 (falta la unidad)', 'Sertralina 50 mg/parche'])
+		await click('Tarjetas')
+		expect(rowNames()).toContain('Losartán 100 (falta la unidad)')
+
+		await select('Sertralina 50 mg/parche')
+		expect(sidebarName()).toBe('Sertralina 50 mg/parche')
+
+		await select('Jarabe')
+		expect(ficha().findAll('dt').map((dt) => dt.text())).toContain('Concentración')
+		expect(ficha().findAll('dd').map((dd) => dd.text())).toContain('5 (falta la unidad)')
+	})
+
+	it('offers the units, the ones only the records use last, each with its kind', async () => {
+		await edit('Losartán 100 (falta la unidad)')
+
+		const options = unitSelect().props('options')
+		expect(options[0]).toBe('mg')
+		expect(options.at(-1)).toBe('mg/parche')
+		await search('mm')
+		expect([...document.querySelectorAll('[role="option"]')].map((option) => option.textContent.replace(/\s+/g, ' ').trim()))
+			.toContain('mmol Actividad')
+		await leaveUnit()
+	})
+
+	it('does not save a value without a unit, then saves the unit an editor types', async () => {
+		await edit('Losartán 100 (falta la unidad)')
+		await submit()
+		expect(wrapper.find('.app-sidebar form').text()).toContain('Elige la unidad.')
+		expect(axios.put).not.toHaveBeenCalled()
+
+		await search('mg/sobre')
+		await unitSelect().find('input').trigger('keydown', { key: 'Enter', keyCode: 13 })
+		await leaveUnit()
+		const request = hold('put')
+		await submit()
+
+		expect(axios.put.mock.calls[0][1]).toMatchObject({ mg: '100', unit: 'mg/sobre' })
+		await request.resolve({ ...LEGACY, unit: 'mg/sobre' })
+		expect(sidebarName()).toBe('Losartán 100 mg/sobre')
+	})
+
+	it.each([
+		['a unit without a value', '', 'mg', 'Escribe la concentración o borra la unidad.'],
+		['a lone U', '10', 'U', 'Escribe «UI»: una «U» sola se puede leer como un cero.'],
+	])('refuses %s and says what is wrong', async (_, concentration, unit, sentence) => {
+		await edit('Sertralina 50 mg/parche')
+		await type({ Concentración: concentration })
+		await chooseUnit(unit)
+		await submit()
+
+		expect(wrapper.find('.app-sidebar form').text()).toContain(sentence)
+		expect(axios.put).not.toHaveBeenCalled()
+	})
+
+	it('saves a Medicamento with neither a value nor a unit', async () => {
+		await edit('Sertralina 50 mg/parche')
+		await type({ Concentración: '' })
+		await chooseUnit(null)
+		await submit()
+
+		expect(axios.put.mock.calls[0][1]).toMatchObject({ mg: '', unit: '' })
+	})
+})
+
+/** Picks a unit in the form's «Unidad» selector; null clears it. */
+async function chooseUnit(unit) {
+	dropdown('Unidad').vm.$emit('update:modelValue', unit)
+	await nextTick()
+}

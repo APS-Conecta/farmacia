@@ -158,15 +158,24 @@ export function pregnancyLabel(letter) {
 }
 
 /**
+ * A concentración as it reads: the value and its unit, or that the unit is missing. Empty without a value.
+ *
+ * @param medication
+ * @param medication.mg
+ * @param medication.unit
+ */
+export function concentration({ mg, unit }) {
+	return mg ? `${mg} ${unit || '(falta la unidad)'}` : ''
+}
+
+/**
  * The name a row reads: active ingredient and concentración, or the product when there is no active ingredient.
  *
  * @param medication
- * @param medication.farmaco
- * @param medication.mg
- * @param medication.producto
  */
-export function medicationName({ farmaco, mg, producto }) {
-	return farmaco ? [farmaco, mg].filter(Boolean).join(' ') : producto
+export function medicationName(medication) {
+	const { farmaco, producto } = medication
+	return farmaco ? [farmaco, concentration(medication)].filter(Boolean).join(' ') : producto
 }
 
 // Worst first; its place in this string is what the Embarazo column sorts by, and the options' order.

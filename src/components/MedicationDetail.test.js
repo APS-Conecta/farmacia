@@ -112,6 +112,7 @@ describe('MedicationDetail inside a keyed host (L2-16)', () => {
 			codigo: 'F-001',
 			producto: 'Marca',
 			mg: '50',
+			unit: 'mg',
 			presentacion: 'Comprimido',
 			categoryId: 1,
 			programa: 'Salud mental',
@@ -147,7 +148,7 @@ describe('MedicationDetail inside a keyed host (L2-16)', () => {
 			'CESFAM',
 			'Sí',
 			'F-001',
-			'50',
+			'50 mg',
 			'Comprimido',
 			'Otros',
 		])
