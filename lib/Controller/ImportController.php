@@ -10,13 +10,13 @@ use APS\Common\Refuses;
 use OCA\Farmacia\AppInfo\Application;
 use OCA\Farmacia\Exception\InvalidImportException;
 use OCA\Farmacia\Service\ApplyService;
+use OCA\Farmacia\Service\AuditLog;
 use OCA\Farmacia\Service\ImportService;
 use OCP\AppFramework\Controller;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
 use OCP\AppFramework\Http\JSONResponse;
 use OCP\IRequest;
 use OCP\IUserSession;
-use Psr\Log\LoggerInterface;
 
 /**
  * The browser's door to the staged import.
@@ -44,7 +44,7 @@ class ImportController extends Controller {
 		private ImportService $import,
 		private ApplyService $apply,
 		private IUserSession $userSession,
-		private LoggerInterface $logger,
+		private AuditLog $audit,
 	) {
 		parent::__construct(Application::APP_ID, $request);
 	}
@@ -117,7 +117,7 @@ class ImportController extends Controller {
 	public function apply(int $id): JSONResponse {
 		return $this->attempt(function () use ($id): array {
 			$res = $this->apply->apply($id);
-			$this->logAuditEvent('APPLY_IMPORT_BATCH', $id);
+			$this->audit->batch('APPLY_IMPORT_BATCH', $id);
 			return $res;
 		});
 	}
@@ -143,21 +143,8 @@ class ImportController extends Controller {
 				$id,
 				$this->userSession->getUser()?->getUID(),
 			);
-			$this->logAuditEvent('REVERT_IMPORT_BATCH', $id);
+			$this->audit->batch('REVERT_IMPORT_BATCH', $id);
 			return $res;
 		});
-	}
-
-	private function logAuditEvent(string $action, int $batchId): void {
-		$actor = $this->userSession->getUser()?->getUID() ?? 'system';
-		$ip = $this->request->getRemoteAddress() ?? '127.0.0.1';
-		$this->logger->warning(sprintf(
-			'HIPAA_AUDIT: %s by actor=%s on batch_id=%d from ip=%s at %s',
-			$action,
-			$actor,
-			$batchId,
-			$ip,
-			(new \DateTime('now', new \DateTimeZone('UTC')))->format(\DateTimeInterface::ATOM)
-		), ['app' => Application::APP_ID, 'audit' => true]);
 	}
 }
