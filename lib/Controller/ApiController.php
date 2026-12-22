@@ -89,13 +89,12 @@ class ApiController extends OCSController {
 	 * question that was understood and happens to have nothing to say.
 	 *
 	 * ?search= matches what the app's own search matches (filters.js's one
-	 * definition): producto, fármaco (DCI) and the category label, ignoring
-	 * accents and case, anywhere in the field whatever its length — folded
-	 * with aps-common's Text::fold, the PHP twin of filters.js's fold. The
-	 * código is the record's identity, not its description; a consumer
-	 * needing it has the whole list in one document to find it in.
+	 * definition): producto, fármaco (DCI), código, the category label,
+	 * indicación and programa, ignoring accents and case, anywhere in the
+	 * field whatever its length — folded with aps-common's Text::fold, the
+	 * PHP twin of filters.js's fold.
 	 *
-	 * @param ?string $search free text, matched against producto, fármaco and the category label
+	 * @param ?string $search free text, matched against producto, fármaco (DCI), código, the category label, indicación and programa
 	 * @param ?string $categoria a category slug, as the vocabulary is addressed everywhere
 	 * @param ?string $gestacion one of A, B, C, D, X
 	 * @param ?string $renal_ajuste `1`, `true` or `sí` to keep only renal-adjusted rows, `0`, `false`, `no` or empty to not narrow — the one sí/no rule the writes read (case, accents and surrounding spaces aside), anything else is 400
@@ -277,11 +276,14 @@ class ApiController extends OCSController {
 
 		return array_values(array_filter($rows, function (array $row) use ($needle, $categoryId, $gestation, $renal, $labels): bool {
 			if ($needle !== null) {
-				$haystacks = [
-					Text::fold((string)($row['producto'] ?? '')),
-					Text::fold((string)($row['farmaco'] ?? '')),
-					Text::fold((string)($labels[(int)($row['categoryId'] ?? 0)] ?? '')),
-				];
+				$haystacks = array_map(static fn (?string $field): string => Text::fold((string)$field), [
+					$row['producto'] ?? null,
+					$row['farmaco'] ?? null,
+					$row['codigo'] ?? null,
+					$labels[(int)($row['categoryId'] ?? 0)] ?? null,
+					$row['indicacion'] ?? null,
+					$row['programa'] ?? null,
+				]);
 				if (!self::contains($haystacks, $needle)) {
 					return false;
 				}

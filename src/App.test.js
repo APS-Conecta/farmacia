@@ -1545,6 +1545,17 @@ describe('the Medicamentos table (#194)', () => {
 		expect(cells(0)[0]).toContain('Retirado')
 	})
 
+	it('finds a Medicamento by its indication, código or Programa from «Buscar»', async () => {
+		STATE.medications = [EMPTY, { ...FULL, programa: 'Salud mental' }]
+		wrapper.unmount()
+		wrapper = mount(App)
+
+		for (const query of ['depresion', 'f-007', 'salud mental']) {
+			await type({ Buscar: query })
+			expect(rowNames()).toEqual(['Sertralina 50 mg'])
+		}
+	})
+
 	it('opens the panel from a press anywhere on the row', async () => {
 		show()
 		await wrapper.findAll('tbody tr')[1].findAll('td')[2].trigger('click')
