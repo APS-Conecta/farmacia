@@ -2267,3 +2267,53 @@ describe('«Falta la unidad» lists what to complete (#204)', () => {
 		expect(entry()).toBe('Falta la unidad2')
 	})
 })
+
+describe('Presentación suggests the pharmaceutical forms (#205)', () => {
+	const suggestions = () => [...field('Presentación').element.list?.options ?? []].map((o) => [o.value, o.label])
+	const values = () => suggestions().map(([value]) => value)
+
+	it('offers each form once, under its route, and then the ones only the records use', async () => {
+		await edit('Amoxicilina')
+		await type({ Presentación: 'comprimido recubierto' })
+		const request = hold('put')
+		await submit()
+		await request.resolve({ ...A, presentacion: 'comprimido recubierto' })
+		await edit('Losartán')
+
+		expect(suggestions()).toContainEqual(['Comprimido recubierto', 'Comprimido recubierto · Sólida oral'])
+		expect(suggestions()).toContainEqual(['Jarabe', 'Jarabe · Líquida oral'])
+		expect(suggestions()).toContainEqual(['Anillo vaginal', 'Anillo vaginal · Mucosa, rectal y vaginal'])
+		expect(values()).not.toContain('comprimido recubierto')
+		expect(new Set(values()).size).toBe(values().length)
+	})
+
+	it('saves a form that is not on the list and suggests it the next time', async () => {
+		await edit('Amoxicilina')
+		await type({ Presentación: 'Tira reactiva' })
+		const request = hold('put')
+		await submit()
+		expect(axios.put.mock.calls[0][1].presentacion).toBe('Tira reactiva')
+		await request.resolve({ ...A, presentacion: 'Tira reactiva' })
+		await edit('Losartán')
+
+		expect(suggestions()).toContainEqual(['Tira reactiva', 'Tira reactiva · En uso'])
+	})
+
+	it.each(['Tableta', 'gragea recubierta', 'PASTILLAS'])('points «%s» to «comprimido» and still saves it', async (text) => {
+		await edit('Amoxicilina')
+		await type({ Presentación: text })
+
+		expect(wrapper.find('form').text()).toContain('El ISP usa «comprimido».')
+		const request = hold('put')
+		await submit()
+		expect(axios.put.mock.calls[0][1].presentacion).toBe(text)
+		await request.resolve({ ...A, presentacion: text })
+	})
+
+	it('says nothing about «comprimido» for any other form', async () => {
+		await edit('Amoxicilina')
+		await type({ Presentación: 'Comprimido' })
+
+		expect(wrapper.find('form').text()).not.toContain('El ISP usa')
+	})
+})
