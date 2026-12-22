@@ -721,8 +721,8 @@ class ImportService {
 	}
 
 	/**
-	 * The MedicationService::restrictionList twin — trim, drop empties,
-	 * dedupe.
+	 * The MedicationService::restrictionList twin — one line each, drop
+	 * empties, dedupe.
 	 *
 	 * @param list<mixed> $values
 	 * @return list<string>
@@ -730,7 +730,7 @@ class ImportService {
 	private function derivedRestrictions(array $values): array {
 		$restrictions = [];
 		foreach ($values as $value) {
-			$value = trim((string)$value);
+			$value = MedicationService::oneLine((string)$value);
 			if ($value !== '') {
 				$restrictions[] = $value;
 			}

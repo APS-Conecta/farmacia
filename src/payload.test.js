@@ -77,6 +77,12 @@ describe('blankDraft', () => {
 })
 
 describe('draftFrom', () => {
+	it('keeps a stored restriction with a line break as one', () => {
+		const draft = draftFrom({ id: 1, restricciones: ['solo \r\n con receta', 'otra'] })
+
+		expect(payload(draft).restricciones).toEqual(['solo con receta', 'otra'])
+	})
+
 	it('normalizes nulls to empty strings and coerces flags', () => {
 		const draft = draftFrom({
 			id: 5,
