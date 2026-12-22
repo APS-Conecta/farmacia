@@ -1687,4 +1687,30 @@ describe('the panel opens to read, and one form serves adding and editing (#197)
 		expect(wrapper.find('.farmacia__notice').text()).toContain(SENTENCE)
 		expect(button('Deshacer').exists()).toBe(true)
 	})
+
+	it('downloads the planilla by a link, so a changed form is not held', async () => {
+		const clicked = []
+		const anchorClick = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function() {
+			clicked.push(this)
+		})
+		await edit('Amoxicilina')
+		await type({ Mg: '500' })
+		await click('Exportar planilla')
+		await clickInDialog('Descargar')
+
+		expect(clicked).toHaveLength(1)
+		expect(clicked[0].hasAttribute('download')).toBe(true)
+		expect(clicked[0].getAttribute('href')).toBe('/apps/farmacia/export')
+		expect(typed({ Mg: '500' })).toEqual({ Mg: '500' })
+		anchorClick.mockRestore()
+	})
+
+	it('closes the retire notice on «Cerrar» and restores nothing', async () => {
+		await retireAmoxicilina()
+		await click('Cerrar')
+
+		expect(wrapper.find('.farmacia__notice').exists()).toBe(false)
+		expect(axios.post).not.toHaveBeenCalled()
+		expect(rowNames()).not.toContain('Amoxicilina')
+	})
 })

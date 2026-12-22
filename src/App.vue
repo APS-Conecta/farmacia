@@ -69,6 +69,9 @@
 					<NcButton variant="secondary" :disabled="writeInFlight" @click="undoRetire">
 						Deshacer
 					</NcButton>
+					<NcButton variant="tertiary" :disabled="writeInFlight" @click="closeNotice">
+						Cerrar
+					</NcButton>
 					<p v-if="draft === null && error">
 						{{ error }}
 					</p>
@@ -637,6 +640,11 @@ export default {
 			}
 		},
 
+		closeNotice() {
+			this.retiredNotice = null
+			this.error = ''
+		},
+
 		openImport() {
 			this.importOpening += 1
 			this.importing = true
@@ -918,14 +926,18 @@ export default {
 		},
 
 		/**
-		 * The download is a navigation, not an axios request: the browser
-		 * saves what DataDownloadResponse serves and the page never leaves —
-		 * which is also why there is no response to wait for: the dialog
+		 * The download is a click on a temporary `<a download>`, not an axios
+		 * request nor a navigation: the browser saves what DataDownloadResponse
+		 * serves and the page never leaves, so unsaved changes raise no
+		 * beforeunload question. There is no response to wait for: the dialog
 		 * closes here, at the click.
 		 */
 		downloadExport() {
 			this.exporting = false
-			window.location = generateUrl('/apps/farmacia/export')
+			const link = document.createElement('a')
+			link.href = generateUrl('/apps/farmacia/export')
+			link.download = ''
+			link.click()
 		},
 
 		openVocabulary(which) {
