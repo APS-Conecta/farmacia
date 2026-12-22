@@ -113,7 +113,7 @@ class ApplyService {
 					// No before-image: there is nothing stored to go back to —
 					// the row's inverse is the retirement the revert makes.
 					$this->write($row, fn (): array
-						=> $this->medicationService->create($this->import->derivedInput($this->payloadOf($row))));
+						=> $this->medicationService->create($this->import->derivedInput($this->payloadOf($row)), fromPlanilla: true));
 				} elseif ($row->getDisposition() === ImportRow::DISPOSITION_UPDATE) {
 					$stored = $this->resolve($row);
 					$row->setBeforeValues((string)json_encode($this->beforeImage($stored), JSON_UNESCAPED_UNICODE));
@@ -121,6 +121,7 @@ class ApplyService {
 					$this->write($row, fn (): array => $this->medicationService->update(
 						(int)$stored->getId(),
 						$this->import->derivedInput($this->payloadOf($row)),
+						fromPlanilla: true,
 					));
 				}
 			}
@@ -275,6 +276,7 @@ class ApplyService {
 		$this->medicationService->update(
 			(int)$medication->getId(),
 			json_decode((string)$row->getBeforeValues(), true) ?? [],
+			fromPlanilla: true,
 		);
 
 		return true;

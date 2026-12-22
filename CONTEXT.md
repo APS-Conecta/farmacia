@@ -12,6 +12,11 @@ _Avoid_: stock, inventario, bodega.
 **Medicamento**: one row of the arsenal: commercial product + active ingredient + presentation
 + coverage and clinical-safety data.
 
+**Concentración**: the strength of a Medicamento: a value as typed («500», «875/125», «1:1.000»),
+stored as `mg`, and its **Unidad** (mg, mcg, UI…). The two go together; a Planilla and the records
+stored before the Unidad may carry the value alone, which reads «falta la unidad». Nothing converts
+between units and none is assumed.
+
 **Categoría terapéutica**: a per-instance vocabulary, seeded with 16 values at install.
 _Avoid_: familia, clase ATC (it is not the ATC classification).
 

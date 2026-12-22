@@ -9,6 +9,9 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- A concentración carries its unit: the form offers the units by kind and takes another one, «µg» is stored as «mcg»
+  and «cc» as «mL», a lone «U» is refused, and a value and its unit go together on the form and the API, which adds
+  `unit`. A stored or imported value without a unit reads «falta la unidad» (#202).
 - «Configuración» gains a Trazadores page: editors add any other active Medicamento and take one off with «Quitar»,
   and under the Trazadores filter «Administrar trazadores» leads there (#201).
 - «Sin disponibilidad»: editors mark a Medicamento and unmark it with one button in the ficha. The table, the cards

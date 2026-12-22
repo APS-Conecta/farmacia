@@ -22,7 +22,7 @@ use PHPUnit\Framework\TestCase;
  */
 final class ApiContractTest extends TestCase {
 	private const SERVED = [
-		'id', 'codigo', 'producto', 'farmaco', 'mg', 'presentacion', 'programa',
+		'id', 'codigo', 'producto', 'farmaco', 'mg', 'unit', 'presentacion', 'programa',
 		'trazador', 'indicacion', 'dosificacion', 'precauciones', 'observaciones',
 		'riesgoColinergicoAm', 'fdaEmbarazo', 'ajusteRenal', 'categoryId',
 		'retired', 'updatedAt', 'updatedBy', 'unavailableSince',

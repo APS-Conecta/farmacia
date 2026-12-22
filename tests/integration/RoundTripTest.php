@@ -44,6 +44,7 @@ final class RoundTripTest extends IntegrationTestCase {
 			'producto' => 'Paracetamol 500 mg comprimidos',
 			'farmaco' => 'paracetamol',
 			'mg' => '500',
+			'unit' => 'mg',
 			'ges' => [1, 17],
 			'restricciones' => ['Solo receta retenida'],
 			'abastece' => [$channel],

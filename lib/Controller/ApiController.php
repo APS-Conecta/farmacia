@@ -98,9 +98,9 @@ class ApiController extends OCSController {
 	 * @param ?string $categoria a category slug, as the vocabulary is addressed everywhere
 	 * @param ?string $gestacion one of A, B, C, D, X
 	 * @param ?string $renal_ajuste `1`, `true` or `sí` to keep only renal-adjusted rows, `0`, `false`, `no` or empty to not narrow — the one sí/no rule the writes read (case, accents and surrounding spaces aside), anything else is 400
-	 * @return DataResponse<Http::STATUS_OK|Http::STATUS_BAD_REQUEST|Http::STATUS_NOT_FOUND, list<array{id: int, codigo: string, producto: string, farmaco: ?string, mg: ?string, presentacion: ?string, programa: ?string, trazador: bool, indicacion: ?string, dosificacion: ?string, precauciones: ?string, observaciones: ?string, riesgoColinergicoAm: bool, fdaEmbarazo: ?string, ajusteRenal: ?string, categoryId: int, retired: bool, updatedAt: ?string, updatedBy: ?string, unavailableSince: ?string, ges: list<string>, restricciones: list<string>, abastece: list<string>}>, array{}>
+	 * @return DataResponse<Http::STATUS_OK|Http::STATUS_BAD_REQUEST|Http::STATUS_NOT_FOUND, list<array{id: int, codigo: string, producto: string, farmaco: ?string, mg: ?string, unit: ?string, presentacion: ?string, programa: ?string, trazador: bool, indicacion: ?string, dosificacion: ?string, precauciones: ?string, observaciones: ?string, riesgoColinergicoAm: bool, fdaEmbarazo: ?string, ajusteRenal: ?string, categoryId: int, retired: bool, updatedAt: ?string, updatedBy: ?string, unavailableSince: ?string, ges: list<string>, restricciones: list<string>, abastece: list<string>}>, array{}>
 	 *
-	 * 200: The arsenal — every medication's full payload, children attached (the served 23 keys: Medication::toClient()'s 20 + ges/restricciones/abastece)
+	 * 200: The arsenal — every medication's full payload, children attached (the served 24 keys: Medication::toClient()'s 21 + ges/restricciones/abastece)
 	 * 400: The request cannot be understood — {message: what the parameter must be} (gestación outside A–X, renal_ajuste not a flag)
 	 * 404: No category carries that slug
 	 */
@@ -173,6 +173,10 @@ class ApiController extends OCSController {
 	 * `false`, `0`, `no` or empty as no (case, accents and surrounding spaces
 	 * aside); any other value is refused with 422.
 	 *
+	 * `mg` (the concentración) and `unit` go together: one without the other is
+	 * refused with 422. `µg` is stored as `mcg`, `cc` as `mL`, and a lone `U`
+	 * is refused.
+	 *
 	 * @return DataResponse<Http::STATUS_CREATED|Http::STATUS_FORBIDDEN|Http::STATUS_UNPROCESSABLE_ENTITY, array<string, mixed>, array{}>
 	 *
 	 * 201: The stored medication, the browser payload shape (children attached)
@@ -235,6 +239,10 @@ class ApiController extends OCSController {
 	 * `trazador` and `riesgoColinergicoAm` read `true`, `1` or `sí` as yes
 	 * and `false`, `0`, `no` or empty as no (case, accents and surrounding
 	 * spaces aside); any other value is refused with 422.
+	 *
+	 * An edit that sends `mg` or `unit` needs the stored pair to end with both
+	 * or neither (422 otherwise); an edit that sends neither leaves a record
+	 * without its unit as it is. `unit` is written as on create.
 	 *
 	 * @param int $id the medication's id, as the list served it
 	 * @return DataResponse<Http::STATUS_OK|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_UNPROCESSABLE_ENTITY, array<string, mixed>, array{}>

@@ -43,6 +43,7 @@ class MedicationService {
 		// because the column is TEXT"].
 		'farmaco' => ['setFarmaco', 'El fármaco (DCI)', 255],
 		'mg' => ['setMg', 'Las mg', 64],
+		'unit' => ['setUnit', 'La unidad', 64],
 		'presentacion' => ['setPresentacion', 'La presentación', 255],
 		'programa' => ['setPrograma', 'El programa', 128],
 		'indicacion' => ['setIndicacion', 'La indicación', null],
@@ -114,9 +115,12 @@ class MedicationService {
 		return $this->payloadOf($this->medications->find($id));
 	}
 
-	/** @param array<string, mixed> $input */
-	public function create(array $input): array {
-		$medication = $this->apply(new Medication(), $input, whole: true);
+	/**
+	 * @param array<string, mixed> $input
+	 * @param bool $fromPlanilla a Planilla may bring a value without its unit
+	 */
+	public function create(array $input, bool $fromPlanilla = false): array {
+		$medication = $this->apply(new Medication(), $input, whole: true, fromPlanilla: $fromPlanilla);
 		$ges = $this->gesList(self::listIn($input, 'ges'));
 		$restrictions = $this->restrictionList(self::listIn($input, 'restricciones'));
 		$channels = $this->channelList(self::listIn($input, 'abastece'));
@@ -132,14 +136,17 @@ class MedicationService {
 		});
 	}
 
-	/** @param array<string, mixed> $input */
-	public function update(int $id, array $input): array {
+	/**
+	 * @param array<string, mixed> $input
+	 * @param bool $fromPlanilla an import, or its undo, may leave a value without its unit
+	 */
+	public function update(int $id, array $input, bool $fromPlanilla = false): array {
 		$medication = $this->findActive($id);
 
 		$before = $medication->comparable();
 		$childrenBefore = $this->children->for((int)$medication->getId());
 
-		$this->apply($medication, $input, whole: false);
+		$this->apply($medication, $input, whole: false, fromPlanilla: $fromPlanilla);
 
 		$ges = array_key_exists('ges', $input) ? $this->gesList(self::listIn($input, 'ges')) : null;
 		$restrictions = array_key_exists('restricciones', $input) ? $this->restrictionList(self::listIn($input, 'restricciones')) : null;
@@ -222,7 +229,7 @@ class MedicationService {
 		return $medication;
 	}
 
-	private function apply(Medication $medication, array $input, bool $whole): Medication {
+	private function apply(Medication $medication, array $input, bool $whole, bool $fromPlanilla): Medication {
 		if ($whole || array_key_exists('codigo', $input)) {
 			$codigo = self::text($input['codigo'] ?? '', 'El código');
 			if ($codigo === '') {
@@ -263,10 +270,23 @@ class MedicationService {
 				continue;
 			}
 			$value = self::text($input[$key], $label);
+			if ($key === 'unit') {
+				$value = self::unit($value);
+			}
 			if ($cap !== null && mb_strlen($value) > $cap) {
 				throw new InvalidMedicationException(sprintf('%s no puede pasar de %d caracteres.', $label, $cap));
 			}
 			$medication->$setter($value === '' ? null : $value);
+		}
+
+		// A write that names neither leaves a record without its unit as it is.
+		if (!$fromPlanilla && (array_key_exists('mg', $input) || array_key_exists('unit', $input))) {
+			if ($medication->getMg() !== null && $medication->getUnit() === null) {
+				throw new InvalidMedicationException('Falta la unidad de la concentración.');
+			}
+			if ($medication->getMg() === null && $medication->getUnit() !== null) {
+				throw new InvalidMedicationException('Falta la concentración: escríbela o borra la unidad.');
+			}
 		}
 
 		if (array_key_exists('trazador', $input)) {
@@ -324,6 +344,15 @@ class MedicationService {
 			throw new InvalidMedicationException(sprintf('%s tiene que ser un texto.', $label));
 		}
 		return trim((string)$value);
+	}
+
+	/** A unit written one way: «µg» is «mcg», «cc» is «mL». Nothing converts between units. */
+	private static function unit(string $unit): string {
+		if (strcasecmp($unit, 'U') === 0) {
+			throw new InvalidMedicationException('Escribe «UI»: una «U» sola se puede leer como un cero.');
+		}
+
+		return (string)preg_replace(['/[µμ]g/u', '/\bcc\b/iu'], ['mcg', 'mL'], $unit);
 	}
 
 	private function fda(mixed $value): ?string {

@@ -34,6 +34,35 @@ export const FDA_MEANINGS = {
 	X: 'Contraindicado',
 }
 
+/** The units the form offers, by kind, the common ones first. */
+const UNIT_KINDS = {
+	Frecuentes: ['mg', 'mcg', 'g', 'mg/mL', 'mg/5 mL', 'mcg/dosis', 'UI', 'UI/mL', '%'],
+	Masa: ['ng'],
+	Volumen: ['L', 'mL', 'gotas'],
+	Concentración: ['mcg/mL', 'g/100 mL', '% p/v', '% p/p', '% v/v', 'dilución'],
+	Actividad: ['mEq', 'mmol', 'UFC', 'MBq', 'mCi'],
+	Liberación: ['mg/h', 'mcg/h', 'mcg/kg/min', 'mg/kg/h', 'mcg/inhalación'],
+}
+
+/**
+ * The kind a unit is listed under; one an editor typed is «Otras».
+ *
+ * @param unit
+ */
+export function unitKind(unit) {
+	return Object.keys(UNIT_KINDS).find((kind) => UNIT_KINDS[kind].includes(unit)) ?? 'Otras'
+}
+
+/**
+ * The fixed units, then the ones only the records use.
+ *
+ * @param recorded the unit of each stored Medicamento
+ */
+export function unitOptions(recorded) {
+	const fixed = Object.values(UNIT_KINDS).flat()
+	return [...new Set([...fixed, ...recorded.filter(Boolean).sort((a, b) => a.localeCompare(b, 'es'))])]
+}
+
 /**
  * One saved payload, into the set it belongs in and out of the other
  * (L2-17 — App.vue's mergeMedication body, moved verbatim): a record that
@@ -79,6 +108,7 @@ export function blankDraft() {
 		producto: '',
 		farmaco: '',
 		mg: '',
+		unit: '',
 		presentacion: '',
 		categoryId: null,
 		programa: '',
@@ -122,6 +152,7 @@ export function draftFrom(medication) {
 		producto: medication.producto ?? '',
 		farmaco: medication.farmaco ?? '',
 		mg: medication.mg ?? '',
+		unit: medication.unit ?? '',
 		presentacion: medication.presentacion ?? '',
 		categoryId: medication.categoryId ?? null,
 		programa: medication.programa ?? '',
@@ -198,6 +229,16 @@ export function problemsOf(draft, takenCodes) {
 		problems.codigo = 'Escribe el código.'
 	} else if (takenCodes.includes(codigo)) {
 		problems.codigo = `El código «${codigo}» ya existe.`
+	}
+	const concentration = draft.mg.trim()
+	const unit = draft.unit.trim()
+	if (concentration === '' && unit !== '') {
+		problems.mg = 'Escribe la concentración o borra la unidad.'
+	}
+	if (unit.toUpperCase() === 'U') {
+		problems.unit = 'Escribe «UI»: una «U» sola se puede leer como un cero.'
+	} else if (concentration !== '' && unit === '') {
+		problems.unit = 'Elige la unidad.'
 	}
 	if (draft.categoryId === null) {
 		problems.categoryId = 'Elige una categoría.'

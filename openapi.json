@@ -117,7 +117,7 @@
                 ],
                 "responses": {
                     "200": {
-                        "description": "The arsenal — every medication's full payload, children attached (the served 23 keys: Medication::toClient()'s 20 + ges/restricciones/abastece)",
+                        "description": "The arsenal — every medication's full payload, children attached (the served 24 keys: Medication::toClient()'s 21 + ges/restricciones/abastece)",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -146,6 +146,7 @@
                                                             "producto",
                                                             "farmaco",
                                                             "mg",
+                                                            "unit",
                                                             "presentacion",
                                                             "programa",
                                                             "trazador",
@@ -181,6 +182,10 @@
                                                                 "nullable": true
                                                             },
                                                             "mg": {
+                                                                "type": "string",
+                                                                "nullable": true
+                                                            },
+                                                            "unit": {
                                                                 "type": "string",
                                                                 "nullable": true
                                                             },
@@ -299,6 +304,7 @@
                                                             "producto",
                                                             "farmaco",
                                                             "mg",
+                                                            "unit",
                                                             "presentacion",
                                                             "programa",
                                                             "trazador",
@@ -334,6 +340,10 @@
                                                                 "nullable": true
                                                             },
                                                             "mg": {
+                                                                "type": "string",
+                                                                "nullable": true
+                                                            },
+                                                            "unit": {
                                                                 "type": "string",
                                                                 "nullable": true
                                                             },
@@ -452,6 +462,7 @@
                                                             "producto",
                                                             "farmaco",
                                                             "mg",
+                                                            "unit",
                                                             "presentacion",
                                                             "programa",
                                                             "trazador",
@@ -487,6 +498,10 @@
                                                                 "nullable": true
                                                             },
                                                             "mg": {
+                                                                "type": "string",
+                                                                "nullable": true
+                                                            },
+                                                            "unit": {
                                                                 "type": "string",
                                                                 "nullable": true
                                                             },
@@ -608,7 +623,7 @@
             "post": {
                 "operationId": "api-create",
                 "summary": "One medication, new — the same door the sidebar's Guardar goes through, so the two cannot disagree about what a record is.",
-                "description": "The payload keys are the browser's own (payload.js): codigo, producto, categoryId, the optional texts, and the three child lists — ges, restricciones, abastece (channel ids) — sent as request parameters (form-encoded or query string, the OCS-classic encodings; repeated `ges[]=…` keys carry the lists; a bare `ges=` sends the empty list, and any other single value is refused with 422).\n`trazador` and `riesgoColinergicoAm` read `true`, `1` or `sí` as yes and `false`, `0`, `no` or empty as no (case, accents and surrounding spaces aside); any other value is refused with 422.",
+                "description": "The payload keys are the browser's own (payload.js): codigo, producto, categoryId, the optional texts, and the three child lists — ges, restricciones, abastece (channel ids) — sent as request parameters (form-encoded or query string, the OCS-classic encodings; repeated `ges[]=…` keys carry the lists; a bare `ges=` sends the empty list, and any other single value is refused with 422).\n`trazador` and `riesgoColinergicoAm` read `true`, `1` or `sí` as yes and `false`, `0`, `no` or empty as no (case, accents and surrounding spaces aside); any other value is refused with 422.\n`mg` (the concentración) and `unit` go together: one without the other is refused with 422. `µg` is stored as `mcg`, `cc` as `mL`, and a lone `U` is refused.",
                 "tags": [
                     "api"
                 ],
@@ -900,7 +915,7 @@
             "put": {
                 "operationId": "api-update",
                 "summary": "One medication, edited — the same door as the sidebar's Guardar, the same absent-key rule (an unsent field is left alone), the same refusals in the service's own words: a retired record is not editable, a duplicate código is named, a new category must exist.",
-                "description": "An edit's payload is read key by key: an unsent key leaves its field alone, while a list key sent bare (`ges=`, `restricciones=`, `abastece=`) clears that list — the GES numbers, Restricciones or Canales de abastece the record stored.\nThe child lists travel as repeated `ges[]=…` keys (and `restricciones[]=…`, `abastece[]=…`), and any other single value for a list key is refused with 422.\n`trazador` and `riesgoColinergicoAm` read `true`, `1` or `sí` as yes and `false`, `0`, `no` or empty as no (case, accents and surrounding spaces aside); any other value is refused with 422.",
+                "description": "An edit's payload is read key by key: an unsent key leaves its field alone, while a list key sent bare (`ges=`, `restricciones=`, `abastece=`) clears that list — the GES numbers, Restricciones or Canales de abastece the record stored.\nThe child lists travel as repeated `ges[]=…` keys (and `restricciones[]=…`, `abastece[]=…`), and any other single value for a list key is refused with 422.\n`trazador` and `riesgoColinergicoAm` read `true`, `1` or `sí` as yes and `false`, `0`, `no` or empty as no (case, accents and surrounding spaces aside); any other value is refused with 422.\nAn edit that sends `mg` or `unit` needs the stored pair to end with both or neither (422 otherwise); an edit that sends neither leaves a record without its unit as it is. `unit` is written as on create.",
                 "tags": [
                     "api"
                 ],
