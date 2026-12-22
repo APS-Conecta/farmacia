@@ -25,6 +25,10 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
   counts the records without pregnancy or renal data. «Ver retirados» goes: an editor's search lists the retired
   Medicamentos under the results (ADR-0007, #196).
 
+### Fixed
+
+- A Restricción is stored on one line, and a stored one with a line break stays one in the form (#243).
+
 ## [0.14.2] - 2026-12-19
 
 ### Changed

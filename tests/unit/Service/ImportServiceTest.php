@@ -708,6 +708,52 @@ final class ImportServiceTest extends TestCase {
 		self::assertStringContainsString('una restricción guardada contiene «|»', (string)$doc['rows'][0]['notes']);
 	}
 
+	public function testARestrictionCellWithALineBreakMatchesItsStoredLine(): void {
+		$this->wire();
+		$this->wireStored(self::medication('F-001'), [], ['solo con receta'], []);
+		$this->csv->method('read')->willReturn([self::readRow(2, [
+			'codigo' => 'F-001',
+			'producto' => 'Producto de prueba',
+			'restricciones' => ["solo\ncon receta"],
+		])]);
+
+		$doc = $this->service->stage('csv', 'planilla.csv', null);
+
+		self::assertSame('unchanged', $doc['rows'][0]['disposition']);
+	}
+
+	public function testAStoredRestrictionWithALineBreakAndTheSeparatorIsFlagged(): void {
+		$this->wire();
+		$this->wireStored(self::medication('F-001'), [], ["solo\ncon receta | en box"], []);
+		$this->csv->method('read')->willReturn([self::readRow(2, [
+			'codigo' => 'F-001',
+			'producto' => 'Producto de prueba',
+			'restricciones' => ["solo\ncon receta", 'en box'],
+		])]);
+
+		$doc = $this->service->stage('csv', 'planilla.csv', null);
+
+		self::assertSame('unsupported', $doc['rows'][0]['disposition']);
+		self::assertSame('invalid', $doc['rows'][0]['status']);
+		self::assertStringContainsString('una restricción guardada contiene «|»', (string)$doc['rows'][0]['notes']);
+	}
+
+	public function testAStoredRestrictionWithALineBreakAloneStagesAsAnUpdate(): void {
+		$this->wire();
+		$this->wireStored(self::medication('F-001'), [], ["solo\ncon receta"], []);
+		$this->csv->method('read')->willReturn([self::readRow(2, [
+			'codigo' => 'F-001',
+			'producto' => 'Producto de prueba',
+			'restricciones' => ["solo\ncon receta"],
+		])]);
+
+		$doc = $this->service->stage('csv', 'planilla.csv', null);
+
+		self::assertSame('update', $doc['rows'][0]['disposition']);
+		self::assertSame('staged', $doc['rows'][0]['status']);
+		self::assertStringNotContainsString('«|»', (string)$doc['rows'][0]['notes']);
+	}
+
 	public function testDecideResolvesTheCategoryAndMovesTheRowToStaged(): void {
 		$this->wire();
 		// decide() reads ONE record now (L2-08): the código the row carries

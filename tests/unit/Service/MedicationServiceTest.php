@@ -7,7 +7,17 @@ declare(strict_types=1);
 
 namespace OCA\Farmacia\Tests\Unit\Service;
 
+use OCA\Farmacia\Db\Category;
+use OCA\Farmacia\Db\CategoryMapper;
+use OCA\Farmacia\Db\ChannelMapper;
+use OCA\Farmacia\Db\Medication;
+use OCA\Farmacia\Db\MedicationAbasteceMapper;
+use OCA\Farmacia\Db\MedicationGesMapper;
+use OCA\Farmacia\Db\MedicationMapper;
+use OCA\Farmacia\Db\MedicationRestrictionMapper;
+use OCA\Farmacia\Service\MedicationChildren;
 use OCA\Farmacia\Service\MedicationService;
+use OCA\Farmacia\Service\VocabularyService;
 use PHPUnit\Framework\TestCase;
 
 final class MedicationServiceTest extends TestCase {
@@ -39,6 +49,32 @@ final class MedicationServiceTest extends TestCase {
 	/** @dataProvider gesNumbers */
 	public function testWhatCountsAsAGesNumber(mixed $value, bool $expected): void {
 		self::assertSame($expected, MedicationService::isGesNumber($value));
+	}
+
+	public function testARestrictionWithLineBreaksIsStoredOnOneLine(): void {
+		$medications = $this->createMock(MedicationMapper::class);
+		$medications->method('transactionally')->willReturnCallback(static fn (callable $write) => $write());
+		$medications->method('insert')->willReturnCallback(static function (Medication $medication): Medication {
+			$medication->setId(1);
+			return $medication;
+		});
+		$restrictions = $this->createMock(MedicationRestrictionMapper::class);
+		$restrictions->expects(self::once())->method('replaceFor')->with(1, ['solo con receta', 'uno dos tres']);
+		$vocabulary = $this->createMock(VocabularyService::class);
+		$vocabulary->method('lockWord')->willReturn(new Category());
+		$service = new MedicationService(
+			$medications,
+			$this->createMock(MedicationGesMapper::class),
+			$restrictions,
+			$this->createMock(MedicationAbasteceMapper::class),
+			$this->createMock(CategoryMapper::class),
+			$this->createMock(ChannelMapper::class),
+			$vocabulary,
+			$this->createMock(MedicationChildren::class),
+		);
+
+		$service->create(['codigo' => 'F-001', 'producto' => 'Producto', 'categoryId' => 1,
+			'restricciones' => ["solo \r\n con receta\n", "uno\n\ndos\rtres", 'solo con receta']]);
 	}
 
 	public function testTheFdaCategoriesAreReadableOutsideTheClass(): void {

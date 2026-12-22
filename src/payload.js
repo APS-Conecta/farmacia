@@ -123,9 +123,8 @@ export function draftFrom(medication) {
 		programa: medication.programa ?? '',
 		trazador: Boolean(medication.trazador),
 		ges: (medication.ges ?? []).join(', '),
-		// shortcut: a stored restriction holding a line break splits in two on Guardar;
-		// refuse line breaks in MedicationService if a Planilla ever brings one.
-		restricciones: (medication.restricciones ?? []).join('\n'),
+		// A row stored with a line break stays one Restricción: MedicationService::oneLine's twin.
+		restricciones: (medication.restricciones ?? []).map((entry) => entry.replace(/\s*[\r\n]\s*/g, ' ')).join('\n'),
 		abastece: [...(medication.abastece ?? [])],
 		indicacion: medication.indicacion ?? '',
 		dosificacion: medication.dosificacion ?? '',

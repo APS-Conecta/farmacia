@@ -464,8 +464,8 @@ class ImportService {
 		// reads the same.
 		if ($stored !== null && array_key_exists('restricciones', $payload)) {
 			$incoming = $this->derivedRestrictions($payload['restricciones']);
-			if ($incoming !== $stored['restricciones']
-				&& CsvGrammar::split(CsvGrammar::join($stored['restricciones'])) === $incoming) {
+			if ($incoming !== $this->derivedRestrictions($stored['restricciones'])
+				&& $this->derivedRestrictions(CsvGrammar::split(CsvGrammar::join($stored['restricciones']))) === $incoming) {
 				$problems[] = 'una restricción guardada contiene «|», el separador de la planilla: corrígela en el medicamento y vuelve a importar';
 			}
 		}
@@ -721,8 +721,8 @@ class ImportService {
 	}
 
 	/**
-	 * The MedicationService::restrictionList twin — trim, drop empties,
-	 * dedupe.
+	 * The MedicationService::restrictionList twin — one line each, drop
+	 * empties, dedupe.
 	 *
 	 * @param list<mixed> $values
 	 * @return list<string>
@@ -730,7 +730,7 @@ class ImportService {
 	private function derivedRestrictions(array $values): array {
 		$restrictions = [];
 		foreach ($values as $value) {
-			$value = trim((string)$value);
+			$value = MedicationService::oneLine((string)$value);
 			if ($value !== '') {
 				$restrictions[] = $value;
 			}
