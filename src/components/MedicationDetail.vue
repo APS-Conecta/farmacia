@@ -64,7 +64,21 @@
 					{{ problems.unit }}
 				</p>
 			</div>
-			<NcTextField v-model="draft.presentacion" class="medication-detail__field" label="Presentación" />
+			<NcTextField
+				v-model="draft.presentacion"
+				class="medication-detail__field"
+				label="Presentación"
+				list="medication-detail-forms" />
+			<datalist id="medication-detail-forms">
+				<option
+					v-for="form in forms"
+					:key="form.value"
+					:value="form.value"
+					:label="form.label" />
+			</datalist>
+			<p v-if="saysTablet(draft.presentacion)" class="medication-detail__hint">
+				El ISP usa «comprimido». Escríbelo así para no repetir presentaciones.
+			</p>
 			<NcTextField
 				v-model="draft.producto"
 				class="medication-detail__field"
@@ -242,6 +256,7 @@ import NcTextField from '@nextcloud/vue/components/NcTextField'
 import UnitSelect from './UnitSelect.vue'
 import { concentration, pregnancyLabel } from '../filters.js'
 import { FDA_OPTIONS, problemsOf } from '../payload.js'
+import { presentationOptions, saysTablet } from '../presentaciones.js'
 
 export default {
 	name: 'MedicationDetail',
@@ -271,6 +286,8 @@ export default {
 		takenCodes: { type: Array, default: () => [] },
 		// The unit of every stored Medicamento: the ones an editor typed are suggested again.
 		recordedUnits: { type: Array, default: () => [] },
+		// The presentación of every stored Medicamento: the ones not on the ISP list are suggested too.
+		recordedPresentations: { type: Array, default: () => [] },
 		// Unsaved changes wait for «Descartar cambios» or «Seguir editando».
 		asking: { type: Boolean, default: false },
 		// Any Medicamento write in flight, whichever it is: every button that
@@ -295,6 +312,10 @@ export default {
 	},
 
 	computed: {
+		forms() {
+			return presentationOptions(this.recordedPresentations)
+		},
+
 		/** NcSelect clears to null, the draft keeps ''. */
 		unit: {
 			get() {
@@ -397,6 +418,7 @@ export default {
 	},
 
 	methods: {
+		saysTablet,
 
 		/**
 		 * The day of a server stamp (UTC) where the person reads it.
