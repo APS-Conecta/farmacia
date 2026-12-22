@@ -106,7 +106,7 @@ class ImportService {
 		$channels = $this->channelIndex();
 		$stored = $this->storedByCodigo();
 
-		$counts = ['create' => 0, 'update' => 0, 'unchanged' => 0, 'skipped' => 0, 'duplicate' => 0, 'unsupported' => 0];
+		$counts = array_fill_keys(ImportRow::DISPOSITIONS, 0);
 		$firstLine = [];
 		$entities = [];
 
@@ -123,8 +123,8 @@ class ImportService {
 				// person may want the second one's cells instead.
 				$judged = [
 					'payload' => $readRow['cells'],
-					'disposition' => 'duplicate',
-					'status' => 'staged',
+					'disposition' => ImportRow::DISPOSITION_DUPLICATE,
+					'status' => ImportRow::STATUS_STAGED,
 					'notes' => sprintf('el código «%s» ya apareció en la línea %d', $codigo, $firstLine[$codigo]),
 				];
 			} else {
@@ -160,12 +160,12 @@ class ImportService {
 		// it), then trimmed and cut to the column — never refused.
 		$batch->setOriginalFilename(mb_substr(trim(mb_scrub($filename)), 0, 255));
 		$batch->setFileHash(hash('sha256', $contents));
-		$batch->setCreated($counts['create']);
-		$batch->setUpdated($counts['update']);
-		$batch->setUnchanged($counts['unchanged']);
-		$batch->setSkipped($counts['skipped']);
-		$batch->setDuplicates($counts['duplicate']);
-		$batch->setUnsupported($counts['unsupported']);
+		$batch->setCreated($counts[ImportRow::DISPOSITION_CREATE]);
+		$batch->setUpdated($counts[ImportRow::DISPOSITION_UPDATE]);
+		$batch->setUnchanged($counts[ImportRow::DISPOSITION_UNCHANGED]);
+		$batch->setSkipped($counts[ImportRow::DISPOSITION_SKIPPED]);
+		$batch->setDuplicates($counts[ImportRow::DISPOSITION_DUPLICATE]);
+		$batch->setUnsupported($counts[ImportRow::DISPOSITION_UNSUPPORTED]);
 
 		return $this->batches->transactionally(function () use ($batch, $entities): array {
 			$batch = $this->batches->insert($batch);
@@ -239,7 +239,7 @@ class ImportService {
 		if ($batch->getState() !== ImportBatch::STATE_STAGED) {
 			throw new InvalidImportException('El lote ya no está en revisión.');
 		}
-		if (in_array($row->getDisposition(), ['duplicate', 'skipped', 'unsupported'], true)) {
+		if (in_array($row->getDisposition(), [ImportRow::DISPOSITION_DUPLICATE, ImportRow::DISPOSITION_SKIPPED, ImportRow::DISPOSITION_UNSUPPORTED], true)) {
 			throw new InvalidImportException('La fila no espera una decisión.');
 		}
 
@@ -317,19 +317,19 @@ class ImportService {
 		}
 
 		if ($stored === null) {
-			$disposition = $row->getDisposition() === 'create' ? 'create' : 'update';
+			$disposition = $row->getDisposition() === ImportRow::DISPOSITION_CREATE ? ImportRow::DISPOSITION_CREATE : ImportRow::DISPOSITION_UPDATE;
 		} elseif ($stored['retired']) {
-			$disposition = 'skipped';
+			$disposition = ImportRow::DISPOSITION_SKIPPED;
 		} else {
 			$disposition = $this->differs($stored, $this->derivedInput($payload))
-				? 'update'
-				: 'unchanged';
+				? ImportRow::DISPOSITION_UPDATE
+				: ImportRow::DISPOSITION_UNCHANGED;
 		}
 
 		$row->setPayload((string)json_encode($payload, JSON_UNESCAPED_UNICODE));
 		$row->setDisposition($disposition);
 		$row->setStatus($this->statusFor($disposition, $pending));
-		$row->setNotes($disposition === 'skipped'
+		$row->setNotes($disposition === ImportRow::DISPOSITION_SKIPPED
 			? 'el registro está retirado: la importación no lo toca'
 			: $this->pendingNotes($pending));
 
@@ -485,23 +485,23 @@ class ImportService {
 		if ($problems !== []) {
 			return [
 				'payload' => $payload,
-				'disposition' => 'unsupported',
-				'status' => 'invalid',
+				'disposition' => ImportRow::DISPOSITION_UNSUPPORTED,
+				'status' => ImportRow::STATUS_INVALID,
 				'notes' => implode('; ', $problems),
 			];
 		}
 
 		if ($stored === null) {
-			$disposition = 'create';
+			$disposition = ImportRow::DISPOSITION_CREATE;
 		} elseif ($stored['retired']) {
-			$disposition = 'skipped';
+			$disposition = ImportRow::DISPOSITION_SKIPPED;
 		} elseif ($pending !== []) {
 			// Provisional: the row would change the record once the pending
 			// decisions land — the exact disposition is re-derived at each
 			// decision, and the apply only ever walks a resolved row.
-			$disposition = 'update';
+			$disposition = ImportRow::DISPOSITION_UPDATE;
 		} else {
-			$disposition = $this->differs($stored, $this->derivedInput($payload)) ? 'update' : 'unchanged';
+			$disposition = $this->differs($stored, $this->derivedInput($payload)) ? ImportRow::DISPOSITION_UPDATE : ImportRow::DISPOSITION_UNCHANGED;
 		}
 
 		$status = $this->statusFor($disposition, $pending);
@@ -510,7 +510,7 @@ class ImportService {
 			'payload' => $payload,
 			'disposition' => $disposition,
 			'status' => $status,
-			'notes' => $disposition === 'skipped'
+			'notes' => $disposition === ImportRow::DISPOSITION_SKIPPED
 				? 'el registro está retirado: la importación no lo toca'
 				: $this->pendingNotes($pending),
 		];
@@ -543,7 +543,7 @@ class ImportService {
 	 * @param array<string, mixed> $pending
 	 */
 	private function statusFor(string $disposition, array $pending): string {
-		return ($disposition === 'skipped' || $pending === []) ? 'staged' : 'unresolved-vocabulary';
+		return ($disposition === ImportRow::DISPOSITION_SKIPPED || $pending === []) ? ImportRow::STATUS_STAGED : ImportRow::STATUS_UNRESOLVED_VOCABULARY;
 	}
 
 	/**

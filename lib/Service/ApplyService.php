@@ -99,7 +99,7 @@ class ApplyService {
 
 		$undecided = count(array_filter(
 			$rows,
-			static fn (ImportRow $row): bool => $row->getStatus() === 'unresolved-vocabulary',
+			static fn (ImportRow $row): bool => $row->getStatus() === ImportRow::STATUS_UNRESOLVED_VOCABULARY,
 		));
 		if ($undecided > 0) {
 			throw new InvalidImportException(sprintf(
@@ -109,17 +109,17 @@ class ApplyService {
 		}
 
 		return $this->batches->transactionally(function () use ($batch, $rows, $batchId): array {
-			$counts = ['create' => 0, 'update' => 0, 'unchanged' => 0, 'skipped' => 0, 'duplicate' => 0, 'unsupported' => 0];
+			$counts = array_fill_keys(ImportRow::DISPOSITIONS, 0);
 
 			foreach ($rows as $row) {
 				$counts[$row->getDisposition()]++;
 
-				if ($row->getDisposition() === 'create') {
+				if ($row->getDisposition() === ImportRow::DISPOSITION_CREATE) {
 					// No before-image: there is nothing stored to go back to —
 					// the row's inverse is the retirement the revert makes.
 					$this->write($row, fn (): array
 						=> $this->medicationService->create($this->import->derivedInput($this->payloadOf($row))));
-				} elseif ($row->getDisposition() === 'update') {
+				} elseif ($row->getDisposition() === ImportRow::DISPOSITION_UPDATE) {
 					$stored = $this->resolve($row);
 					$row->setBeforeValues((string)json_encode($this->beforeImage($stored), JSON_UNESCAPED_UNICODE));
 					$this->rows->update($row);
@@ -130,12 +130,12 @@ class ApplyService {
 				}
 			}
 
-			$batch->setCreated($counts['create']);
-			$batch->setUpdated($counts['update']);
-			$batch->setUnchanged($counts['unchanged']);
-			$batch->setSkipped($counts['skipped']);
-			$batch->setDuplicates($counts['duplicate']);
-			$batch->setUnsupported($counts['unsupported']);
+			$batch->setCreated($counts[ImportRow::DISPOSITION_CREATE]);
+			$batch->setUpdated($counts[ImportRow::DISPOSITION_UPDATE]);
+			$batch->setUnchanged($counts[ImportRow::DISPOSITION_UNCHANGED]);
+			$batch->setSkipped($counts[ImportRow::DISPOSITION_SKIPPED]);
+			$batch->setDuplicates($counts[ImportRow::DISPOSITION_DUPLICATE]);
+			$batch->setUnsupported($counts[ImportRow::DISPOSITION_UNSUPPORTED]);
 			$batch->setState(ImportBatch::STATE_APPLIED);
 			$batch->setAppliedAt(new DateTime());
 			$this->batches->update($batch);
@@ -211,7 +211,7 @@ class ApplyService {
 			$skipped = 0;
 
 			foreach ($this->rows->findAllForBatch((int)$original->getId()) as $row) {
-				if (!in_array($row->getDisposition(), ['create', 'update'], true)) {
+				if (!in_array($row->getDisposition(), [ImportRow::DISPOSITION_CREATE, ImportRow::DISPOSITION_UPDATE], true)) {
 					// Nothing to take back: unchanged, skipped, duplicate and
 					// unsupported rows never landed.
 					continue;
@@ -262,7 +262,7 @@ class ApplyService {
 			return false;
 		}
 
-		if ($row->getDisposition() === 'create') {
+		if ($row->getDisposition() === ImportRow::DISPOSITION_CREATE) {
 			// The inverse of a create is retirement, never deletion: the
 			// record keeps its data and «Ver retirados» offers it back. A
 			// medication retired by hand trips the guard above — the same

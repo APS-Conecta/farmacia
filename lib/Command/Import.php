@@ -6,6 +6,7 @@ declare(strict_types=1);
 
 namespace OCA\Farmacia\Command;
 
+use OCA\Farmacia\Db\ImportRow;
 use OCA\Farmacia\Exception\InvalidImportException;
 use OCA\Farmacia\Service\ApplyService;
 use OCA\Farmacia\Service\ImportService;
@@ -83,7 +84,7 @@ class Import extends Command {
 
 		$undecided = count(array_filter(
 			$review['rows'],
-			static fn (array $row): bool => $row['status'] === 'unresolved-vocabulary',
+			static fn (array $row): bool => $row['status'] === ImportRow::STATUS_UNRESOLVED_VOCABULARY,
 		));
 		if ($undecided > 0) {
 			$output->writeln(sprintf('%d fila(s) esperan una decisión de vocabulario.', $undecided));
