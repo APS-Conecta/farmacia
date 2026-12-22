@@ -8,40 +8,78 @@
 		</NcNoteCard>
 
 		<template v-if="!stateFailed">
-			<NcAppNavigation aria-label="Farmacia">
-				<!-- The affordances, in the navigation footer. The
-			     planilla import leads: it is the bulk path (S4's own words); a
-			     medication the planilla lacks is typed by hand; the two
-			     vocabularies are the words every other screen reads. -->
-				<template v-if="canEdit" #footer>
-					<NcButton class="farmacia-nav__action" variant="secondary" @click="openImport">
-						Importar planilla
-					</NcButton>
-					<NcButton class="farmacia-nav__action" variant="secondary" @click="openExport">
-						Exportar planilla
-					</NcButton>
-					<NcButton class="farmacia-nav__action" variant="secondary" @click="newDraft">
-						Agregar medicamento
-					</NcButton>
-					<NcButton
-						class="farmacia-nav__action"
-						variant="tertiary"
-						aria-label="Gestionar categorías terapéuticas"
-						@click="openVocabulary('categories')">
-						Categorías
-					</NcButton>
-					<NcButton
-						class="farmacia-nav__action"
-						variant="tertiary"
-						aria-label="Gestionar canales de abastece"
-						@click="openVocabulary('abastece')">
-						Abastece
-					</NcButton>
+			<!-- The editors' workplace: it navigates and acts, and never filters.
+		     Everyone else has no left menu, and the list takes the whole width. -->
+			<NcAppNavigation v-if="canEdit" aria-label="Farmacia">
+				<template #list>
+					<NcAppNavigationItem name="Medicamentos" :active="vocabulary === null" @click="openPage(null)">
+						<template #counter>
+							{{ medications.length }}
+						</template>
+					</NcAppNavigationItem>
+					<li class="farmacia-nav__action">
+						<NcButton variant="primary" wide @click="choose(newDraft)">
+							<template #icon>
+								<PlusIcon />
+							</template>
+							Agregar medicamento
+						</NcButton>
+					</li>
+					<li class="farmacia-nav__action">
+						<NcButton variant="secondary" wide @click="choose(openImport)">
+							<template #icon>
+								<UploadIcon />
+							</template>
+							Importar planilla
+						</NcButton>
+					</li>
+					<li class="farmacia-nav__action">
+						<NcButton variant="secondary" wide @click="choose(openExport)">
+							<template #icon>
+								<DownloadIcon />
+							</template>
+							Exportar planilla
+						</NcButton>
+					</li>
+					<NcAppNavigationCaption name="Configuración" />
+					<NcAppNavigationItem name="Categorías" :active="vocabulary === 'categories'" @click="openPage('categories')">
+						<template #counter>
+							{{ categories.length }}
+						</template>
+					</NcAppNavigationItem>
+					<NcAppNavigationItem name="Canales de abastece" :active="vocabulary === 'abastece'" @click="openPage('abastece')">
+						<template #counter>
+							{{ abastece.length }}
+						</template>
+					</NcAppNavigationItem>
 				</template>
 			</NcAppNavigation>
 
 			<NcAppContent>
+				<NcButton
+					v-if="canEdit && narrow"
+					class="farmacia__menu"
+					variant="secondary"
+					@click="toggleMenu(true)">
+					Menú
+				</NcButton>
+
+				<VocabularyPage
+					v-if="vocabulary !== null"
+					:key="vocabulary"
+					:which="vocabulary"
+					:entries="vocabulary === 'categories' ? categories : abastece"
+					:uses="vocabularyUses"
+					:error="vocabularyError"
+					:busy="vocabularyBusy"
+					@close="closeVocabulary"
+					@create="createWord"
+					@rename="renameWord"
+					@remove="removeWord" />
+
+				<!-- Hidden, not removed: a visit to a page keeps the sort and the view. -->
 				<MedicationList
+					v-show="vocabulary === null"
 					:medications="medications"
 					:retiredMedications="retired"
 					:categories="categories"
@@ -96,8 +134,7 @@
 					@keep="pending = null" />
 			</NcAppSidebar>
 
-			<!-- The import review and the vocabulary editors (S6's dialog, mounted
-		     at last). App.vue owns every request (the S5 doctrine): both are
+			<!-- The import review. App.vue owns every request (the S5 doctrine):
 		     props-in, events-out. -->
 			<ImportDialog
 				v-if="importing"
@@ -123,36 +160,32 @@
 				v-if="exporting"
 				@close="closeExport"
 				@download="downloadExport" />
-
-			<VocabularyDialog
-				v-if="vocabulary !== null"
-				:which="vocabulary"
-				:entries="vocabulary === 'categories' ? categories : abastece"
-				:error="vocabularyError"
-				:busy="vocabularyBusy"
-				@close="closeVocabulary"
-				@create="createWord"
-				@rename="renameWord"
-				@remove="removeWord" />
 		</template>
 	</NcContent>
 </template>
 
 <script>
 import axios from '@nextcloud/axios'
+import { emit } from '@nextcloud/event-bus'
 import { loadState } from '@nextcloud/initial-state'
 import { generateUrl } from '@nextcloud/router'
+import { useIsMobile } from '@nextcloud/vue/composables/useIsMobile'
 import NcAppContent from '@nextcloud/vue/components/NcAppContent'
 import NcAppNavigation from '@nextcloud/vue/components/NcAppNavigation'
+import NcAppNavigationCaption from '@nextcloud/vue/components/NcAppNavigationCaption'
+import NcAppNavigationItem from '@nextcloud/vue/components/NcAppNavigationItem'
 import NcAppSidebar from '@nextcloud/vue/components/NcAppSidebar'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcContent from '@nextcloud/vue/components/NcContent'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
+import DownloadIcon from 'vue-material-design-icons/Download.vue'
+import PlusIcon from 'vue-material-design-icons/Plus.vue'
+import UploadIcon from 'vue-material-design-icons/Upload.vue'
 import ExportDialog from './components/ExportDialog.vue'
 import ImportDialog from './components/ImportDialog.vue'
 import MedicationDetail from './components/MedicationDetail.vue'
 import MedicationList from './components/MedicationList.vue'
-import VocabularyDialog from './components/VocabularyDialog.vue'
+import VocabularyPage from './components/VocabularyPage.vue'
 import { messageFrom, safeError } from './api.js'
 import { emptyFilter, medicationName } from './filters.js'
 import { blankDraft, draftFrom, mergeMedication, payload } from './payload.js'
@@ -219,13 +252,23 @@ export default {
 		ImportDialog,
 		MedicationDetail,
 		MedicationList,
-		VocabularyDialog,
+		VocabularyPage,
+		DownloadIcon,
+		PlusIcon,
+		UploadIcon,
 		NcAppContent,
 		NcAppNavigation,
+		NcAppNavigationCaption,
+		NcAppNavigationItem,
 		NcAppSidebar,
 		NcButton,
 		NcContent,
 		NcNoteCard,
+	},
+
+	setup() {
+		// Nextcloud's own rule for when the left menu folds away.
+		return { narrow: useIsMobile() }
 	},
 
 	data() {
@@ -276,11 +319,11 @@ export default {
 			importReverted: false,
 			// The export's said-before screen: one flag, nothing to hold.
 			exporting: false,
-			// The vocabulary editor: 'categories' | 'abastece' | null.
+			// The «Configuración» page shown instead of the list: 'categories' | 'abastece' | null.
 			vocabulary: null,
 			vocabularyError: '',
-			// The live opening of the dialog: openVocabulary ends the previous
-			// one (a reopen is a new dialog, even of the same vocabulary), and a
+			// The live opening of the page: openVocabulary ends the previous
+			// one (a reopen is a new page, even of the same vocabulary), and a
 			// write captures the opening it flies for, so a refusal that lands
 			// after that opening ended shows nowhere — only the log line stays.
 			vocabularyOpening: 0,
@@ -301,6 +344,17 @@ export default {
 		/** The form holds changes Guardar has not sent. */
 		dirty() {
 			return this.editing && this.draft !== null && JSON.stringify(this.draft) !== this.opened
+		},
+
+		/** How many Medicamentos, retired ones included, use each word of the open page: the server's own count. */
+		vocabularyUses() {
+			const uses = {}
+			for (const m of [...this.medications, ...this.retired]) {
+				for (const id of this.vocabulary === 'categories' ? [m.categoryId] : m.abastece ?? []) {
+					uses[id] = (uses[id] ?? 0) + 1
+				}
+			}
+			return uses
 		},
 
 		panelName() {
@@ -366,10 +420,12 @@ export default {
 		window.addEventListener('blur', this.onWindowBlur)
 		window.addEventListener('focus', this.onWindowFocus)
 		window.addEventListener('beforeunload', this.onBeforeUnload)
+		window.addEventListener('keydown', this.onKeydown)
 	},
 
 	beforeUnmount() {
 		window.removeEventListener('beforeunload', this.onBeforeUnload)
+		window.removeEventListener('keydown', this.onKeydown)
 		window.removeEventListener('blur', this.onWindowBlur)
 		window.removeEventListener('focus', this.onWindowFocus)
 	},
@@ -446,8 +502,49 @@ export default {
 			this.error = ''
 		},
 
+		toggleMenu(open) {
+			emit('toggle-navigation', { open })
+		},
+
+		/** NcAppNavigation hears Escape only from inside the menu, and «Menú» leaves the focus outside it. */
+		onKeydown(event) {
+			if (this.narrow && event.key === 'Escape') {
+				this.toggleMenu(false)
+			}
+		},
+
+		/**
+		 * A choice made in the left menu: a narrow screen's menu closes on it.
+		 *
+		 * @param {Function} action
+		 */
+		choose(action) {
+			if (this.narrow) {
+				this.toggleMenu(false)
+			}
+			action()
+		},
+
+		/**
+		 * The list (null) or a «Configuración» page; an open record closes, asking first.
+		 *
+		 * @param {string|null} which
+		 */
+		openPage(which) {
+			this.choose(() => this.leave(() => {
+				this.retiredNotice = null
+				this.show(null)
+				if (which === null) {
+					this.closeVocabulary()
+				} else if (which !== this.vocabulary) {
+					this.openVocabulary(which)
+				}
+			}))
+		},
+
 		newDraft() {
 			this.leave(() => {
+				this.closeVocabulary()
 				this.retiredNotice = null
 				this.show(blankDraft())
 			})
@@ -918,7 +1015,7 @@ export default {
 		 * (VocabularyService's own shape), so the client replaces its copy
 		 * — one description of the list, never two that can disagree. The
 		 * fresh list coming back down the `entries` prop is what shows the
-		 * write landed (the S6 dialog's own words).
+		 * write landed (the vocabulary page's own words).
 		 *
 		 * @param label
 		 */
@@ -954,7 +1051,7 @@ export default {
 			}
 			this.vocabularyBusy = true
 			// Fixed at send time: the same tick in which wordUrl() builds the
-			// endpoint, and the dialog opening this write flies for.
+			// endpoint, and the page opening this write flies for.
 			const which = this.vocabulary
 			const opening = this.vocabularyOpening
 			this.vocabularyError = ''
@@ -1014,8 +1111,16 @@ export default {
 
 <style scoped>
 .farmacia-nav__action {
-	width: calc(100% - var(--default-grid-baseline) * 8);
-	margin: calc(var(--default-grid-baseline) * 1);
+	padding: var(--default-grid-baseline) 0;
+}
+
+.farmacia__menu {
+	margin: var(--default-grid-baseline);
+}
+
+/* «Menú» is the one way to open the menu. */
+:deep(.app-navigation-toggle-wrapper) {
+	display: none;
 }
 
 /* The retire notice sits over the list, so the rows keep their height. */

@@ -2,41 +2,40 @@ import { mount } from '@vue/test-utils'
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest'
 import { nextTick } from 'vue'
-import VocabularyDialog from './VocabularyDialog.vue'
+import VocabularyPage from './VocabularyPage.vue'
 
 const ENTRIES = [{ id: 1, slug: 'renombrable', label: 'Renombrable' }]
 const RENAMED = [{ id: 1, slug: 'renombrable', label: 'Nuevo nombre' }]
 
-function dialog(entries = ENTRIES, extra = {}) {
-	return mount(VocabularyDialog, {
+function page(entries = ENTRIES, extra = {}) {
+	return mount(VocabularyPage, {
 		props: {
 			which: 'categories',
 			entries,
+			uses: {},
 			error: '',
 			...extra,
 		},
-		// NcDialog teleports its body out of the wrapper's tree; the DOM
-		// reads below go through the document.
+		// Some reads below go through the document.
 		attachTo: document.body,
 	})
 }
 
-/** Opens the rename field on the first row, the way a person does. NcDialog
- *  teleports, so the button is looked up in the document. */
+/** Opens the rename field on the first row, the way a person does. */
 async function openRename() {
-	const name = [...document.querySelectorAll('.vocabulary-dialog__name')][0]
+	const name = [...document.querySelectorAll('.vocabulary-page__name')][0]
 	name.click()
 	await nextTick()
 }
 
-// NcDialog teleports into the document: unmount here so a failing test
+// The reads below go through the document: unmount here so a failing test
 // cannot leave its DOM for the next one to query.
 let wrapper
 afterEach(() => wrapper?.unmount())
 
-describe('VocabularyDialog rename (L2-20)', () => {
+describe('VocabularyPage rename (L2-20)', () => {
 	it('keeps the field open and the typed label when the write is refused', async () => {
-		const wrapper = dialog()
+		const wrapper = page()
 		await openRename()
 
 		wrapper.vm.draftLabel = 'Corrección escritada'
@@ -50,7 +49,7 @@ describe('VocabularyDialog rename (L2-20)', () => {
 	})
 
 	it('closes the field when the rename lands — the fresh entries prop', async () => {
-		const wrapper = dialog()
+		const wrapper = page()
 		await openRename()
 
 		wrapper.vm.draftLabel = 'Nuevo nombre'
@@ -67,7 +66,7 @@ describe('VocabularyDialog rename (L2-20)', () => {
 	})
 
 	it('still closes a rename to the same name — a close, not a round trip', async () => {
-		const wrapper = dialog()
+		const wrapper = page()
 		await openRename()
 
 		await wrapper.vm.commitRename(ENTRIES[0])
@@ -78,7 +77,7 @@ describe('VocabularyDialog rename (L2-20)', () => {
 	})
 
 	it('clears the adder text when the add lands — the fresh entries prop', async () => {
-		const wrapper = dialog()
+		const wrapper = page()
 		wrapper.vm.newLabel = 'Nueva categoría'
 		await wrapper.vm.commitAdd()
 
@@ -93,9 +92,9 @@ describe('VocabularyDialog rename (L2-20)', () => {
 	})
 })
 
-describe('VocabularyDialog landed writes', () => {
+describe('VocabularyPage landed writes', () => {
 	it('keeps unsent adder text when a rename lands', async () => {
-		wrapper = dialog()
+		wrapper = page()
 		wrapper.vm.newLabel = 'Antihipertensivos'
 		await openRename()
 		wrapper.vm.draftLabel = 'Nuevo nombre'
@@ -108,7 +107,7 @@ describe('VocabularyDialog landed writes', () => {
 	})
 
 	it('keeps an open rename and its text when an add lands', async () => {
-		wrapper = dialog()
+		wrapper = page()
 		await openRename()
 		wrapper.vm.draftLabel = 'Corrección'
 		wrapper.vm.newLabel = '  X  '
@@ -123,7 +122,7 @@ describe('VocabularyDialog landed writes', () => {
 	})
 
 	it('keeps adder text typed after sending when the earlier add lands', async () => {
-		wrapper = dialog()
+		wrapper = page()
 		wrapper.vm.newLabel = 'A'
 		await wrapper.vm.commitAdd()
 		wrapper.vm.newLabel = 'B'
@@ -134,7 +133,7 @@ describe('VocabularyDialog landed writes', () => {
 	})
 
 	it('keeps refused adder text when a later removal lands', async () => {
-		wrapper = dialog()
+		wrapper = page()
 		wrapper.vm.newLabel = 'Antihipertensivos'
 		await wrapper.vm.commitAdd()
 
@@ -145,23 +144,23 @@ describe('VocabularyDialog landed writes', () => {
 	})
 
 	it('shows a word added again after its removal landed unarmed', async () => {
-		wrapper = dialog()
+		wrapper = page()
 		document.querySelector('[aria-label="Quitar «Renombrable»"]').click()
 		await nextTick()
-		const row = document.querySelector('.vocabulary-dialog__confirm').closest('li')
+		const row = document.querySelector('.vocabulary-page__confirm').closest('li')
 		;[...row.querySelectorAll('button')].find((button) => button.textContent.trim() === 'Quitar').click()
 		expect(wrapper.emitted('remove')).toEqual([['renombrable']])
 
 		await wrapper.setProps({ entries: [] })
 		await wrapper.setProps({ entries: [{ ...ENTRIES[0] }] })
 
-		expect(document.querySelector('.vocabulary-dialog__confirm')).toBeNull()
-		expect(document.querySelector('.vocabulary-dialog__name').textContent.trim()).toBe('Renombrable')
+		expect(document.querySelector('.vocabulary-page__confirm')).toBeNull()
+		expect(document.querySelector('.vocabulary-page__name').textContent.trim()).toBe('Renombrable')
 		expect(document.querySelector('[aria-label="Quitar «Renombrable»"]')).not.toBeNull()
 	})
 
 	it('keeps Quitar armed on a row still listed when an add lands', async () => {
-		wrapper = dialog()
+		wrapper = page()
 		document.querySelector('[aria-label="Quitar «Renombrable»"]').click()
 		await nextTick()
 		wrapper.vm.newLabel = 'X'
@@ -170,38 +169,38 @@ describe('VocabularyDialog landed writes', () => {
 		await wrapper.setProps({ entries: [...ENTRIES, { id: 2, slug: 'x', label: 'X' }] })
 
 		expect(wrapper.vm.confirming).toBe('renombrable')
-		expect(document.querySelector('.vocabulary-dialog__confirm')).not.toBeNull()
+		expect(document.querySelector('.vocabulary-page__confirm')).not.toBeNull()
 	})
 })
 
-describe('VocabularyDialog busy writes (#71)', () => {
-	/** The button the teleported dialog shows, by its text. */
-	function buttonInDialog(text) {
+describe('VocabularyPage busy writes (#71)', () => {
+	/** The button the page shows, by its text. */
+	function buttonInPage(text) {
 		return [...document.querySelectorAll('button')]
 			.find((candidate) => candidate.textContent.trim() === text)
 	}
 
-	/** The Enter key a person presses in one of the dialog's fields. */
+	/** The Enter key a person presses in one of the page's fields. */
 	async function pressEnter(field) {
 		field.dispatchEvent(new window.KeyboardEvent('keyup', { key: 'Enter', bubbles: true }))
 		await nextTick()
 	}
 
-	it('a busy dialog disarms Agregar, Guardar and the confirm-row Quitar, and Enter emits nothing', async () => {
-		wrapper = dialog(ENTRIES, { busy: true })
+	it('a busy page disarms Agregar, Guardar and the confirm-row Quitar, and Enter emits nothing', async () => {
+		wrapper = page(ENTRIES, { busy: true })
 		wrapper.vm.newLabel = 'Nueva categoría'
 		await nextTick()
 
 		// The adder: Agregar stays disabled with text in it, Enter emits nothing.
-		expect(buttonInDialog('Agregar').disabled).toBe(true)
-		await pressEnter(document.querySelector('.vocabulary-dialog__add input'))
+		expect(buttonInPage('Agregar').disabled).toBe(true)
+		await pressEnter(document.querySelector('.vocabulary-page__add input'))
 		expect(wrapper.emitted('create')).toBeUndefined()
 
 		// The confirm row: its Quitar stays disabled while the removal flies.
 		document.querySelector('[aria-label="Quitar «Renombrable»"]').click()
 		await nextTick()
-		expect(buttonInDialog('Quitar').disabled).toBe(true)
-		buttonInDialog('Cancelar').click()
+		expect(buttonInPage('Quitar').disabled).toBe(true)
+		buttonInPage('Cancelar').click()
 		await nextTick()
 
 		// The rename field: Guardar stays disabled with text in it, Enter
@@ -209,26 +208,26 @@ describe('VocabularyDialog busy writes (#71)', () => {
 		await openRename()
 		wrapper.vm.draftLabel = 'Nuevo nombre'
 		await nextTick()
-		expect(buttonInDialog('Guardar').disabled).toBe(true)
-		await pressEnter(document.querySelector('.vocabulary-dialog__row input'))
+		expect(buttonInPage('Guardar').disabled).toBe(true)
+		await pressEnter(document.querySelector('.vocabulary-page__row input'))
 		expect(wrapper.emitted('rename')).toBeUndefined()
 		expect(wrapper.vm.editing).toBe('renombrable')
 		expect(wrapper.vm.draftLabel).toBe('Nuevo nombre')
 	})
 
 	it('once the parent clears busy, the adder still holds its refused text and sends again', async () => {
-		wrapper = dialog(ENTRIES, { busy: true })
+		wrapper = page(ENTRIES, { busy: true })
 		wrapper.vm.newLabel = 'Antibióticos'
 
 		// Enter while a write flies: nothing is sent, nothing is lost.
-		await pressEnter(document.querySelector('.vocabulary-dialog__add input'))
+		await pressEnter(document.querySelector('.vocabulary-page__add input'))
 		expect(wrapper.emitted('create')).toBeUndefined()
 
 		// The write was refused: busy clears, the sentence shows, the text stays.
 		await wrapper.setProps({ busy: false, error: 'Ya existe una categoría con ese nombre.' })
 		expect(wrapper.vm.newLabel).toBe('Antibióticos')
 
-		await pressEnter(document.querySelector('.vocabulary-dialog__add input'))
+		await pressEnter(document.querySelector('.vocabulary-page__add input'))
 		expect(wrapper.emitted('create')).toEqual([['Antibióticos']])
 	})
 })

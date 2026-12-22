@@ -24,6 +24,10 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
   renal (ERC) and Adulto mayor, each option with its count, a line that says in words what is shown, and a notice that
   counts the records without pregnancy or renal data. «Ver retirados» goes: an editor's search lists the retired
   Medicamentos under the results (ADR-0007, #196).
+- The left menu is the editors' workplace: «Medicamentos», «Agregar medicamento», «Importar planilla», «Exportar
+  planilla» and, under «Configuración», the «Categorías» and «Canales de abastece» pages, which replace the vocabulary
+  pop-ups and say how many Medicamentos use each word. A narrow screen opens it with «Menú»; a reader has no left menu
+  (#198).
 
 ## [0.14.2] - 2026-12-19
 
