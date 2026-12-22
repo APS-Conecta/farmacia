@@ -27,6 +27,8 @@ class MedicationChildMappersTest extends TestCase {
 	/** @var list<list<int>> the id list each executed query carried */
 	private array $executed = [];
 	private int $queries = 0;
+	/** @var int result cursors opened by executeQuery() and not yet closed */
+	private int $openCursors = 0;
 	/** @var list<array{string, string}> */
 	private array $orderBy = [];
 	/** @var list<mixed> */
@@ -63,6 +65,7 @@ class MedicationChildMappersTest extends TestCase {
 		}
 		$expected[1500][] = $cast('1');
 		self::assertSame($expected, $byMedication);
+		self::assertSame(0, $this->openCursors);
 	}
 
 	/**
@@ -224,6 +227,9 @@ class MedicationChildMappersTest extends TestCase {
 			return $qb;
 		});
 		$qb->method('executeQuery')->willReturnCallback(function () use (&$current, $column) {
+			// The previous chunk's cursor must be closed before the next query runs.
+			self::assertSame(0, $this->openCursors);
+			$this->openCursors++;
 			$this->executed[] = $current;
 			$rows = array_map(fn (int $id) => ['medication_id' => (string)$id, $column => (string)$id], $current);
 			if (in_array(1500, $current, true)) {
@@ -232,6 +238,10 @@ class MedicationChildMappersTest extends TestCase {
 			$result = $this->createMock(IResult::class);
 			$result->method('fetch')->willReturnCallback(function () use (&$rows) {
 				return array_shift($rows) ?? false;
+			});
+			$result->expects(self::once())->method('closeCursor')->willReturnCallback(function () {
+				$this->openCursors--;
+				return true;
 			});
 			return $result;
 		});
