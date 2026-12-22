@@ -374,7 +374,7 @@ class MedicationService {
 		return $numbers;
 	}
 
-	/** A Restricción is one line, trimmed: the form and the planilla's export list one per entry. */
+	/** A Restricción is one line, trimmed: the form's text lists one per line. */
 	public static function oneLine(string $restriction): string {
 		return trim(preg_replace('/\s*[\r\n]\s*/', ' ', $restriction));
 	}

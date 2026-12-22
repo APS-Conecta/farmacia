@@ -464,8 +464,8 @@ class ImportService {
 		// reads the same.
 		if ($stored !== null && array_key_exists('restricciones', $payload)) {
 			$incoming = $this->derivedRestrictions($payload['restricciones']);
-			if ($incoming !== $stored['restricciones']
-				&& CsvGrammar::split(CsvGrammar::join($stored['restricciones'])) === $incoming) {
+			if ($incoming !== $this->derivedRestrictions($stored['restricciones'])
+				&& $this->derivedRestrictions(CsvGrammar::split(CsvGrammar::join($stored['restricciones']))) === $incoming) {
 				$problems[] = 'una restricción guardada contiene «|», el separador de la planilla: corrígela en el medicamento y vuelve a importar';
 			}
 		}
