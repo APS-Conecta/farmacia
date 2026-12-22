@@ -154,6 +154,7 @@
 					:error="error"
 					:editing="editing"
 					:canEdit="canEdit"
+					:medications="medications"
 					:takenCodes="takenCodes"
 					:recordedUnits="recordedUnits"
 					:recordedPresentations="recordedPresentations"

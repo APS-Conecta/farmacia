@@ -2317,3 +2317,95 @@ describe('Presentación suggests the pharmaceutical forms (#205)', () => {
 		expect(wrapper.find('form').text()).not.toContain('El ISP usa')
 	})
 })
+
+describe('the form warns when the same Medicamento already exists (#206)', () => {
+	const TWIN = { id: 7, codigo: 'F-007', producto: 'Marca', farmaco: 'Ácido acetilsalicílico', mg: '100', unit: 'mg', presentacion: 'Comprimido', categoryId: 1, retired: false }
+	// No active ingredient, concentración or presentación: a blank form reads the same.
+	const BARE = { id: 8, codigo: 'F-008', producto: 'Aerocámara', categoryId: 1, retired: false }
+	const RETIRED = { ...TWIN, id: 9, codigo: 'F-009', farmaco: 'Losartán', retired: true }
+	const { medications, retired } = STATE
+
+	beforeEach(() => {
+		wrapper.unmount()
+		Object.assign(STATE, { medications: [TWIN, BARE], retired: [RETIRED] })
+		wrapper = mount(App)
+		Object.assign(STATE, { medications, retired })
+	})
+
+	function warning() {
+		const card = wrapper.find('.app-sidebar form .notecard--warning')
+		return card.exists() ? card.text() : null
+	}
+
+	/** Types what TWIN has, with other accents and case. */
+	async function typeTwin() {
+		await type({ 'Fármaco (DCI)': 'ACIDO acetilsalicilico', Concentración: '100', Presentación: 'comprimido' })
+		await chooseUnit('mg')
+	}
+
+	const SAME = 'Ya existe uno igual: Ácido acetilsalicílico 100 mg, comprimido, código F-007. Puedes guardarlo si es otro producto.'
+
+	it('appears and goes as the four fields change', async () => {
+		await addMedication()
+		await typeTwin()
+		expect(warning()).toBe(SAME)
+
+		for (const [label, other] of [['Fármaco (DCI)', 'Paracetamol'], ['Concentración', '500'], ['Presentación', 'Jarabe']]) {
+			await type({ [label]: other })
+			expect(warning(), label).toBeNull()
+			await typeTwin()
+			expect(warning(), label).toBe(SAME)
+		}
+
+		await chooseUnit('g')
+		expect(warning()).toBeNull()
+	})
+
+	it('saves with the warning on screen', async () => {
+		await addMedication()
+		await typeTwin()
+		await type({ 'Producto (obligatorio)': 'Otra marca', 'Código (obligatorio)': 'F-010' })
+		const request = hold('post')
+		await submit()
+
+		expect(warning()).toBe(SAME)
+		expect(axios.post.mock.calls[0][1]).toMatchObject({ codigo: 'F-010', mg: '100', unit: 'mg' })
+		await request.resolve({ ...TWIN, id: 10, codigo: 'F-010' })
+		expect(sidebarName()).toBe('Ácido acetilsalicílico 100 mg')
+	})
+
+	it('names a Medicamento that has no presentación without one', async () => {
+		await addMedication()
+		await type({ 'Fármaco (DCI)': 'Losartán', Concentración: '50' })
+		await chooseUnit('mg')
+		const request = hold('post')
+		await type({ 'Producto (obligatorio)': 'Cozaar', 'Código (obligatorio)': 'F-010' })
+		await submit()
+		await request.resolve({ id: 10, codigo: 'F-010', producto: 'Cozaar', farmaco: 'Losartán', mg: '50', unit: 'mg', presentacion: null, categoryId: 1, retired: false })
+		await addMedication()
+		await type({ 'Fármaco (DCI)': 'losartan', Concentración: '50' })
+		await chooseUnit('mg')
+
+		expect(warning()).toBe('Ya existe uno igual: Losartán 50 mg, código F-010. Puedes guardarlo si es otro producto.')
+	})
+
+	it('does not warn without an active ingredient', async () => {
+		await addMedication()
+
+		expect(warning()).toBeNull()
+	})
+
+	it('does not warn a record about itself', async () => {
+		await edit('Ácido acetilsalicílico 100 mg')
+
+		expect(warning()).toBeNull()
+	})
+
+	it('does not count a retired Medicamento', async () => {
+		await addMedication()
+		await type({ 'Fármaco (DCI)': 'Losartán', Concentración: '100', Presentación: 'Comprimido' })
+		await chooseUnit('mg')
+
+		expect(warning()).toBeNull()
+	})
+})

@@ -37,6 +37,10 @@
 			{{ error }}
 		</NcNoteCard>
 
+		<NcNoteCard v-if="twinWarning" type="warning">
+			{{ twinWarning }}
+		</NcNoteCard>
+
 		<!--
 			The lock (#98) sits on each section. NcSelect and NcCheckboxRadioSwitch
 			keep their own: a disabled fieldset stops neither a select's mousedown
@@ -254,8 +258,8 @@ import NcSelect from '@nextcloud/vue/components/NcSelect'
 import NcTextArea from '@nextcloud/vue/components/NcTextArea'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
 import UnitSelect from './UnitSelect.vue'
-import { concentration, pregnancyLabel } from '../filters.js'
-import { FDA_OPTIONS, problemsOf } from '../payload.js'
+import { concentration, medicationName, pregnancyLabel } from '../filters.js'
+import { FDA_OPTIONS, problemsOf, twinOf } from '../payload.js'
 import { presentationOptions, saysTablet } from '../presentaciones.js'
 
 export default {
@@ -282,6 +286,8 @@ export default {
 		editing: { type: Boolean, default: false },
 		// The account edits: the ficha offers Editar, Retirar and Restaurar.
 		canEdit: { type: Boolean, default: false },
+		// The active Medicamentos: the form warns when one reads the same.
+		medications: { type: Array, default: () => [] },
 		// The códigos of every other Medicamento, retired included.
 		takenCodes: { type: Array, default: () => [] },
 		// The unit of every stored Medicamento: the ones an editor typed are suggested again.
@@ -314,6 +320,17 @@ export default {
 	computed: {
 		forms() {
 			return presentationOptions(this.recordedPresentations)
+		},
+
+		/** The sentence that names the Medicamento the form repeats; '' when none does. */
+		twinWarning() {
+			const twin = twinOf(this.draft, this.medications)
+			if (twin === null) {
+				return ''
+			}
+			const same = [medicationName(twin), twin.presentacion?.toLowerCase(), `código ${twin.codigo}`]
+
+			return `Ya existe uno igual: ${same.filter(Boolean).join(', ')}. Puedes guardarlo si es otro producto.`
 		},
 
 		/** NcSelect clears to null, the draft keeps ''. */
