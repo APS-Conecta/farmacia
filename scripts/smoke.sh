@@ -79,6 +79,7 @@ cleanup() {
 			delete from oc_farmacia_medication where codigo = '$CODIGO'" \
 			>/dev/null 2>&1
 	fi
+	[ -n "${READER:-}" ] && occ user:delete "$READER" >/dev/null 2>&1
 	[ -n "${TOKEN_ID:-}" ] && occ user:auth-tokens:delete "$USER_ID" "$TOKEN_ID" >/dev/null 2>&1
 	return 0
 }
@@ -190,6 +191,34 @@ expect "$(docker exec "$CONTAINER" grep -F "codigo=$CODIGO " "$LOGFILE")" \
 expect "$(web -H "$OCSH" "$OCS?format=json&search=prueba+de+humo")" "$CODIGO" \
 	"the created medication answers to ?search= (accent-folded, like the app's own search)" \
 	"the created medication did not answer to ?search="
+
+# --- only pharmacy and administrators write (ADR-0006) -----------------------
+# A real request is what proves the middleware is registered. The account is
+# fresh and in no group; its password travels by environment name, never as an
+# argument.
+READER="farmacia-smoke-reader-$$"
+OC_PASS="Smoke-$(head -c 18 /dev/urandom | od -An -tx1 | tr -d ' \n')"
+export OC_PASS
+docker exec -e OC_PASS -u www-data "$CONTAINER" php occ user:add --password-from-env "$READER" >/dev/null 2>&1
+as_reader() {
+	printf 'user = "%s:%s"\n' "$READER" "$OC_PASS" \
+		| docker exec -i -u www-data "$CONTAINER" curl -sS --max-time 30 -K - "$@" 2>/dev/null
+}
+expect "$(as_reader -H "$OCSH" -o /dev/null -w '%{http_code}' "$OCS?format=json")" '200' \
+	"an account in no group reads the list" \
+	"an account in no group cannot read the list"
+denied="$(as_reader -H "$OCSH" -w ' HTTP %{http_code}' -d "codigo=$CODIGO-reader" -d 'producto=Prueba de humo' \
+	-d "categoryId=$CATEGORY_ID" "$OCS?format=json")"
+expect "$denied" ' HTTP 403' \
+	"an account in no group cannot create over OCS" \
+	"an account in no group was NOT refused over OCS"
+expect "$denied" 'pueden hacer cambios o exportar' \
+	"the OCS refusal says why, in Spanish" \
+	"the OCS refusal does not carry the sentence"
+exported="$(as_reader -w ' HTTP %{http_code}' "http://localhost/index.php/apps/$APP/export")"
+expect "$exported" ' HTTP 403' \
+	"an account in no group cannot export" \
+	"an account in no group was NOT refused the export"
 
 # --- the icon ----------------------------------------------------------------
 # The navigation endpoint reports a path whether or not the file exists; what

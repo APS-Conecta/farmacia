@@ -5,6 +5,7 @@
 				{{ displayed.length }} {{ displayed.length === 1 ? 'medicamento' : 'medicamentos' }}
 			</span>
 			<NcButton
+				v-if="canEdit"
 				variant="tertiary"
 				:pressed="showRetired"
 				@click="$emit('update:showRetired', !showRetired)">
@@ -43,7 +44,7 @@
 		<NcEmptyContent
 			v-else-if="displayed.length === 0 && !showRetired"
 			name="Todavía no hay medicamentos"
-			description="Importa la planilla del CESFAM o agrega el primer medicamento.">
+			:description="canEdit ? 'Importa la planilla del CESFAM o agrega el primer medicamento.' : ''">
 			<template #icon>
 				<PillIcon :size="64" />
 			</template>
@@ -99,6 +100,7 @@ export default {
 		categories: { type: Array, required: true },
 		filter: { type: Object, required: true },
 		showRetired: { type: Boolean, required: true },
+		canEdit: { type: Boolean, required: true },
 	},
 
 	emits: ['select', 'update:query', 'update:showRetired'],

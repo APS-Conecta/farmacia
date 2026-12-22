@@ -9,7 +9,7 @@ A "pharmacy system" normally counts: units on hand, expiry dates, lots, reorder 
 The CESFAM asked for none of that. What its staff needed was a reference — which medications the
 center works with, what covers them (GES, programas), and above all what is *safe* about them
 (FDA pregnancy category, renal adjustment, anticholinergic risk in older adults) — consultable
-by the whole team and editable by it (the open-edit decision `docs/threat-model.md` records).
+by the whole team and edited by its pharmacists (ADR-0006).
 
 A stock system and a reference system disagree at the schema: stock needs quantity and expiry
 columns and a writer for every movement; a reference needs neither, and half-filling them is how

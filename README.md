@@ -12,7 +12,7 @@ Vademécum y arsenal farmacológico del CESFAM con importación CSV por etapas �
 
 - Guarda el arsenal farmacológico del CESFAM: los medicamentos con su producto comercial, fármaco (DCI), presentación, cobertura (GES, canales de abastece) e información de seguridad clínica (categoría FDA en embarazo, ajuste renal, riesgo colinérgico en adulto mayor). No guarda datos de pacientes, cantidades ni vencimientos.
 - Abre el mismo arsenal en tres lentes, «Arsenal Farmacológico», «Fármacos en embarazo» y «Ajuste farmacológico ERC»: una lente cambia el filtro inicial, no los datos.
-- Cualquier persona con sesión iniciada puede consultar y editar el arsenal. Retirar un medicamento no lo borra: «Ver retirados» lo muestra y «Restaurar» lo devuelve al arsenal.
+- Cualquier persona con sesión iniciada puede consultar el arsenal; solo la Jefatura de Farmacia, el Químico/a Farmacéutico/a y los administradores lo modifican y lo exportan. Retirar un medicamento no lo borra: «Ver retirados» lo muestra y «Restaurar» lo devuelve al arsenal.
 - Importa la planilla CSV en dos fases: el lote se revisa fila por fila antes de aplicarse y se puede revertir después; el comando `occ farmacia:import` usa la misma importación. «Exportar planilla» descarga los medicamentos activos en una planilla que se puede volver a importar.
 - Publica una API OCS en `/ocs/v2.php/apps/farmacia/api/v1/medicamentos` para que otras aplicaciones consulten, agreguen y actualicen medicamentos; su contrato es `openapi.json`, generado desde el controlador.
 

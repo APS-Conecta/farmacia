@@ -25,7 +25,7 @@
 			     planilla import leads: it is the bulk path (S4's own words); a
 			     medication the planilla lacks is typed by hand; the two
 			     vocabularies are the words every other screen reads. -->
-				<template #footer>
+				<template v-if="canEdit" #footer>
 					<NcButton class="farmacia-nav__action" variant="secondary" @click="openImport">
 						Importar planilla
 					</NcButton>
@@ -59,6 +59,7 @@
 					:categories="categories"
 					:filter="filter"
 					:showRetired="showRetired"
+					:canEdit="canEdit"
 					@update:query="filter.query = $event"
 					@update:showRetired="showRetired = $event"
 					@select="openDraft" />
@@ -94,6 +95,7 @@
 					:saving="saveInFlight"
 					:error="error"
 					:retired="selectedIsRetired"
+					:readonly="!canEdit"
 					@save="save"
 					@retire="retire" />
 			</NcAppSidebar>
@@ -246,12 +248,15 @@ export default {
 		const view = takeView()
 		return {
 			lenses: LENSES,
+			// Whether this account edits; the server refuses the rest anyway.
+			canEdit: readState('edits'),
 			medications: readState('medications'),
 			retired: readState('retired'),
 			categories: readState('categories'),
 			abastece: readState('abastece'),
 			filter: view.filter,
-			showRetired: view.showRetired,
+			// A view kept from a session that could edit never opens the retired list.
+			showRetired: view.showRetired && readState('edits') === true,
 			// The draft IS the selection: one sidebar, one record, no
 			// selectedId to keep in step with it.
 			draft: null,
@@ -321,7 +326,7 @@ export default {
 
 		/** Any initial-state key that failed its read (L2-22). */
 		stateFailed() {
-			return this.medications === null || this.retired === null
+			return this.canEdit === null || this.medications === null || this.retired === null
 				|| this.categories === null || this.abastece === null
 		},
 

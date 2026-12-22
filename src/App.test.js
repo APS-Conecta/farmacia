@@ -31,6 +31,7 @@ const B = { id: 2, codigo: 'F-002', producto: 'Losartán', categoryId: 1, fdaEmb
 const C = { id: 3, codigo: 'F-003', producto: 'Clorfenamina', categoryId: 1, retired: true }
 
 const STATE = {
+	edits: true,
 	medications: [A, B],
 	retired: [C],
 	categories: [{ id: 1, slug: 'otros', label: 'Otros' }],
@@ -1354,5 +1355,65 @@ describe('the focus-reload waits for a write still in flight after Cerrar (#95)'
 
 		returnToWindow()
 		expect(reload).toHaveBeenCalledTimes(2)
+	})
+})
+
+describe('App, for a person who does not edit', () => {
+	beforeEach(() => {
+		wrapper.unmount()
+		STATE.edits = false
+		wrapper = mount(App)
+	})
+
+	afterEach(() => {
+		STATE.edits = true
+	})
+
+	it('shows no write or export action', () => {
+		expect(rowNames()).toEqual(['Amoxicilina', 'Losartán'])
+		for (const text of ['Importar planilla', 'Exportar planilla', 'Agregar medicamento', 'Categorías', 'Abastece', 'Ver retirados']) {
+			expect(button(text)).toBeUndefined()
+		}
+	})
+
+	it('opens a record read-only', async () => {
+		await select('Amoxicilina')
+
+		expect(sidebarName()).toBe('Amoxicilina')
+		expect(guardar().exists()).toBe(false)
+		for (const text of ['Retirar del arsenal', 'Agregar', 'Restaurar']) {
+			expect(button(text)).toBeUndefined()
+		}
+		const sections = wrapper.findAll('form fieldset')
+		expect(sections.slice(0, 4).every((section) => section.element.disabled)).toBe(true)
+		// NcSelect and the checkboxes keep their own lock, outside the fieldsets'.
+		expect(editableControls().filter((control) => !control.element.matches(':disabled'))).toEqual([])
+	})
+
+	it('ignores a kept retired view', () => {
+		wrapper.unmount()
+		window.sessionStorage.setItem('farmacia.view', JSON.stringify({ lens: 'arsenal', query: '', showRetired: true }))
+		wrapper = mount(App)
+
+		expect(rowNames()).toEqual(['Amoxicilina', 'Losartán'])
+	})
+
+	it('shows the failure card when the page does not say who is viewing', () => {
+		wrapper.unmount()
+		delete STATE.edits
+		wrapper = mount(App)
+
+		expect(wrapper.text()).toContain('No se pudieron cargar los datos')
+	})
+
+	it('asks a reader of an empty list for nothing', () => {
+		wrapper.unmount()
+		const medications = STATE.medications
+		STATE.medications = []
+		wrapper = mount(App)
+		STATE.medications = medications
+
+		expect(wrapper.text()).toContain('Todavía no hay medicamentos')
+		expect(wrapper.text()).not.toContain('agrega')
 	})
 })

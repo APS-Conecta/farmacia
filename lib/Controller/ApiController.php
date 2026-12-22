@@ -176,9 +176,10 @@ class ApiController extends OCSController {
 	 * `false`, `0`, `no` or empty as no (case, accents and surrounding spaces
 	 * aside); any other value is refused with 422.
 	 *
-	 * @return DataResponse<Http::STATUS_CREATED|Http::STATUS_UNPROCESSABLE_ENTITY, array<string, mixed>, array{}>
+	 * @return DataResponse<Http::STATUS_CREATED|Http::STATUS_FORBIDDEN|Http::STATUS_UNPROCESSABLE_ENTITY, array<string, mixed>, array{}>
 	 *
 	 * 201: The stored medication, the browser payload shape (children attached)
+	 * 403: The account does not edit — the Spanish sentence, in the envelope's meta
 	 * 422: Understood and refused — {message: the Spanish sentence}, the app's 422 discipline
 	 */
 	#[NoAdminRequired]
@@ -239,9 +240,10 @@ class ApiController extends OCSController {
 	 * spaces aside); any other value is refused with 422.
 	 *
 	 * @param int $id the medication's id, as the list served it
-	 * @return DataResponse<Http::STATUS_OK|Http::STATUS_NOT_FOUND|Http::STATUS_UNPROCESSABLE_ENTITY, array<string, mixed>, array{}>
+	 * @return DataResponse<Http::STATUS_OK|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_UNPROCESSABLE_ENTITY, array<string, mixed>, array{}>
 	 *
 	 * 200: The stored medication as it now reads
+	 * 403: The account does not edit — the Spanish sentence, in the envelope's meta
 	 * 404: No medication carries that id
 	 * 422: Understood and refused — {message: the Spanish sentence}
 	 */

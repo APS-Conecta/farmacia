@@ -7,6 +7,12 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- Only the members of `role-jefe-farmacia` and `role-quimico-farmaceutico`, and Nextcloud administrators, change or
+  export the data; everyone else reads. A refusal is 403 with a Spanish sentence, and a reader's page carries no
+  retired record (ADR-0006, #193).
+
 ## [0.14.2] - 2026-12-19
 
 ### Changed
