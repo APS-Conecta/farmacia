@@ -6,11 +6,12 @@
 
 ## Context
 
-ADR-0001 keeps the batch record and a medication's own fields from being an audit log:
-`updated_at` and the retired flag say that a record changed, not who changed it. The
-clinical-safety fields (FDA pregnancy category, renal adjustment, anticholinergic risk in older
-adults) are edited directly, in the sidebar and over OCS, with no review step in between. So who
-changed what, and when, needs an answer outside the record.
+ADR-0001 keeps the batch record and a medication's own fields from being an audit log: `updated_at`
+and `updated_by` hold only the last change and the account that made it (empty after an occ import),
+and the retired flag says neither who nor when. The clinical-safety fields (FDA pregnancy category,
+renal adjustment, anticholinergic risk in older adults) are edited directly, in the sidebar and over
+OCS, with no review step in between. So who changed what, and when, needs an answer outside the
+record.
 
 ## Decision
 

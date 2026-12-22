@@ -97,14 +97,17 @@ final class LastChangedByTest extends IntegrationTestCase {
 		$this->signInNamed();
 		$id = $this->medication($this->codigo);
 		self::assertNotNull($this->medications->read($id)['updatedBy']);
-		$file = tempnam(sys_get_temp_dir(), 'planilla') . '.csv';
+		$file = sys_get_temp_dir() . '/' . $this->codigo . '.csv';
 		file_put_contents($file, $this->planillaRenaming('Desde occ'));
 
 		// occ runs with no signed-in account.
 		Server::get(IUserSession::class)->setUser(null);
 		$command = new CommandTester(Server::get(Import::class));
-		$command->execute(['archivo' => $file, '--apply' => true]);
-		unlink($file);
+		try {
+			$command->execute(['archivo' => $file, '--apply' => true]);
+		} finally {
+			unlink($file);
+		}
 		preg_match('/Lote #(\d+)/', $command->getDisplay(), $lote);
 		$this->createdBatches[] = (int)$lote[1];
 
