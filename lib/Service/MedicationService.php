@@ -83,6 +83,7 @@ class MedicationService {
 		private CategoryMapper $categories,
 		private ChannelMapper $channels,
 		private VocabularyService $vocabulary,
+		private MedicationChildren $children,
 	) {
 	}
 
@@ -138,7 +139,7 @@ class MedicationService {
 		}
 
 		$before = $medication->comparable();
-		$childrenBefore = $this->childrenOf($medication);
+		$childrenBefore = $this->children->for((int)$medication->getId());
 
 		$this->apply($medication, $input, whole: false);
 
@@ -429,28 +430,13 @@ class MedicationService {
 		throw new InvalidMedicationException(sprintf('El campo «%1$s» es una lista: envía cada valor en una clave «%1$s[]=» repetida.', $key));
 	}
 
-	private function childrenOf(Medication $medication): array {
-		$id = (int)$medication->getId();
-		return [
-			'ges' => $this->ges->findAllFor($id),
-			'restricciones' => $this->restrictions->findAllFor($id),
-			'abastece' => $this->abastece->findAllFor($id),
-		];
-	}
-
 	private function withChildren(array $medications): array {
 		$ids = array_map(static fn (Medication $m): int => (int)$m->getId(), $medications);
-		$ges = $this->ges->forIds($ids);
-		$restrictions = $this->restrictions->forIds($ids);
-		$abastece = $this->abastece->forIds($ids);
-		return array_map(static fn (Medication $m): array => $m->toClient() + [
-			'ges' => $ges[(int)$m->getId()] ?? [],
-			'restricciones' => $restrictions[(int)$m->getId()] ?? [],
-			'abastece' => $abastece[(int)$m->getId()] ?? [],
-		], $medications);
+		$children = $this->children->forIds($ids);
+		return array_map(static fn (Medication $m): array => $m->toClient() + $children[(int)$m->getId()], $medications);
 	}
 
 	private function payloadOf(Medication $medication): array {
-		return $medication->toClient() + $this->childrenOf($medication);
+		return $medication->toClient() + $this->children->for((int)$medication->getId());
 	}
 }

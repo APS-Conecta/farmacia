@@ -12,10 +12,7 @@ use OCA\Farmacia\Db\ImportBatchMapper;
 use OCA\Farmacia\Db\ImportRow;
 use OCA\Farmacia\Db\ImportRowMapper;
 use OCA\Farmacia\Db\Medication;
-use OCA\Farmacia\Db\MedicationAbasteceMapper;
-use OCA\Farmacia\Db\MedicationGesMapper;
 use OCA\Farmacia\Db\MedicationMapper;
-use OCA\Farmacia\Db\MedicationRestrictionMapper;
 use OCA\Farmacia\Exception\InvalidImportException;
 use OCA\Farmacia\Exception\InvalidMedicationException;
 use OCP\AppFramework\Db\DoesNotExistException;
@@ -65,9 +62,7 @@ class ApplyService {
 		private ImportBatchMapper $batches,
 		private ImportRowMapper $rows,
 		private MedicationMapper $medications,
-		private MedicationGesMapper $ges,
-		private MedicationRestrictionMapper $restrictions,
-		private MedicationAbasteceMapper $abastece,
+		private MedicationChildren $children,
 		private MedicationService $medicationService,
 		private ImportService $import,
 	) {
@@ -332,13 +327,7 @@ class ApplyService {
 	 * @return array<string, mixed> the MedicationService input that restores this state
 	 */
 	private function beforeImage(Medication $stored): array {
-		$id = (int)$stored->getId();
-
-		return $stored->comparable() + [
-			'ges' => $this->ges->findAllFor($id),
-			'restricciones' => $this->restrictions->findAllFor($id),
-			'abastece' => $this->abastece->findAllFor($id),
-		];
+		return $stored->comparable() + $this->children->for((int)$stored->getId());
 	}
 
 	/** @return array<string, mixed> */
