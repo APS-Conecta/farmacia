@@ -17,6 +17,8 @@
  * to.
  */
 
+// The units the form offers, by kind, the common ones first; the import reads the same file.
+import UNIT_KINDS from '../lib/units.json'
 import { fold } from './aps/filters.js'
 
 /**
@@ -34,16 +36,6 @@ export const FDA_MEANINGS = {
 	C: 'Riesgo no descartado',
 	D: 'Riesgo demostrado',
 	X: 'Contraindicado',
-}
-
-/** The units the form offers, by kind, the common ones first. */
-const UNIT_KINDS = {
-	Frecuentes: ['mg', 'mcg', 'g', 'mg/mL', 'mg/5 mL', 'mcg/dosis', 'UI', 'UI/mL', '%'],
-	Masa: ['ng'],
-	Volumen: ['L', 'mL', 'gotas'],
-	Concentración: ['mcg/mL', 'g/100 mL', '% p/v', '% p/p', '% v/v', 'dilución'],
-	Actividad: ['mEq', 'mmol', 'UFC', 'MBq', 'mCi'],
-	Liberación: ['mg/h', 'mcg/h', 'mcg/kg/min', 'mg/kg/h', 'mcg/inhalación'],
 }
 
 /**

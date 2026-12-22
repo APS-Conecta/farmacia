@@ -40,6 +40,7 @@ class CsvWriter {
 		'Producto' => 'producto',
 		'Fármaco (DCI)' => 'farmaco',
 		'Mg' => 'mg',
+		'Unidad' => 'unit',
 		'Presentación' => 'presentacion',
 		'Categoría' => 'categoriaLabel',
 		'Trazador' => 'trazador',

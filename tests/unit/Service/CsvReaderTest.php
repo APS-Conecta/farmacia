@@ -199,6 +199,19 @@ final class CsvReaderTest extends TestCase {
 		$this->reader->read("Producto;Mg\nParacetamol;500\n");
 	}
 
+	public function testComentariosReadsAsObservaciones(): void {
+		$rows = $this->reader->read("Código;Comentarios\nF-001;Tomar con comida\n");
+
+		self::assertSame('Tomar con comida', $rows[0]['cells']['observaciones']);
+	}
+
+	public function testComentariosBesideObservacionesIsRefused(): void {
+		$this->expectException(InvalidImportException::class);
+		$this->expectExceptionMessage('Las columnas «Observaciones» y «Comentarios» son el mismo campo; deja solo una.');
+
+		$this->reader->read("Código;Observaciones;Comentarios\nF-001;a;b\n");
+	}
+
 	public function testAnEmptyFileIsRefused(): void {
 		$this->expectException(InvalidImportException::class);
 
