@@ -886,6 +886,20 @@ async function remount() {
 	await flushPromises()
 }
 
+/** The list's headers, a sort from a title, and which header says it is sorted. */
+function headers() {
+	return wrapper.findAll('thead th')
+}
+
+async function sortBy(title) {
+	await headers().find((th) => th.text().startsWith(title)).find('button').trigger('click')
+}
+
+function sorted() {
+	return headers().filter((th) => th.attributes('aria-sort'))
+		.map((th) => `${th.text().replace(/[↑↓]/g, '').trim()} ${th.attributes('aria-sort')}`)
+}
+
 /** Alt-tab away and back: the blur/focus pair the app reloads on. */
 function returnToWindow() {
 	window.dispatchEvent(new window.Event('blur'))
@@ -918,6 +932,34 @@ describe('the focus-reload keeps the view (#42)', () => {
 		expect(view()).toEqual(DEFAULTS)
 	})
 
+	const listShown = () => ({
+		sorted: sorted(),
+		cards: wrapper.find('table').classes().includes('medication-list__table--cards'),
+	})
+	const FRESH = { sorted: ['Medicamento ascending'], cards: false }
+
+	it('keeps «Tarjetas» and the sort across the focus-reload, once', async () => {
+		await sortBy('Embarazo')
+		await sortBy('Embarazo')
+		await click('Tarjetas')
+		returnToWindow()
+
+		await remount()
+		expect(listShown()).toEqual({ sorted: ['Embarazo descending'], cards: true })
+		await remount()
+		expect(listShown()).toEqual(FRESH)
+	})
+
+	it.each([
+		['a column that does not sort', { sort: { key: 'renal', direction: 1 } }],
+		['a direction that is neither way', { sort: { key: 'ges', direction: 0 } }],
+		['a sort that is not an object', { sort: 'ges', cards: 'yes' }],
+	])('opens the table by name over %s', async (_, kept) => {
+		window.sessionStorage.setItem(KEPT, JSON.stringify({ ...DEFAULTS, ...kept }))
+		await remount()
+		expect(listShown()).toEqual(FRESH)
+	})
+
 	const keep = (value) => () => window.sessionStorage.setItem(KEPT, value)
 	it.each([
 		['nothing kept', () => {}],
@@ -935,6 +977,17 @@ describe('the focus-reload keeps the view (#42)', () => {
 			blocked.mockRestore()
 		}
 		expect(window.sessionStorage.getItem(KEPT)).toBeNull()
+	})
+
+	it('keeps the filters on a page that never showed the list', async () => {
+		const { medications } = STATE
+		STATE.medications = null
+		await remount()
+		returnToWindow()
+		STATE.medications = medications
+
+		expect(wrapper.find('.farmacia__state-failed').exists()).toBe(true)
+		expect(JSON.parse(window.sessionStorage.getItem(KEPT))).toEqual(DEFAULTS)
 	})
 
 	it('a save that throws still reloads', async () => {
@@ -1460,10 +1513,6 @@ describe('the Medicamentos table (#194)', () => {
 	})
 
 	const cells = (row) => wrapper.findAll('tbody tr')[row].findAll('td').map((cell) => cell.text())
-	const headers = () => wrapper.findAll('thead th')
-	const sortBy = (title) => headers().find((th) => th.text().startsWith(title)).find('button').trigger('click')
-	const sorted = () => headers().filter((th) => th.attributes('aria-sort'))
-		.map((th) => `${th.text().replace(/[↑↓]/g, '').trim()} ${th.attributes('aria-sort')}`)
 
 	it('shows every field without opening the Medicamento, in one table ordered by name', () => {
 		show()
