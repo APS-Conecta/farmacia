@@ -85,14 +85,15 @@
 							scope="col"
 							:class="`medication-list__${column.id}`"
 							:aria-sort="ariaSort(column)">
-							<button
+							<NcButton
 								v-if="column.sort"
-								type="button"
+								variant="tertiary-no-background"
+								alignment="start"
 								class="medication-list__plain"
 								@click="sortBy(column.sort)">
 								{{ column.title }}
 								<span v-if="sort.key === column.sort" aria-hidden="true">{{ sort.direction > 0 ? '↑' : '↓' }}</span>
-							</button>
+							</NcButton>
 							<template v-else>
 								{{ column.title }}
 							</template>
@@ -109,9 +110,12 @@
 							:class="`medication-list__${column.id}`"
 							:data-label="column.title">
 							<template v-if="column.id === 'name'">
-								<button type="button" class="medication-list__plain medication-list__title">
+								<NcButton
+									variant="tertiary-no-background"
+									alignment="start"
+									class="medication-list__plain medication-list__title">
 									{{ medicationName(m) }}
-								</button>
+								</NcButton>
 								<small>{{ [m.presentacion, m.codigo].filter(Boolean).join(' · ') }}</small>
 								<span v-if="m.riesgoColinergicoAm" class="medication-list__tag medication-list__tag--warning">
 									Riesgo colinérgico
@@ -378,25 +382,23 @@ export default {
 .medication-list__channels { width: 10%; }
 .medication-list__comments { width: 17%; }
 
-/* Nextcloud draws every <button> as a button; these two read as text. */
-.medication-list__plain {
-	margin: 0;
-	padding: 0;
-	min-height: 0;
-	border: 0;
-	background: transparent;
-	color: inherit;
-	font-weight: bold;
-	text-align: start;
-	white-space: normal;
-}
-
-/* A long name breaks inside its cell: a button otherwise keeps its longest word's width. */
-button.medication-list__title {
-	display: block;
+/* NcButton draws itself as a button; these two read as text, and a long name breaks inside its cell. */
+button.button-vue.medication-list__plain {
 	width: auto;
 	max-width: 100%;
+	min-width: 0;
+	min-height: 0;
+	padding: 0;
+	border: 0;
+	color: inherit;
+	text-align: start;
+}
+
+button.button-vue.medication-list__plain :deep(.button-vue__wrapper .button-vue__text) {
+	margin: 0;
+	padding: 0;
 	overflow-wrap: anywhere;
+	white-space: normal;
 }
 
 /* Short of space, GES and Abastece hide first, then «Comentarios» and «Indicación y dosis»; cards keep them all. */
