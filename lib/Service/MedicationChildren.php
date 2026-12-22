@@ -22,11 +22,7 @@ class MedicationChildren {
 
 	/** @return array{ges: list<int>, restricciones: list<string>, abastece: list<int>} */
 	public function for(int $medicationId): array {
-		return [
-			'ges' => $this->ges->findAllFor($medicationId),
-			'restricciones' => $this->restrictions->findAllFor($medicationId),
-			'abastece' => $this->abastece->findAllFor($medicationId),
-		];
+		return ['ges' => $this->ges->findAllFor($medicationId), 'restricciones' => $this->restrictions->findAllFor($medicationId), 'abastece' => $this->abastece->findAllFor($medicationId)];
 	}
 
 	/** @return array<int, array{ges: list<int>, restricciones: list<string>, abastece: list<int>}> an entry for every requested id */
@@ -34,10 +30,6 @@ class MedicationChildren {
 		$ges = $this->ges->forIds($medicationIds);
 		$restrictions = $this->restrictions->forIds($medicationIds);
 		$abastece = $this->abastece->forIds($medicationIds);
-		return array_combine($medicationIds, array_map(static fn (int $id): array => [
-			'ges' => $ges[$id] ?? [],
-			'restricciones' => $restrictions[$id] ?? [],
-			'abastece' => $abastece[$id] ?? [],
-		], $medicationIds));
+		return array_combine($medicationIds, array_map(static fn (int $id): array => ['ges' => $ges[$id] ?? [], 'restricciones' => $restrictions[$id] ?? [], 'abastece' => $abastece[$id] ?? []], $medicationIds));
 	}
 }
