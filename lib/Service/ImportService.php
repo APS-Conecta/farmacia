@@ -391,7 +391,7 @@ class ImportService {
 
 		if (array_key_exists('ges', $payload)) {
 			foreach ($payload['ges'] as $number) {
-				if (!ctype_digit((string)$number) || (int)$number < 1 || (int)$number > MedicationService::GES_NUMBER_MAX) {
+				if (!MedicationService::isGesNumber($number)) {
 					$problems[] = sprintf('la celda GES trae «%s»: un número de problema GES', (string)$number);
 				}
 			}
@@ -728,7 +728,7 @@ class ImportService {
 	private function derivedGes(array $values): array {
 		$numbers = [];
 		foreach ($values as $value) {
-			if (ctype_digit((string)$value) && (int)$value >= 1) {
+			if (MedicationService::isGesNumber($value)) {
 				$numbers[] = (int)$value;
 			}
 		}

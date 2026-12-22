@@ -442,6 +442,12 @@ final class ImportServiceTest extends TestCase {
 		self::assertSame(1, $doc['batch']['created']);
 	}
 
+	public function testTheDerivationDropsWhatIsNotAGesNumber(): void {
+		$input = $this->service->derivedInput(['ges' => ['0', '7', '2147483647', '2147483648', 'x']]);
+
+		self::assertSame([7, 2147483647], $input['ges']);
+	}
+
 	public function testAGesCellOverTheListCapStagesInvalidAndTheRestStillStages(): void {
 		$this->wire();
 		$this->medications->method('findAll')->willReturn([]);
