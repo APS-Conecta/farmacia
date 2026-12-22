@@ -7,7 +7,7 @@ import NcSelect from '@nextcloud/vue/components/NcSelect'
 import App from './App.vue'
 import ImportDialog from './components/ImportDialog.vue'
 import MedicationList from './components/MedicationList.vue'
-import VocabularyDialog from './components/VocabularyDialog.vue'
+import VocabularyPage from './components/VocabularyPage.vue'
 
 /**
  * The app-root harness (#40): the real App with its real list, form and
@@ -92,6 +92,12 @@ function rowNames() {
 async function select(producto) {
 	const name = wrapper.findAll('.medication-list__title').find((candidate) => candidate.text() === producto)
 	await name.trigger('click')
+}
+
+/** An entry of the left menu, by its name. */
+async function menu(name) {
+	const entry = wrapper.findAll('.app-navigation a').find((candidate) => candidate.text() === name)
+	await entry.trigger('click')
 }
 
 function button(text) {
@@ -535,6 +541,17 @@ describe('App lote undo (#43)', () => {
 		expect(window.location.reload).toHaveBeenCalledTimes(1)
 	})
 
+	it('leaves the «Configuración» page on opening the import, so Cerrar reloads after an undo', async () => {
+		await menu('Categorías')
+		await openImport()
+		axios.post.mockResolvedValueOnce({ data: REVERT })
+		axios.get.mockResolvedValueOnce({ data: [REVERT, { ...APPLIED, undone: true }] })
+		await clickInDialog('Deshacer')
+		await clickInDialog('Cerrar')
+
+		expect(window.location.reload).toHaveBeenCalledTimes(1)
+	})
+
 	it('shows a refused undo and never reloads', async () => {
 		await openImport()
 		axios.post.mockRejectedValueOnce({ response: { status: 422, data: { message: ALREADY_UNDONE } } })
@@ -927,7 +944,7 @@ describe('the focus-reload keeps the view (#42)', () => {
 	})
 
 	it.each(['Agregar medicamento', 'Importar planilla', 'Exportar planilla', 'Categorías'])('a guarded focus neither reloads nor keeps a view: %s', async (text) => {
-		await click(text)
+		await (text === 'Categorías' ? menu(text) : click(text))
 		returnToWindow()
 		expect(reload).not.toHaveBeenCalled()
 		expect(window.sessionStorage.getItem(KEPT)).toBeNull()
@@ -1121,26 +1138,26 @@ describe('the filter banner (#196)', () => {
 
 // Both vocabularies use id 1, as the real tables can: a list stored under the
 // wrong vocabulary would save the wrong ids silently.
-const CATEGORIES_BUTTON = 'Gestionar categorías terapéuticas'
-const ABASTECE_BUTTON = 'Gestionar canales de abastece'
+const CATEGORIES_BUTTON = 'Categorías'
+const ABASTECE_BUTTON = 'Canales de abastece'
 const ADDED = { id: 2, slug: 'antibioticos', label: 'Antibióticos' }
 const CATEGORIES_AFTER = [...STATE.categories, ADDED]
 const ABASTECE_AFTER = [...STATE.abastece, ADDED]
 const TAKEN = 'Ya existe una categoría con ese nombre.'
 const TAKEN_REFUSAL = { response: { status: 422, data: { message: TAKEN } } }
 
-/** The footer buttons are how a person opens either vocabulary. */
-async function openVocabulary(buttonLabel) {
-	await wrapper.get(`button[aria-label="${buttonLabel}"]`).trigger('click')
+/** The left menu's «Configuración» entries open either vocabulary. */
+async function openVocabulary(entry) {
+	await menu(entry)
 }
 
-/** The dialog remounts on every open (v-if), so it is looked up fresh. */
-function vocabularyDialog() {
-	return wrapper.findComponent(VocabularyDialog)
+/** The page remounts on every open (v-if), so it is looked up fresh. */
+function vocabularyPage() {
+	return wrapper.findComponent(VocabularyPage)
 }
 
 async function closeVocabulary() {
-	vocabularyDialog().vm.$emit('close')
+	vocabularyPage().vm.$emit('close')
 	await nextTick()
 }
 
@@ -1148,12 +1165,12 @@ async function closeVocabulary() {
 async function heldWrite(buttonLabel) {
 	await openVocabulary(buttonLabel)
 	const request = hold('post')
-	vocabularyDialog().vm.$emit('create', 'Antibióticos')
+	vocabularyPage().vm.$emit('create', 'Antibióticos')
 	return request
 }
 
 describe('App vocabulary writes (#41)', () => {
-	it('a categories answer that lands after Cerrar replaces categories, not abastece', async () => {
+	it('a categories answer that lands after leaving the page replaces categories, not abastece', async () => {
 		const request = await heldWrite(CATEGORIES_BUTTON)
 		await closeVocabulary()
 
@@ -1164,7 +1181,7 @@ describe('App vocabulary writes (#41)', () => {
 		expect(wrapper.vm.abastece).toEqual(STATE.abastece)
 	})
 
-	it('an abastece answer that lands in the Categorías dialog replaces abastece', async () => {
+	it('an abastece answer that lands in the Categorías page replaces abastece', async () => {
 		const request = await heldWrite(ABASTECE_BUTTON)
 		await closeVocabulary()
 		await openVocabulary(CATEGORIES_BUTTON)
@@ -1173,33 +1190,33 @@ describe('App vocabulary writes (#41)', () => {
 
 		expect(wrapper.vm.abastece).toEqual(ABASTECE_AFTER)
 		expect(wrapper.vm.categories).toEqual(STATE.categories)
-		expect(vocabularyDialog().props('entries')).toEqual(STATE.categories)
+		expect(vocabularyPage().props('entries')).toEqual(STATE.categories)
 	})
 
-	it('a categories refusal does not show in the Abastece dialog', async () => {
+	it('a categories refusal does not show in the Abastece page', async () => {
 		const request = await heldWrite(CATEGORIES_BUTTON)
 		await closeVocabulary()
 		await openVocabulary(ABASTECE_BUTTON)
 
 		await request.reject(TAKEN_REFUSAL)
 
-		expect(vocabularyDialog().props('error')).toBe('')
+		expect(vocabularyPage().props('error')).toBe('')
 		expect(document.body.textContent).not.toContain(TAKEN)
 		expect(console.error).toHaveBeenCalledWith('farmacia: could not write the vocabulary (422)', expect.anything())
 	})
 
-	it('with the dialog left open, a write replaces its own list and shows its own refusal', async () => {
+	it('with the page left open, a write replaces its own list and shows its own refusal', async () => {
 		const answered = await heldWrite(CATEGORIES_BUTTON)
 		await answered.resolve(CATEGORIES_AFTER)
 
 		expect(wrapper.vm.categories).toEqual(CATEGORIES_AFTER)
-		expect(vocabularyDialog().props('entries')).toEqual(CATEGORIES_AFTER)
+		expect(vocabularyPage().props('entries')).toEqual(CATEGORIES_AFTER)
 		expect(wrapper.vm.abastece).toEqual(STATE.abastece)
 
 		const refused = await heldWrite(CATEGORIES_BUTTON)
 		await refused.reject(TAKEN_REFUSAL)
 
-		expect(vocabularyDialog().props('error')).toBe(TAKEN)
+		expect(vocabularyPage().props('error')).toBe(TAKEN)
 	})
 })
 
@@ -1207,40 +1224,40 @@ describe('App vocabulary writes: one at a time (#71)', () => {
 	it('a second write while one is pending never leaves, and the one that flew lands', async () => {
 		const request = await heldWrite(CATEGORIES_BUTTON)
 
-		vocabularyDialog().vm.$emit('create', 'Antibióticos')
-		vocabularyDialog().vm.$emit('remove', 'otros')
+		vocabularyPage().vm.$emit('create', 'Antibióticos')
+		vocabularyPage().vm.$emit('remove', 'otros')
 		await flushPromises()
 
 		// One write at a time: the second create and the removal never left.
 		expect(axios.post).toHaveBeenCalledTimes(1)
 		expect(axios.delete).not.toHaveBeenCalled()
-		expect(vocabularyDialog().props('busy')).toBe(true)
+		expect(vocabularyPage().props('busy')).toBe(true)
 
 		await request.resolve(CATEGORIES_AFTER)
 
 		// The write that flew is the one that lands, and the hold is gone.
 		expect(wrapper.vm.categories).toEqual(CATEGORIES_AFTER)
-		expect(vocabularyDialog().props('busy')).toBe(false)
+		expect(vocabularyPage().props('busy')).toBe(false)
 
 		const removal = hold('delete')
-		vocabularyDialog().vm.$emit('remove', 'otros')
+		vocabularyPage().vm.$emit('remove', 'otros')
 
 		expect(axios.delete).toHaveBeenCalledWith('/apps/farmacia/categories/otros')
 		await removal.resolve([])
 
 		expect(wrapper.vm.categories).toEqual([])
-		expect(vocabularyDialog().props('entries')).toEqual([])
+		expect(vocabularyPage().props('entries')).toEqual([])
 	})
 
 	it('a refusal releases the hold: the sentence shows and the next write is sent', async () => {
 		const refused = await heldWrite(CATEGORIES_BUTTON)
 		await refused.reject(TAKEN_REFUSAL)
 
-		expect(vocabularyDialog().props('error')).toBe(TAKEN)
-		expect(vocabularyDialog().props('busy')).toBe(false)
+		expect(vocabularyPage().props('error')).toBe(TAKEN)
+		expect(vocabularyPage().props('busy')).toBe(false)
 
 		const next = hold('post')
-		vocabularyDialog().vm.$emit('create', 'Antibióticos')
+		vocabularyPage().vm.$emit('create', 'Antibióticos')
 
 		expect(axios.post).toHaveBeenCalledTimes(2)
 		await next.resolve(CATEGORIES_AFTER)
@@ -1249,7 +1266,7 @@ describe('App vocabulary writes: one at a time (#71)', () => {
 	})
 })
 
-describe('App vocabulary writes: a late answer after Cerrar (#87)', () => {
+describe('App vocabulary writes: a late answer after leaving the page (#87)', () => {
 	it('a refusal that lands after the same vocabulary is reopened does not show in it', async () => {
 		const request = await heldWrite(CATEGORIES_BUTTON)
 		await closeVocabulary()
@@ -1257,7 +1274,7 @@ describe('App vocabulary writes: a late answer after Cerrar (#87)', () => {
 
 		await request.reject(TAKEN_REFUSAL)
 
-		expect(vocabularyDialog().props('error')).toBe('')
+		expect(vocabularyPage().props('error')).toBe('')
 		expect(document.body.textContent).not.toContain(TAKEN)
 		expect(console.error).toHaveBeenCalledWith('farmacia: could not write the vocabulary (422)', expect.anything())
 	})
@@ -1270,12 +1287,12 @@ describe('App vocabulary writes: a late answer after Cerrar (#87)', () => {
 		await request.resolve(CATEGORIES_AFTER)
 
 		expect(wrapper.vm.categories).toEqual(CATEGORIES_AFTER)
-		expect(vocabularyDialog().props('entries')).toEqual(CATEGORIES_AFTER)
+		expect(vocabularyPage().props('entries')).toEqual(CATEGORIES_AFTER)
 		expect(wrapper.vm.abastece).toEqual(STATE.abastece)
 	})
 })
 
-describe('the focus-reload waits for a write still in flight after Cerrar (#95)', () => {
+describe('the focus-reload waits for a write still in flight after leaving the page (#95)', () => {
 	let reload
 
 	beforeEach(() => {
@@ -1289,7 +1306,7 @@ describe('the focus-reload waits for a write still in flight after Cerrar (#95)'
 		vi.unstubAllGlobals()
 	})
 
-	it('a vocabulary write still unanswered after Cerrar holds the reload, then replaces its own list', async () => {
+	it('a vocabulary write still unanswered after leaving the page holds the reload, then replaces its own list', async () => {
 		const request = await heldWrite(CATEGORIES_BUTTON)
 		await closeVocabulary()
 
@@ -1306,7 +1323,7 @@ describe('the focus-reload waits for a write still in flight after Cerrar (#95)'
 		expect(reload).toHaveBeenCalledTimes(1)
 	})
 
-	it('an import write still unanswered after Cerrar holds the reload until the undo answer lands', async () => {
+	it('an import write still unanswered after leaving the page holds the reload until the undo answer lands', async () => {
 		const undo = hold('post')
 		await openImport()
 		await clickInDialog('Deshacer')
@@ -1320,7 +1337,7 @@ describe('the focus-reload waits for a write still in flight after Cerrar (#95)'
 		expect(reload).toHaveBeenCalledTimes(1)
 	})
 
-	it('two writes still in flight after Cerrar hold the reload until the last one lands', async () => {
+	it('two writes still in flight after leaving the page hold the reload until the last one lands', async () => {
 		const undo = hold('post')
 		await openImport()
 		await clickInDialog('Deshacer')
@@ -1363,9 +1380,16 @@ describe('App, for a person who does not edit', () => {
 		STATE.edits = true
 	})
 
+	it.each([1280, 390])('shows no left menu at %i px', async (screen) => {
+		await resize(screen)
+
+		expect(wrapper.find('.app-navigation').exists()).toBe(false)
+		expect(button('Menú')).toBeUndefined()
+	})
+
 	it('shows no write or export action', () => {
 		expect(rowNames()).toEqual(['Amoxicilina', 'Losartán'])
-		for (const text of ['Importar planilla', 'Exportar planilla', 'Agregar medicamento', 'Categorías', 'Abastece']) {
+		for (const text of ['Importar planilla', 'Exportar planilla', 'Agregar medicamento']) {
 			expect(button(text)).toBeUndefined()
 		}
 	})
@@ -1559,6 +1583,13 @@ async function retireAmoxicilina() {
 	const request = hold('delete')
 	await click('Retirar')
 	await request.resolve({ ...A, retired: true })
+}
+
+/** The screen a person reads on: Nextcloud's own narrow-screen rule reads this width. */
+async function resize(width) {
+	Object.defineProperty(document.documentElement, 'clientWidth', { configurable: true, value: width })
+	window.dispatchEvent(new window.Event('resize'))
+	await nextTick()
 }
 
 function ficha() {
@@ -1777,5 +1808,109 @@ describe('the panel opens to read, and one form serves adding and editing (#197)
 		expect(wrapper.find('.farmacia__notice').exists()).toBe(false)
 		expect(axios.post).not.toHaveBeenCalled()
 		expect(rowNames()).not.toContain('Amoxicilina')
+	})
+})
+
+describe('the left menu is the editors\' workplace (#198)', () => {
+	beforeEach(async () => {
+		wrapper.unmount()
+		document.body.innerHTML = '<div id="skip-actions"></div>'
+		wrapper = mount(App, { attachTo: document.body })
+		await resize(1280)
+	})
+
+	afterEach(async () => {
+		await resize(0)
+	})
+
+	const nav = () => wrapper.find('.app-navigation nav')
+	const isOpen = () => nav().attributes('aria-hidden') === 'false'
+	const entries = () => wrapper.findAll('.app-navigation li').map((entry) => entry.text().replace(/\s+/g, ' '))
+	const uses = () => wrapper.findAll('.vocabulary-page__row').map((row) => ({
+		word: row.find('.vocabulary-page__name').text(),
+		uses: row.find('.vocabulary-page__uses').text(),
+		removable: row.find('[aria-label^="Quitar"]').attributes('disabled') === undefined,
+	}))
+
+	it('offers the list, the three actions and the Configuración pages with their counts', () => {
+		expect(entries()).toEqual(['Medicamentos2', 'Agregar medicamento', 'Importar planilla', 'Exportar planilla', 'Configuración', 'Categorías1', 'Canales de abastece1'])
+		for (const text of ['Agregar medicamento', 'Importar planilla', 'Exportar planilla']) {
+			expect(button(text).find('svg').exists(), text).toBe(true)
+		}
+		expect(button('Agregar medicamento').classes()).toContain('button-vue--primary')
+		expect(button('Menú')).toBeUndefined()
+	})
+
+	it('says how many Medicamentos use each word, retired ones included, and offers to remove only an unused one', async () => {
+		await menu('Categorías')
+		expect(uses()).toEqual([{ word: 'Otros', uses: '3 medicamentos', removable: false }])
+		expect(wrapper.find('table').isVisible()).toBe(false)
+
+		await menu('Canales de abastece')
+		expect(uses()).toEqual([{ word: 'CESFAM', uses: '0 medicamentos', removable: true }])
+
+		await click('← Volver a medicamentos')
+		expect(wrapper.find('table').isVisible()).toBe(true)
+	})
+
+	it('counts the Medicamentos of a canal de abastece and keeps a used one', async () => {
+		wrapper.unmount()
+		const medications = STATE.medications
+		STATE.medications = [{ ...A, abastece: [1] }]
+		wrapper = mount(App, { attachTo: document.body })
+		STATE.medications = medications
+
+		await menu('Canales de abastece')
+		expect(uses()).toEqual([{ word: 'CESFAM', uses: '1 medicamento', removable: false }])
+	})
+
+	it('shows a refusal of the server on the page it came from', async () => {
+		await menu('Canales de abastece')
+		const request = hold('delete')
+		await wrapper.find('[aria-label="Quitar «CESFAM»"]').trigger('click')
+		await click('Quitar')
+		await request.reject(TAKEN_REFUSAL)
+
+		expect(wrapper.find('.vocabulary-page .notecard--error').text()).toBe(TAKEN)
+	})
+
+	it.each(['Medicamentos', 'Categorías'])('asks before «%s» leaves a changed form', async (entry) => {
+		await edit('Amoxicilina')
+		await type({ 'Producto (obligatorio)': 'Amoxi' })
+		await menu(entry)
+
+		expect(sidebarName()).toBe('Editar Amoxi')
+		await click('Descartar cambios')
+		expect(sidebarName()).toBeNull()
+		expect(wrapper.findComponent(VocabularyPage).exists()).toBe(entry === 'Categorías')
+	})
+
+	it('goes back to the list for «Agregar medicamento»', async () => {
+		await menu('Categorías')
+		await click('Agregar medicamento')
+
+		expect(wrapper.findComponent(VocabularyPage).exists()).toBe(false)
+		expect(sidebarName()).toBe('Agregar medicamento')
+	})
+
+	it.each([
+		['choosing a page', () => menu('Categorías')],
+		['choosing an action', () => click('Exportar planilla')],
+		['pressing outside', async () => {
+			document.body.dispatchEvent(new window.MouseEvent('mousedown', { bubbles: true }))
+			await nextTick()
+		}],
+		// From «Menú» itself: the focus need not be inside the menu.
+		['Escape', () => button('Menú').trigger('keydown', { key: 'Escape' })],
+	])('on a narrow screen «Menú» opens it and %s closes it', async (_, close) => {
+		await resize(390)
+		expect(isOpen()).toBe(false)
+		await click('Menú')
+		expect(isOpen()).toBe(true)
+
+		await close()
+		await flushPromises()
+
+		expect(isOpen()).toBe(false)
 	})
 })

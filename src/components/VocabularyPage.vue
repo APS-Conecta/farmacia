@@ -5,7 +5,15 @@
 		an in-use guard — over two tables. A second component would be this
 		file with strings swapped.
 	-->
-	<NcDialog :name="word.title" size="normal" @closing="$emit('close')">
+	<div class="vocabulary-page">
+		<div class="vocabulary-page__head">
+			<h2>{{ word.title }}</h2>
+			<NcButton variant="secondary" @click="$emit('close')">
+				← Volver a medicamentos
+			</NcButton>
+		</div>
+		<p>Lo que está en uso no se puede quitar. Al renombrar, cambia en todas las fichas.</p>
+
 		<!--
 			A refusal belongs where the person typed, and the error comes
 			down as a prop because App.vue owns every request in this app
@@ -21,7 +29,7 @@
 			of hitting it — a pasted paragraph — never becomes a round trip
 			that ends in a refusal (territorio's CapasPanel rule).
 		-->
-		<div class="vocabulary-dialog__add">
+		<div class="vocabulary-page__add">
 			<NcTextField
 				v-model="newLabel"
 				:label="word.add"
@@ -35,8 +43,8 @@
 			</NcButton>
 		</div>
 
-		<ul class="vocabulary-dialog__list">
-			<li v-for="entry in entries" :key="entry.slug" class="vocabulary-dialog__row">
+		<ul class="vocabulary-page__list">
+			<li v-for="entry in entries" :key="entry.slug" class="vocabulary-page__row">
 				<!-- Renaming is click-to-edit: the shape renaming a file in
 				     Files already has. The server's own rules — the «|»
 				     refusal, the slug an empty label makes — are not
@@ -63,7 +71,7 @@
 				     readable where the question was — territorio#ADR-0016's rule, the
 				     same two-step Retirar already uses in this app. -->
 				<template v-else-if="confirming === entry.slug">
-					<span class="vocabulary-dialog__confirm">¿Quitar «{{ entry.label }}»?</span>
+					<span class="vocabulary-page__confirm">¿Quitar «{{ entry.label }}»?</span>
 					<NcButton variant="error" :disabled="busy" @click="$emit('remove', entry.slug)">
 						Quitar
 					</NcButton>
@@ -74,7 +82,7 @@
 
 				<template v-else>
 					<NcButton
-						class="vocabulary-dialog__name"
+						class="vocabulary-page__name"
 						variant="tertiary"
 						alignment="start"
 						:title="`Renombrar «${entry.label}»`"
@@ -82,9 +90,14 @@
 						@click="startRename(entry)">
 						{{ entry.label }}
 					</NcButton>
+					<span class="vocabulary-page__uses">
+						{{ usesOf(entry) }} {{ usesOf(entry) === 1 ? 'medicamento' : 'medicamentos' }}
+					</span>
 					<NcButton
 						variant="tertiary"
 						:aria-label="`Quitar «${entry.label}»`"
+						:title="usesOf(entry) > 0 ? 'Está en uso' : undefined"
+						:disabled="usesOf(entry) > 0"
 						@click="startRemove(entry)">
 						Quitar
 					</NcButton>
@@ -92,21 +105,15 @@
 			</li>
 		</ul>
 
-		<p v-if="entries.length === 0" class="vocabulary-dialog__empty">
+		<p v-if="entries.length === 0" class="vocabulary-page__empty">
 			{{ word.empty }}
 		</p>
 
-		<template #actions>
-			<NcButton variant="primary" @click="$emit('close')">
-				Cerrar
-			</NcButton>
-		</template>
-	</NcDialog>
+	</div>
 </template>
 
 <script>
 import NcButton from '@nextcloud/vue/components/NcButton'
-import NcDialog from '@nextcloud/vue/components/NcDialog'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
 
@@ -130,14 +137,16 @@ const WORDS = {
 }
 
 export default {
-	name: 'VocabularyDialog',
+	name: 'VocabularyPage',
 
-	components: { NcButton, NcDialog, NcNoteCard, NcTextField },
+	components: { NcButton, NcNoteCard, NcTextField },
 
 	props: {
 		/** Which of the two vocabularies this instance edits. */
 		which: { type: String, required: true, validator: (value) => value in WORDS },
 		entries: { type: Array, required: true },
+		/** How many Medicamentos use each word, by its id; an unused one has no key. */
+		uses: { type: Object, required: true },
 		/** Why the last write was refused, shown at the top of the body. */
 		error: { type: String, default: '' },
 		/** Whether App.vue's write is in flight: the write controls stay disabled. */
@@ -209,6 +218,10 @@ export default {
 	},
 
 	methods: {
+		usesOf(entry) {
+			return this.uses[entry.id] ?? 0
+		},
+
 		startRename(entry) {
 			this.confirming = null
 			this.editing = entry.slug
@@ -261,14 +274,32 @@ export default {
 </script>
 
 <style scoped>
-.vocabulary-dialog__add {
+.vocabulary-page {
+	max-width: 48rem;
+	padding: calc(var(--default-grid-baseline) * 4);
+}
+
+.vocabulary-page__head {
+	display: flex;
+	flex-wrap: wrap;
+	gap: calc(var(--default-grid-baseline) * 2);
+	align-items: center;
+	justify-content: space-between;
+}
+
+.vocabulary-page__add {
 	display: flex;
 	gap: var(--default-grid-baseline);
 	align-items: end;
 	margin-bottom: calc(var(--default-grid-baseline) * 2);
 }
 
-.vocabulary-dialog__list {
+/* The field takes the row; «Agregar» keeps its whole word. */
+.vocabulary-page__add > button {
+	flex-shrink: 0;
+}
+
+.vocabulary-page__list {
 	list-style: none;
 	padding: 0;
 	margin: 0;
@@ -277,23 +308,30 @@ export default {
 	gap: var(--default-grid-baseline);
 }
 
-.vocabulary-dialog__row {
+.vocabulary-page__row {
 	display: flex;
+	flex-wrap: wrap;
 	gap: var(--default-grid-baseline);
 	align-items: center;
 }
 
-.vocabulary-dialog__name {
-	flex: 1;
+/* On a phone the count and «Quitar» drop below, so the word keeps its line. */
+.vocabulary-page__name {
+	flex: 1 1 12rem;
 }
 
-.vocabulary-dialog__confirm {
+.vocabulary-page__uses {
+	color: var(--color-text-maxcontrast);
+	white-space: nowrap;
+}
+
+.vocabulary-page__confirm {
 	flex: 1;
 	color: var(--color-text-maxcontrast);
 	overflow-wrap: anywhere;
 }
 
-.vocabulary-dialog__empty {
+.vocabulary-page__empty {
 	color: var(--color-text-maxcontrast);
 }
 </style>
