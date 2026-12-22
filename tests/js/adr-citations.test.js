@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 
 // A file:line pointer drifts on every edit above the cited code, so the ADRs
-// cite symbols (openLens() in farmacia/src/App.vue) — this keeps line numbers
+// cite symbols (filterMedications() in farmacia/src/filters.js) — this keeps line numbers
 // out of docs/adr/.
 const POINTER = /\.(php|js|vue):\d+|:\d+-\d+|`:\d+`/g
 const adr = fileURLToPath(new URL('../../docs/adr/', import.meta.url))

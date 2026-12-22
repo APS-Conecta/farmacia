@@ -31,12 +31,12 @@ naturally with it.
 - The import honours it: a planilla row for a retired record is judged `skipped` with the
   sentence «el registro está retirado: la importación no lo toca» — an import must not undo a
   local retirement. And the revert of an applied batch retires what that batch created, never
-  deletes it, so «Ver retirados» offers everything back
+  deletes it, so the search offers everything back
   (the `ApplyService` docblock, `farmacia/lib/Service/ApplyService.php`).
 
 ## Consequences
 
-- The live lists filter on the flag; «Ver retirados» is the recovery screen, and restoring is
+- The live lists filter on the flag; an editor's search lists the retired (ADR-0007), and restoring is
   self-service — no administrator, no backup restore.
 - The export is the live arsenal only (ADR-0001); retired records stay reachable in the app,
   which is where recovering them belongs.

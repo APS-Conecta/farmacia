@@ -174,7 +174,7 @@ final class ApplyRevertTest extends IntegrationTestCase {
 			$this->medications->listRetired(),
 			static fn (array $row): bool => $row['codigo'] === 'AR-002',
 		));
-		self::assertCount(1, $found, '«Ver retirados» offers it back, children attached');
+		self::assertCount(1, $found, 'the retired read offers it back, children attached');
 		self::assertSame([], $found[0]['ges']);
 	}
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { emptyFilter, filterMedications, fold, indexCategories, lensPredicate, listFor, matches, medicationName, sortMedications } from '../src/filters.js'
+import { emptyFilter, filterMedications, filterWords, fold, indexCategories, matches, medicationName, missingData, NO_DATA, optionCounts, retiredMatches, sortMedications } from '../src/filters.js'
 
 const CATEGORIES = [
 	{ id: 1, slug: 'analgesicos', label: 'Analgésicos' },
@@ -68,72 +68,74 @@ describe('matches', () => {
 	})
 })
 
-describe('emptyFilter', () => {
-	it('is the browsing default: the whole arsenal, nothing typed', () => {
-		expect(emptyFilter()).toEqual({ lens: 'arsenal', query: '' })
-	})
-})
+const CHANNELS = [{ id: 1, label: 'CESFAM' }, { id: 2, label: 'URGENCIAS' }]
+
+// One row per combination the dropdowns tell apart.
+const ROWS = [
+	{ codigo: 'a', producto: 'Uno', categoryId: 1, fdaEmbarazo: 'X', ajusteRenal: 'Reducir', riesgoColinergicoAm: true, ges: [7], trazador: false, abastece: [1], programa: 'Cardio' },
+	{ codigo: 'b', producto: 'Dos', categoryId: 1, fdaEmbarazo: 'B', ajusteRenal: null, riesgoColinergicoAm: false, ges: [], trazador: true, abastece: [1, 2], programa: null },
+	{ codigo: 'c', producto: 'Tres', categoryId: 3, fdaEmbarazo: null, ajusteRenal: '', riesgoColinergicoAm: false, ges: [], trazador: false, abastece: [], programa: 'Salud mental' },
+]
+
+const chosen = (choices) => ({ ...emptyFilter(), ...choices })
+const codes = (choices) => filterMedications(ROWS, chosen(choices), byId).map((m) => m.codigo)
 
 describe('filterMedications', () => {
-	it('composes the lens predicate and the search over its own fixtures', () => {
-		// The lens semantics through the composition the App actually calls
-		// (L2-21): embarazo keeps the fdaEmbarazo set, renal keeps ajusteRenal,
-		// and the query narrows inside what the lens kept.
-		const embarazo = filterMedications(MEDICATIONS, { lens: 'embarazo', query: '' }, byId)
-		expect(embarazo.map((m) => m.codigo)).toEqual(['F-001', 'F-003'])
-
-		const renal = filterMedications(MEDICATIONS, { lens: 'renal', query: '' }, byId)
-		expect(renal.map((m) => m.codigo)).toEqual(['F-002'])
-
-		const both = filterMedications(MEDICATIONS, { lens: 'embarazo', query: 'paracet' }, byId)
-		expect(both.map((m) => m.codigo)).toEqual(['F-001'])
+	it.each([
+		['nothing', {}, ['a', 'b', 'c']],
+		['Categoría', { category: '1' }, ['a', 'b']],
+		['Seguimiento GES', { segment: 'ges' }, ['a']],
+		['Seguimiento Trazadores', { segment: 'trazador' }, ['b']],
+		['Abastece', { channel: '2' }, ['b']],
+		['Programa', { programa: 'Cardio' }, ['a']],
+		['Embarazo X', { pregnancy: 'X' }, ['a']],
+		['Embarazo sin dato', { pregnancy: NO_DATA }, ['c']],
+		['Ajuste renal', { renal: 'yes' }, ['a']],
+		['Ajuste renal sin dato', { renal: NO_DATA }, ['b', 'c']],
+		['Adulto mayor', { elderly: 'yes' }, ['a']],
+		['two dropdowns and the search', { category: '1', channel: '1', query: 'dos' }, ['b']],
+	])('lists only what answers to %s', (_, choices, expected) => {
+		expect(codes(choices)).toEqual(expected)
 	})
 })
 
-describe('lensPredicate', () => {
-	it('arsenal keeps everything', () => {
-		const p = lensPredicate('arsenal')
-		expect(MEDICATIONS.every(p)).toBe(true)
-	})
-
-	it('embarazo keeps only FDA set', () => {
-		const p = lensPredicate('embarazo')
-		expect(p(MEDICATIONS[0])).toBe(true) // B
-		expect(p(MEDICATIONS[1])).toBe(false) // null
-		expect(p(MEDICATIONS[2])).toBe(true) // D
-	})
-
-	it('renal keeps only renal-adjusted', () => {
-		const p = lensPredicate('renal')
-		expect(p(MEDICATIONS[0])).toBe(false) // null
-		expect(p(MEDICATIONS[1])).toBe(true) // "Reducir dosis..."
-		expect(p(MEDICATIONS[2])).toBe(false) // null
+describe('optionCounts', () => {
+	it('counts the records under each option', () => {
+		expect(Object.fromEntries(optionCounts(ROWS, 'channel'))).toEqual({ 1: 2, 2: 1 })
+		expect(Object.fromEntries(optionCounts(ROWS, 'renal'))).toEqual({ yes: 1, [NO_DATA]: 2 })
 	})
 })
 
-describe('listFor', () => {
-	it('retired list ignores lens but honors query', () => {
-		const f = { lens: 'embarazo', query: 'diazepam' }
-		const result = listFor({
-			medications: MEDICATIONS,
-			retiredMedications: [MEDICATIONS[2]],
-			showRetired: true,
-			filter: f,
-			categoriesById: byId,
-		})
-		expect(result).toHaveLength(1)
-		expect(result[0].codigo).toBe('F-003')
+describe('missingData', () => {
+	it('counts, under the other filters, what choosing «Sin dato» lists', () => {
+		const filter = chosen({ pregnancy: 'B', category: '1' })
+		expect(missingData(ROWS, filter, byId)).toEqual([])
+
+		const others = chosen({ renal: 'yes', channel: '1' })
+		expect(missingData(ROWS, others, byId)).toEqual([{ key: 'renal', topic: 'ajuste renal', count: 1 }])
+		expect(codes({ channel: '1', renal: NO_DATA })).toHaveLength(1)
 	})
 
-	it('retired list returns empty when query does not match', () => {
-		const result = listFor({
-			medications: MEDICATIONS,
-			retiredMedications: [MEDICATIONS[2]],
-			showRetired: true,
-			filter: { lens: 'arsenal', query: 'zzz' },
-			categoriesById: byId,
-		})
-		expect(result).toHaveLength(0)
+	it('says nothing while «Sin dato» itself or no level is chosen', () => {
+		expect(missingData(ROWS, chosen({ pregnancy: NO_DATA }), byId)).toEqual([])
+		expect(missingData(ROWS, emptyFilter(), byId)).toEqual([])
+	})
+})
+
+describe('retiredMatches', () => {
+	it('lists the retired a search names, and none without a search', () => {
+		expect(retiredMatches([MEDICATIONS[2]], 'diaze', byId).map((m) => m.codigo)).toEqual(['F-003'])
+		expect(retiredMatches([MEDICATIONS[2]], 'zzz', byId)).toEqual([])
+		expect(retiredMatches([MEDICATIONS[2]], '  ', byId)).toEqual([])
+	})
+})
+
+describe('filterWords', () => {
+	it('says in words every choice and the search', () => {
+		const filter = chosen({ category: '1', pregnancy: 'X', renal: NO_DATA, elderly: 'yes', segment: 'ges', channel: '2', programa: 'Cardio', query: ' uno ' })
+		expect(filterWords(filter, byId, CHANNELS)).toBe('Analgésicos + Embarazo: categoría X + Ajuste renal: sin dato + Adulto mayor: riesgo colinérgico + GES + URGENCIAS + Cardio + «uno»')
+		expect(filterWords(chosen({ pregnancy: NO_DATA, renal: 'yes' }), byId, CHANNELS)).toBe('Embarazo: sin dato + Ajuste renal: requiere ajuste')
+		expect(filterWords(emptyFilter(), byId, CHANNELS)).toBe('')
 	})
 })
 

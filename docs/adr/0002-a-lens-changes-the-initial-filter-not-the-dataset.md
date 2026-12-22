@@ -1,6 +1,6 @@
 # ADR-0002 — A lens changes the initial filter, not the dataset
 
-- **Status:** accepted (2026-10-04) — recording date; the decision predates it, in `src/filters.js` since the first front-end slices
+- **Status:** superseded by ADR-0007 (2026-12-22); accepted 2026-10-04
 - **Affects:** `farmacia/src/filters.js`, `farmacia/src/App.vue`, every count or narrowing the list shows
 
 ## Context

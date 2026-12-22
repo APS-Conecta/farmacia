@@ -47,7 +47,7 @@ use OCP\AppFramework\Db\DoesNotExistException;
  *
  * The revert is the inverse walk over the same rows (territorio's
  * RevertService, minus its RevisionLog): what the apply created is retired
- * — never deleted, so «Ver retirados» offers it back — and what it updated
+ * — never deleted, so the search offers it back — and what it updated
  * is overlaid with the before-image captured at apply time. Nothing is
  * undone blindly: a medication touched since the apply (updated_at past
  * the batch's applied_at — a hand edit, or a later batch's own apply) is
@@ -259,7 +259,7 @@ class ApplyService {
 
 		if ($row->getDisposition() === ImportRow::DISPOSITION_CREATE) {
 			// The inverse of a create is retirement, never deletion: the
-			// record keeps its data and «Ver retirados» offers it back. A
+			// record keeps its data and the search offers it back. A
 			// medication retired by hand trips the guard above — the same
 			// stamp is what retirement moves.
 			$this->medicationService->retire((int)$medication->getId());

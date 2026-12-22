@@ -1,9 +1,31 @@
 <template>
 	<div class="medication-list">
+		<FilterBanner
+			:medications="medications"
+			:categories="categories"
+			:abastece="abastece"
+			:filter="filter"
+			:phone="phone"
+			@update:filter="$emit('update:filter', $event)" />
+
 		<div class="medication-list__header">
-			<span class="medication-list__count">
-				{{ displayed.length }} {{ displayed.length === 1 ? 'medicamento' : 'medicamentos' }}
-			</span>
+			<div class="medication-list__summary">
+				<strong aria-live="polite">
+					{{ displayed.length }} {{ displayed.length === 1 ? 'medicamento' : 'medicamentos' }}{{ words ? ` de ${medications.length}` : '' }}{{ words ? ':' : '' }}
+				</strong>
+				<span v-if="words">{{ words }}</span>
+				<NcButton v-if="words" variant="secondary" @click="$emit('update:filter', emptyFilter())">
+					Limpiar filtros
+				</NcButton>
+				<NcButton
+					v-for="notice in notices"
+					:key="notice.key"
+					variant="secondary"
+					class="medication-list__missing"
+					@click="$emit('update:filter', { ...filter, [notice.key]: NO_DATA })">
+					{{ notice.count }} sin dato de {{ notice.topic }}: revísalos aparte
+				</NcButton>
+			</div>
 			<div
 				v-if="!phone"
 				role="group"
@@ -16,57 +38,23 @@
 					Tarjetas
 				</NcButton>
 			</div>
-			<NcButton
-				v-if="canEdit"
-				variant="tertiary"
-				:pressed="showRetired"
-				@click="$emit('update:showRetired', !showRetired)">
-				{{ showRetired ? 'Ver activos' : 'Ver retirados' }}
-			</NcButton>
-		</div>
-
-		<!--
-			type="search", not a plain text field: the browser draws its own clear
-			button and handles Escape, two behaviours not written here — territorio's
-			FeatureList comment, copied because the reason is not territorio's alone.
-		-->
-		<div class="medication-list__search">
-			<NcTextField
-				:modelValue="filter.query"
-				type="search"
-				label="Buscar"
-				:showTrailingButton="filter.query !== ''"
-				trailingButtonLabel="Limpiar la búsqueda"
-				@update:modelValue="$emit('update:query', $event)"
-				@trailingButtonClick="$emit('update:query', '')" />
 		</div>
 
 		<div class="medication-list__scroll">
-			<!-- Three empty states: search with no results, genuinely empty arsenal,
-			     empty retired list. "Nothing matched" is a different fact from "there
-			     is nothing here" — territorio's FeatureList lesson. -->
+			<!-- "Nothing matched" is a different fact from "there is nothing here". -->
 			<NcEmptyContent
-				v-if="displayed.length === 0 && filter.query !== ''"
-				:name="`Nada coincide con «${filter.query}»`"
-				description="Prueba con menos palabras, o limpia la búsqueda.">
+				v-if="displayed.length === 0 && words"
+				name="Nada coincide con lo que buscas"
+				description="Prueba con menos palabras o quita un filtro.">
 				<template #icon>
 					<MagnifyIcon :size="64" />
 				</template>
 			</NcEmptyContent>
 
 			<NcEmptyContent
-				v-else-if="displayed.length === 0 && !showRetired"
+				v-else-if="displayed.length === 0"
 				name="Todavía no hay medicamentos"
 				:description="canEdit ? 'Importa la planilla del CESFAM o agrega el primer medicamento.' : ''">
-				<template #icon>
-					<PillIcon :size="64" />
-				</template>
-			</NcEmptyContent>
-
-			<NcEmptyContent
-				v-else-if="displayed.length === 0"
-				name="No hay medicamentos retirados"
-				description="Lo que se retira del arsenal aparece aquí y se puede restaurar.">
 				<template #icon>
 					<PillIcon :size="64" />
 				</template>
@@ -121,7 +109,6 @@
 									Riesgo colinérgico
 								</span>
 								<span v-if="m.trazador" class="medication-list__tag">Trazador</span>
-								<span v-if="m.retired" class="medication-list__tag medication-list__tag--warning">Retirado</span>
 							</template>
 							<template v-else-if="column.id === 'use'">
 								<div v-if="m.indicacion">
@@ -145,6 +132,15 @@
 					</tr>
 				</tbody>
 			</table>
+
+			<NcNoteCard v-for="m in retiredShown" :key="m.id" type="warning">
+				<div class="medication-list__retired">
+					<span><strong>{{ medicationName(m) }}</strong> está retirado.</span>
+					<NcButton variant="secondary" @click="$emit('select', m.id)">
+						Ver ficha
+					</NcButton>
+				</div>
+			</NcNoteCard>
 		</div>
 	</div>
 </template>
@@ -152,10 +148,11 @@
 <script>
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
-import NcTextField from '@nextcloud/vue/components/NcTextField'
+import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import MagnifyIcon from 'vue-material-design-icons/Magnify.vue'
 import PillIcon from 'vue-material-design-icons/Pill.vue'
-import { indexCategories, listFor, medicationName, sortMedications } from '../filters.js'
+import FilterBanner from './FilterBanner.vue'
+import { emptyFilter, filterMedications, filterWords, indexCategories, medicationName, missingData, NO_DATA, retiredMatches, sortMedications } from '../filters.js'
 
 // The columns in reading order; `sort` names the order a press on the title asks for.
 const COLUMNS = [
@@ -176,7 +173,7 @@ const PHONE_WIDTH = 600
 export default {
 	name: 'MedicationList',
 
-	components: { NcButton, NcEmptyContent, NcTextField, MagnifyIcon, PillIcon },
+	components: { FilterBanner, NcButton, NcEmptyContent, NcNoteCard, MagnifyIcon, PillIcon },
 
 	props: {
 		medications: { type: Array, required: true },
@@ -184,16 +181,16 @@ export default {
 		categories: { type: Array, required: true },
 		abastece: { type: Array, required: true },
 		filter: { type: Object, required: true },
-		showRetired: { type: Boolean, required: true },
 		canEdit: { type: Boolean, required: true },
 	},
 
-	emits: ['select', 'update:query', 'update:showRetired'],
+	emits: ['select', 'update:filter'],
 
 	data() {
 		return {
 			columns: COLUMNS,
 			FDA_TAGS,
+			NO_DATA,
 			sort: { key: 'name', direction: 1 },
 			cardsChosen: false,
 			phone: window.innerWidth <= PHONE_WIDTH,
@@ -210,13 +207,22 @@ export default {
 		},
 
 		displayed() {
-			return sortMedications(listFor({
-				medications: this.medications,
-				retiredMedications: this.retiredMedications,
-				showRetired: this.showRetired,
-				filter: this.filter,
-				categoriesById: this.categoriesById,
-			}), this.sort)
+			return sortMedications(filterMedications(this.medications, this.filter, this.categoriesById), this.sort)
+		},
+
+		words() {
+			return filterWords(this.filter, this.categoriesById, this.abastece)
+		},
+
+		notices() {
+			return missingData(this.medications, this.filter, this.categoriesById)
+		},
+
+		/** Retired Medicamentos the search names: an editor's way to «Restaurar». */
+		retiredShown() {
+			return this.canEdit
+				? retiredMatches(this.retiredMedications, this.filter.query, this.categoriesById)
+				: []
 		},
 	},
 
@@ -229,6 +235,7 @@ export default {
 	},
 
 	methods: {
+		emptyFilter,
 		medicationName,
 
 		onResize() {
@@ -278,7 +285,7 @@ export default {
 	padding: 0 calc(var(--default-grid-baseline) * 3);
 }
 
-/* The rows scroll under the count and the search, so the column titles stick here; its width decides what hides. */
+/* The rows scroll under the banner and the count, so the column titles stick here; its width decides what hides. */
 .medication-list__scroll {
 	flex: 1;
 	min-height: 0;
@@ -287,27 +294,32 @@ export default {
 	padding-bottom: calc(var(--default-grid-baseline) * 6);
 }
 
-/* The start padding clears the navigation's toggle button. */
 .medication-list__header {
 	display: flex;
 	flex-wrap: wrap;
 	gap: calc(var(--default-grid-baseline) * 2);
 	align-items: center;
 	padding: calc(var(--default-grid-baseline) * 2) 0;
-	padding-inline-start: var(--default-clickable-area);
 }
 
-.medication-list__count {
+.medication-list__summary {
+	display: flex;
 	flex: 1;
-	color: var(--color-text-maxcontrast);
+	flex-wrap: wrap;
+	gap: calc(var(--default-grid-baseline) * 2);
+	align-items: center;
+}
+
+.medication-list__retired {
+	display: flex;
+	flex-wrap: wrap;
+	gap: calc(var(--default-grid-baseline) * 2);
+	align-items: center;
+	justify-content: space-between;
 }
 
 .medication-list__views {
 	display: flex;
-}
-
-.medication-list__search {
-	padding-bottom: calc(var(--default-grid-baseline) * 2);
 }
 
 .medication-list__table {
@@ -403,6 +415,18 @@ button.button-vue.medication-list__plain :deep(.button-vue__wrapper .button-vue_
 	padding: 0;
 	overflow-wrap: anywhere;
 	white-space: normal;
+}
+
+/* On a phone the banner scrolls away with the list. */
+@media (max-width: 600px) {
+	.medication-list {
+		overflow-y: auto;
+	}
+
+	.medication-list__scroll {
+		flex: none;
+		overflow: visible;
+	}
 }
 
 /* Short of space, GES and Abastece hide first, then «Comentarios» and «Indicación y dosis»; cards keep them all. */

@@ -9,17 +9,6 @@
 
 		<template v-if="!stateFailed">
 			<NcAppNavigation aria-label="Farmacia">
-				<!-- A Lente is highlighted only over the live arsenal: the retired
-				     screen ignores it (ADR-0002), so none is highlighted there. -->
-				<NcAppNavigationList>
-					<NcAppNavigationItem
-						v-for="lens in lenses"
-						:key="lens.id"
-						:name="lens.name"
-						:active="!showRetired && filter.lens === lens.id"
-						@click="openLens(lens.id)" />
-				</NcAppNavigationList>
-
 				<!-- The affordances, in the navigation footer. The
 			     planilla import leads: it is the bulk path (S4's own words); a
 			     medication the planilla lacks is typed by hand; the two
@@ -58,10 +47,8 @@
 					:categories="categories"
 					:abastece="abastece"
 					:filter="filter"
-					:showRetired="showRetired"
 					:canEdit="canEdit"
-					@update:query="filter.query = $event"
-					@update:showRetired="showRetired = $event"
+					@update:filter="filter = $event"
 					@select="openDraft" />
 
 				<NcNoteCard v-if="retiredNotice" class="farmacia__notice" type="success">
@@ -157,8 +144,6 @@ import { loadState } from '@nextcloud/initial-state'
 import { generateUrl } from '@nextcloud/router'
 import NcAppContent from '@nextcloud/vue/components/NcAppContent'
 import NcAppNavigation from '@nextcloud/vue/components/NcAppNavigation'
-import NcAppNavigationItem from '@nextcloud/vue/components/NcAppNavigationItem'
-import NcAppNavigationList from '@nextcloud/vue/components/NcAppNavigationList'
 import NcAppSidebar from '@nextcloud/vue/components/NcAppSidebar'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcContent from '@nextcloud/vue/components/NcContent'
@@ -188,30 +173,21 @@ function readState(key) {
 	}
 }
 
-const LENSES = [
-	{ id: 'arsenal', name: 'Arsenal Farmacológico' },
-	{ id: 'embarazo', name: 'Fármacos en embarazo' },
-	{ id: 'renal', name: 'Ajuste farmacológico ERC' },
-]
-
 /**
- * The kept view of every app reload (#42, #94): keepView writes this tab's
- * lente, search and Ver retirados just before each reload the app root
- * makes; takeView reads and removes it on the next mount, so it is used
- * once. The lens is checked against LENSES, since lensPredicate() reads an
- * unknown id as arsenal. A storage failure means the default view, never
- * an error.
+ * The kept filters of every app reload (#42, #94): keepView writes this
+ * tab's search and dropdown choices just before each reload the app root
+ * makes; takeView reads and removes them on the next mount, so they are used
+ * once. A storage failure means the default view, never an error.
  */
 const VIEW_KEY = 'farmacia.view'
 
 /**
  *
  * @param filter
- * @param showRetired
  */
-function keepView(filter, showRetired) {
+function keepView(filter) {
 	try {
-		window.sessionStorage.setItem(VIEW_KEY, JSON.stringify({ ...filter, showRetired }))
+		window.sessionStorage.setItem(VIEW_KEY, JSON.stringify(filter))
 	} catch {
 		// No storage: the reload still runs, on the default view.
 	}
@@ -221,17 +197,18 @@ function keepView(filter, showRetired) {
  *
  */
 function takeView() {
+	const filter = emptyFilter()
 	try {
 		const raw = window.sessionStorage.getItem(VIEW_KEY)
 		window.sessionStorage.removeItem(VIEW_KEY)
-		const { lens, query, showRetired } = JSON.parse(raw) ?? {}
-		if (LENSES.some((l) => l.id === lens) && typeof query === 'string' && typeof showRetired === 'boolean') {
-			return { filter: { lens, query }, showRetired }
+		const kept = JSON.parse(raw) ?? {}
+		if (Object.keys(filter).every((key) => typeof kept[key] === 'string')) {
+			return Object.fromEntries(Object.keys(filter).map((key) => [key, kept[key]]))
 		}
 	} catch {
 		// Blocked or throwing storage, or a malformed value: the defaults.
 	}
-	return { filter: emptyFilter(), showRetired: false }
+	return filter
 }
 
 export default {
@@ -245,8 +222,6 @@ export default {
 		VocabularyDialog,
 		NcAppContent,
 		NcAppNavigation,
-		NcAppNavigationItem,
-		NcAppNavigationList,
 		NcAppSidebar,
 		NcButton,
 		NcContent,
@@ -254,18 +229,14 @@ export default {
 	},
 
 	data() {
-		const view = takeView()
 		return {
-			lenses: LENSES,
 			// Whether this account edits; the server refuses the rest anyway.
 			canEdit: readState('edits'),
 			medications: readState('medications'),
 			retired: readState('retired'),
 			categories: readState('categories'),
 			abastece: readState('abastece'),
-			filter: view.filter,
-			// A view kept from a session that could edit never opens the retired list.
-			showRetired: view.showRetired && readState('edits') === true,
+			filter: takeView(),
 			// The draft IS the selection: one sidebar, one record, no
 			// selectedId to keep in step with it.
 			draft: null,
@@ -437,15 +408,6 @@ export default {
 			} finally {
 				this.flights -= 1
 			}
-		},
-
-		openLens(id) {
-			// A lens is a browsing choice about the LIVE arsenal (L2-19): the
-			// retired screen deliberately ignores it (filters.js's own pinned
-			// rule), so a highlighted lens there advertised a narrowing that
-			// never happened. Choosing one leaves the retired view.
-			this.showRetired = false
-			this.filter = { lens: id, query: '' }
 		},
 
 		/**
@@ -901,7 +863,7 @@ export default {
 		 * next mount first (keepView); a failed save never blocks it.
 		 */
 		reloadKeepingView() {
-			keepView(this.filter, this.showRetired)
+			keepView(this.filter)
 			window.location.reload()
 		},
 

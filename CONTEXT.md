@@ -12,10 +12,6 @@ _Avoid_: stock, inventario, bodega.
 **Medicamento**: one row of the arsenal: commercial product + active ingredient + presentation
 + coverage and clinical-safety data.
 
-**Lente**: an initial view over the same dataset: Arsenal (everything), Fármacos en embarazo
-(FDA-informed), Ajuste farmacológico ERC (renal adjustment informed). A lens changes the initial
-filter, never the data. _Avoid_: pestaña (tab), módulo, sección clínica.
-
 **Categoría terapéutica**: a per-instance vocabulary, seeded with 16 values at install.
 _Avoid_: familia, clase ATC (it is not the ATC classification).
 
