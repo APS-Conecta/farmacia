@@ -1,7 +1,8 @@
 # ADR-0005 — An audited action leaves one line in nextcloud.log
 
 - **Status:** accepted (2026-10-27)
-- **Affects:** `farmacia/lib/Controller/MedicationController.php`, `farmacia/lib/Controller/ApiController.php`, `farmacia/lib/Controller/ImportController.php`
+- **Affects:** `farmacia/lib/Controller/MedicationController.php`, `farmacia/lib/Controller/ApiController.php`, `farmacia/lib/Controller/ImportController.php`,
+  `farmacia/lib/Service/AuditLog.php`, `farmacia/tests/integration/AuditWiringTest.php`
 
 ## Context
 
@@ -17,12 +18,14 @@ changed what, and when, needs an answer outside the record.
 
 - Sidebar create, update, retire and restore (`MedicationController`), OCS create, update and
   single-medication read (`ApiController`), and import apply and revert (`ImportController`) each
-  write one line through the app's `Psr\Log\LoggerInterface` at `warning`: the lowest level an
-  instance at the default `loglevel` 2 keeps.
+  write one line through `AuditLog`, which writes it through the app's `Psr\Log\LoggerInterface`
+  at `warning`: the lowest level an instance at the default `loglevel` 2 keeps.
 - The line carries the action, the actor's uid, the `medication_id` and código (or the
   `batch_id`), the remote IP and the UTC time.
-- The logger is a required constructor dependency: the container supplies it, or the controller
-  is not built.
+- `AuditLog` owns the line: the actor, the remote IP, the UTC time, the level and the context.
+  A controller only says which action happened to which Medicamento or Lote.
+- `AuditLog` is a required constructor dependency of each audited controller: the container
+  supplies it, or the controller is not built. The logger is `AuditLog`'s dependency.
 
 ## Not taken
 

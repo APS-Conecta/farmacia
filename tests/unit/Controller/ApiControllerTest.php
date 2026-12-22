@@ -9,16 +9,14 @@ namespace OCA\Farmacia\Tests\Unit\Controller;
 use APS\Common\Text;
 use OCA\Farmacia\Controller\ApiController;
 use OCA\Farmacia\Exception\InvalidMedicationException;
+use OCA\Farmacia\Service\AuditLog;
 use OCA\Farmacia\Service\MedicationService;
 use OCA\Farmacia\Service\VocabularyService;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Http;
 use OCP\IRequest;
-use OCP\IUser;
-use OCP\IUserSession;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
-use Psr\Log\LoggerInterface;
 
 /**
  * The controller's own decisions: which narrowings make sense, and which
@@ -31,7 +29,7 @@ use Psr\Log\LoggerInterface;
  */
 final class ApiControllerTest extends TestCase {
 	private MedicationService&MockObject $medications;
-	private LoggerInterface&MockObject $logger;
+	private AuditLog&MockObject $audit;
 	private ApiController $controller;
 	private array $rows = self::ROWS;
 	private array $params = [];
@@ -57,13 +55,9 @@ final class ApiControllerTest extends TestCase {
 		$vocabulary = $this->createMock(VocabularyService::class);
 		$vocabulary->method('categories')->willReturn(self::CATEGORIES);
 
-		$user = $this->createStub(IUser::class);
-		$user->method('getUID')->willReturn('tester');
-		$session = $this->createStub(IUserSession::class);
-		$session->method('getUser')->willReturn($user);
-		$this->logger = $this->createMock(LoggerInterface::class);
+		$this->audit = $this->createMock(AuditLog::class);
 
-		$this->controller = new ApiController($request, $this->medications, $vocabulary, $session, $this->logger);
+		$this->controller = new ApiController($request, $this->medications, $vocabulary, $this->audit);
 	}
 
 	/** @return array<string, array{string, string, string, list<int>, int}> action, route, service method, route arguments, status */
@@ -76,11 +70,9 @@ final class ApiControllerTest extends TestCase {
 	}
 
 	/** @dataProvider ocsCallProvider */
-	public function testEachOcsCallLeavesOneAuditWarning(string $action, string $route, string $serviceMethod, array $args, int $status): void {
+	public function testEachOcsCallIsAudited(string $action, string $route, string $serviceMethod, array $args, int $status): void {
 		$this->medications->method($serviceMethod)->willReturn(['id' => 7, 'codigo' => 'X1']);
-		$this->logger->expects(self::once())->method('warning')->with(self::matchesRegularExpression(
-			'/^HIPAA_AUDIT: ' . $action . ' by actor=tester on medication_id=7 codigo=X1 from ip=\S* at \d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\+00:00$/',
-		));
+		$this->audit->expects(self::once())->method('medication')->with($action, 7, 'X1');
 
 		$response = $this->controller->{$route}(...$args);
 
@@ -211,6 +203,7 @@ final class ApiControllerTest extends TestCase {
 	public function testARefusedCreateIsUnprocessable(): void {
 		$this->medications->method('create')
 			->willThrowException(new InvalidMedicationException('El medicamento necesita un código.'));
+		$this->audit->expects(self::never())->method('medication');
 
 		$refused = $this->controller->create();
 
@@ -261,6 +254,8 @@ final class ApiControllerTest extends TestCase {
 	public function testARefusedUpdateIsUnprocessable(): void {
 		$this->medications->method('update')
 			->willThrowException(new InvalidMedicationException('El registro está retirado. Restáuralo antes de editarlo.'));
+
+		$this->audit->expects(self::never())->method('medication');
 
 		$refused = $this->controller->update(3);
 

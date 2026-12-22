@@ -8,36 +8,30 @@ namespace OCA\Farmacia\Tests\Unit\Controller;
 
 use OCA\Farmacia\Controller\MedicationController;
 use OCA\Farmacia\Exception\InvalidMedicationException;
+use OCA\Farmacia\Service\AuditLog;
 use OCA\Farmacia\Service\MedicationService;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Http;
 use OCP\IRequest;
-use OCP\IUser;
-use OCP\IUserSession;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
-use Psr\Log\LoggerInterface;
 
 /**
  * The controller holds one decision: which status code a refusal becomes.
  */
 final class MedicationControllerTest extends TestCase {
 	private MedicationService&MockObject $medications;
-	private LoggerInterface&MockObject $logger;
+	private AuditLog&MockObject $audit;
 	private MedicationController $controller;
 
 	protected function setUp(): void {
 		$request = $this->createStub(IRequest::class);
 		$request->method('getParams')->willReturn(['codigo' => 'F-001', 'producto' => 'Paracetamol']);
 
-		$user = $this->createStub(IUser::class);
-		$user->method('getUID')->willReturn('tester');
-		$session = $this->createStub(IUserSession::class);
-		$session->method('getUser')->willReturn($user);
-		$this->logger = $this->createMock(LoggerInterface::class);
+		$this->audit = $this->createMock(AuditLog::class);
 
 		$this->medications = $this->createMock(MedicationService::class);
-		$this->controller = new MedicationController($request, $this->medications, $session, $this->logger);
+		$this->controller = new MedicationController($request, $this->medications, $this->audit);
 	}
 
 	/** @return array<string, array{string, string, string, list<int>}> action, route, service method, route arguments */
@@ -51,11 +45,9 @@ final class MedicationControllerTest extends TestCase {
 	}
 
 	/** @dataProvider changeProvider */
-	public function testEachChangeLeavesOneAuditWarning(string $action, string $route, string $serviceMethod, array $args): void {
+	public function testEachChangeIsAudited(string $action, string $route, string $serviceMethod, array $args): void {
 		$this->medications->method($serviceMethod)->willReturn(['id' => 7, 'codigo' => 'X1']);
-		$this->logger->expects($this->once())->method('warning')->with($this->matchesRegularExpression(
-			'/^HIPAA_AUDIT: ' . $action . ' by actor=tester on medication_id=7 codigo=X1 from ip=\S* at \d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\+00:00$/',
-		));
+		$this->audit->expects($this->once())->method('medication')->with($action, 7, 'X1');
 
 		$response = $this->controller->{$route}(...$args);
 
@@ -63,9 +55,9 @@ final class MedicationControllerTest extends TestCase {
 		self::assertSame(['id' => 7, 'codigo' => 'X1'], $response->getData());
 	}
 
-	public function testARefusedChangeLeavesNoAuditLine(): void {
+	public function testARefusedChangeIsNotAudited(): void {
 		$this->medications->method('create')->willThrowException(new InvalidMedicationException('El medicamento necesita un código.'));
-		$this->logger->expects($this->never())->method('warning');
+		$this->audit->expects($this->never())->method('medication');
 
 		self::assertSame(Http::STATUS_UNPROCESSABLE_ENTITY, $this->controller->create()->getStatus());
 	}

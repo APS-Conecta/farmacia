@@ -9,13 +9,13 @@ namespace OCA\Farmacia\Tests\Integration;
 use OCA\Farmacia\Controller\ApiController;
 use OCA\Farmacia\Controller\ImportController;
 use OCA\Farmacia\Controller\MedicationController;
+use OCA\Farmacia\Service\AuditLog;
 use OCP\Server;
 use PHPUnit\Framework\TestCase;
-use Psr\Log\LoggerInterface;
 
 /**
  * The audited controllers as Nextcloud's container builds them: each one
- * holds the app logger its audit line is written through (ADR-0005).
+ * holds the audit service that writes its audit line (ADR-0005).
  */
 final class AuditWiringTest extends TestCase {
 	/** @return array<string, array{class-string}> */
@@ -28,7 +28,7 @@ final class AuditWiringTest extends TestCase {
 	}
 
 	/** @dataProvider controllerProvider */
-	public function testEachAuditedControllerIsBuiltWithALogger(string $class): void {
-		self::assertInstanceOf(LoggerInterface::class, (new \ReflectionProperty($class, 'logger'))->getValue(Server::get($class)));
+	public function testEachAuditedControllerIsBuiltWithTheAuditService(string $class): void {
+		self::assertInstanceOf(AuditLog::class, (new \ReflectionProperty($class, 'audit'))->getValue(Server::get($class)));
 	}
 }

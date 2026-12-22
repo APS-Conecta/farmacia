@@ -3,7 +3,6 @@ import { enableAutoUnmount, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { nextTick, reactive } from 'vue'
 import ImportDialog from './ImportDialog.vue'
-import { BATCH_STATE_LABELS, revertCounters } from '../import.js'
 
 enableAutoUnmount(afterEach)
 
@@ -25,13 +24,19 @@ const CATEGORIES = [
 	{ id: 2, slug: 'salud_mental', label: 'Salud mental' },
 ]
 
-function dialog(rows) {
+/** A staged review of batch `id` holding `rows`. */
+function staged(rows, id = 11) {
+	return reactive({ batch: { id, state: 'staged' }, rows })
+}
+
+function dialog(rows, props = {}) {
 	return mount(ImportDialog, {
 		props: {
 			batches: [],
-			review: rows === null ? null : reactive({ batch: { id: 11, state: 'staged' }, rows }),
+			review: rows === null ? null : staged(rows),
 			categories: CATEGORIES,
 			abastece: [],
+			...props,
 		},
 		// NcDialog teleports its body out of the wrapper's tree; the
 		// assertions that read the DOM go through the document below.
@@ -150,7 +155,7 @@ describe('ImportDialog picked file', () => {
 
 	it('starts with no file after Descartar', async () => {
 		await choose(planilla(1))
-		await wrapper.setProps({ review: { batch: { id: 11, state: 'staged' }, rows: [] } })
+		await wrapper.setProps({ review: staged([]) })
 		await wrapper.setProps({ review: null })
 
 		expect(fileHint()).toBeUndefined()
@@ -197,16 +202,13 @@ describe('ImportDialog recent batches', () => {
 			updated: 40,
 			skipped: 0,
 		}
-		const wrapper = mount(ImportDialog, {
-			props: { batches: [revert, applied], review: null, categories: [], abastece: [] },
-			attachTo: document.body,
-		})
+		const wrapper = dialog(null, { batches: [revert, applied] })
 		await nextTick()
 
 		const [revertRow, appliedRow] = document.querySelectorAll('.import-dialog__batch')
 		expect(appliedRow.querySelector('.import-dialog__hint').textContent.replace(/\s+/g, ' ').trim())
-			.toBe(`${applied.originalFilename} · ${applied.startedAt} · ${BATCH_STATE_LABELS.applied}`)
-		expect(revertRow.textContent).toContain(revertCounters(revert))
+			.toBe('arsenal.csv · 2026-10-26 10:00 · aplicado')
+		expect(revertRow.textContent).toContain('37 deshechos · 3 sin deshacer: cambiaron después del lote o su categoría o canal ya no existe')
 		wrapper.unmount()
 	})
 })
@@ -244,7 +246,7 @@ describe('ImportDialog owed-rows switch', () => {
 	it('starts a replacing review with the switch off', async () => {
 		const wrapper = await filtering([row(1, owed), decided(row(2, {}))])
 		await wrapper.setProps({ review: null })
-		await wrapper.setProps({ review: { batch: { id: 12, state: 'staged' }, rows: [row(3, owed), decided(row(4, {}))] } })
+		await wrapper.setProps({ review: staged([row(3, owed), decided(row(4, {}))], 12) })
 		expect(onlyPendingSwitch().checked).toBe(false)
 		expect(listed()).toBe(2)
 	})
