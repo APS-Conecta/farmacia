@@ -12,7 +12,7 @@ use PHPUnit\Framework\TestCase;
 /**
  * The schema↔served-payload drift test (L2-10): openapi.json's medication
  * response names exactly the keys the route actually serves — toClient()'s
- * 18 plus the three child arrays MedicationService attaches. A rename on
+ * 19 plus the three child arrays MedicationService attaches. A rename on
  * either side breaks here, loudly, in one place — before a consumer's
  * integration does it quietly in production.
  *
@@ -25,7 +25,7 @@ final class ApiContractTest extends TestCase {
 		'id', 'codigo', 'producto', 'farmaco', 'mg', 'presentacion', 'programa',
 		'trazador', 'indicacion', 'dosificacion', 'precauciones', 'observaciones',
 		'riesgoColinergicoAm', 'fdaEmbarazo', 'ajusteRenal', 'categoryId',
-		'retired', 'updatedAt',
+		'retired', 'updatedAt', 'updatedBy',
 		// MedicationService::withChildren()/payloadOf() attach the three
 		// child lists onto toClient()'s row.
 		'ges', 'restricciones', 'abastece',

@@ -12,39 +12,11 @@ use OCA\Farmacia\Controller\PageController;
 use OCA\Farmacia\Service\MedicationService;
 use OCA\Farmacia\Service\VocabularyService;
 use OCP\AppFramework\Services\IInitialState;
-use OCP\IGroupManager;
 use OCP\IRequest;
-use OCP\IUser;
-use OCP\IUserManager;
-use OCP\IUserSession;
 use OCP\Server;
 
 /** Who edits, read from real accounts and groups, and what each one's page carries (ADR-0006). */
 final class AccessTest extends IntegrationTestCase {
-	/** @var IUser[] */
-	private array $accounts = [];
-
-	protected function tearDown(): void {
-		Server::get(IUserSession::class)->setUser(null);
-		foreach ($this->accounts as $account) {
-			$account->delete();
-		}
-		$this->accounts = [];
-		parent::tearDown();
-	}
-
-	/** Signs in a fresh account, in $group when one is named. The cargo groups stay, as on the suite. */
-	private function signIn(?string $group): void {
-		$uid = 'farmacia-access-' . bin2hex(random_bytes(6));
-		$account = Server::get(IUserManager::class)->createUser($uid, bin2hex(random_bytes(24)));
-		self::assertNotFalse($account);
-		$this->accounts[] = $account;
-		if ($group !== null) {
-			Server::get(IGroupManager::class)->createGroup($group)?->addUser($account);
-		}
-		Server::get(IUserSession::class)->setUser($account);
-	}
-
 	/** @return array<string, mixed> the page's initial state, as the signed-in account gets it */
 	private function pageState(): array {
 		$state = [];

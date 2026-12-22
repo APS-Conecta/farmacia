@@ -51,6 +51,8 @@ use OCP\AppFramework\Db\Entity;
  * @method void setRetired(bool $retired)
  * @method ?\DateTime getUpdatedAt()
  * @method void setUpdatedAt(\DateTime $updatedAt)
+ * @method ?string getUpdatedBy()
+ * @method void setUpdatedBy(?string $updatedBy)
  */
 class Medication extends Entity {
 	protected $codigo = '';
@@ -73,6 +75,8 @@ class Medication extends Entity {
 	// stored row is ever without one. Not initialised to a DateTime: a default
 	// here would be a second clock (lesson #74's shape, one door earlier).
 	protected $updatedAt = null;
+	// The account's uid; comparable() leaves it out, so no import compares it.
+	protected $updatedBy = null;
 
 	public function __construct() {
 		$this->addType('categoryId', 'integer');
@@ -89,9 +93,10 @@ class Medication extends Entity {
 	 * child lists (ges, restricciones, abastece) are attached by the service
 	 * beside this array — the entity cannot reach them (territorio's doctrine).
 	 *
+	 * @param ?string $updatedBy the display name of the account that made the last change; the uid never travels
 	 * @return array<string, mixed>
 	 */
-	public function toClient(): array {
+	public function toClient(?string $updatedBy = null): array {
 		return [
 			'id' => (int)$this->getId(),
 			'codigo' => $this->getCodigo(),
@@ -111,6 +116,7 @@ class Medication extends Entity {
 			'categoryId' => $this->getCategoryId(),
 			'retired' => (bool)$this->getRetired(),
 			'updatedAt' => $this->getUpdatedAt()?->format('Y-m-d H:i:s'),
+			'updatedBy' => $updatedBy,
 		];
 	}
 

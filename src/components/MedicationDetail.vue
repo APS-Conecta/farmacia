@@ -203,7 +203,7 @@
 		</section>
 
 		<p v-if="draft.updatedAt" class="medication-detail__hint">
-			Actualizado: {{ draft.updatedAt }}
+			{{ lastChange }}
 		</p>
 	</div>
 </template>
@@ -300,6 +300,14 @@ export default {
 			set(option) {
 				this.draft.fdaEmbarazo = option?.id ?? ''
 			},
+		},
+
+		/** The day of the last change where the person reads it (the server stamps UTC), and who made it when known. */
+		lastChange() {
+			const day = new Date(`${this.draft.updatedAt.replace(' ', 'T')}Z`)
+				.toLocaleDateString('es-CL', { day: '2-digit', month: '2-digit', year: 'numeric' })
+
+			return `Actualizado el ${day}${this.draft.updatedBy ? ` por ${this.draft.updatedBy}` : ''}`
 		},
 
 		/** The ficha, safety first: empty fields are left out, except pregnancy and renal adjustment. */

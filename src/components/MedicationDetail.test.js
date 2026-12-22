@@ -153,4 +153,16 @@ describe('MedicationDetail inside a keyed host (L2-16)', () => {
 		])
 		expect(wrapper.text()).not.toContain('Está retirado')
 	})
+
+	it.each([
+		['Ana Prueba', 'Actualizado el 22-12-2026 por Ana Prueba'],
+		[null, 'Actualizado el 22-12-2026'],
+	])('ends the ficha with the day of the last change and its person (%s)', (updatedBy, line) => {
+		process.env.TZ = 'America/Santiago'
+		// The server stamps UTC: 01:00 on the 23rd is still the 22nd in Chile.
+		const draft = draftFrom({ id: 1, updatedAt: '2026-12-23 01:00:00', updatedBy })
+		const wrapper = mount(MedicationDetail, { props: { draft, categories: [], abastece: [] } })
+
+		expect(wrapper.find('.medication-detail__hint').text()).toBe(line)
+	})
 })

@@ -8,7 +8,7 @@
  * record is edited at a time, and copying it back and forth would only add a
  * second place for the two to disagree.
  *
- * `retired` and `updatedAt` ride the draft for display only — retirement is
+ * `retired`, `updatedAt` and `updatedBy` ride the draft for display only — retirement is
  * its own guarded action (never part of a save) and the server stamps
  * updated_at itself; `key` rides it only to key the sidebar's mount (L2-16),
  * and each blank draft carries its own so one never shares a mount with the
@@ -94,6 +94,7 @@ export function blankDraft() {
 		ajusteRenal: '',
 		// Display-only: stamped by the server on every write.
 		updatedAt: null,
+		updatedBy: null,
 		// Display-only: changed only through Retirar / Restaurar, never a save.
 		retired: false,
 	}
@@ -134,6 +135,7 @@ export function draftFrom(medication) {
 		fdaEmbarazo: medication.fdaEmbarazo ?? '',
 		ajusteRenal: medication.ajusteRenal ?? '',
 		updatedAt: medication.updatedAt ?? null,
+		updatedBy: medication.updatedBy ?? null,
 		retired: Boolean(medication.retired),
 	}
 }
@@ -152,11 +154,11 @@ export function draftFrom(medication) {
  * @param draft
  */
 export function payload(draft) {
-	// id rides the URL; updatedAt is stamped by the server; retirement is its
+	// id rides the URL; updatedAt and updatedBy are stamped by the server; retirement is its
 	// own guarded action; key only mounts the sidebar. Everything else is
 	// the record's editable content.
-	// eslint-disable-next-line no-unused-vars -- the rest pattern leaves these four fields out of the payload.
-	const { id, key, updatedAt, retired, ...fields } = draft
+	// eslint-disable-next-line no-unused-vars -- the rest pattern leaves these five fields out of the payload.
+	const { id, key, updatedAt, updatedBy, retired, ...fields } = draft
 
 	return {
 		...fields,
