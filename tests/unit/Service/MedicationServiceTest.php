@@ -40,4 +40,8 @@ final class MedicationServiceTest extends TestCase {
 	public function testWhatCountsAsAGesNumber(mixed $value, bool $expected): void {
 		self::assertSame($expected, MedicationService::isGesNumber($value));
 	}
+
+	public function testTheFdaCategoriesAreReadableOutsideTheClass(): void {
+		self::assertSame(['A', 'B', 'C', 'D', 'X'], MedicationService::FDA_CATEGORIES);
+	}
 }

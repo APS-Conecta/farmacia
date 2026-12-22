@@ -66,9 +66,6 @@ class ApiController extends OCSController {
 
 	private const PERIOD = 60;
 
-	/** The FDA pregnancy categories, as MedicationService states them. */
-	private const FDA_CATEGORIES = ['A', 'B', 'C', 'D', 'X'];
-
 	public function __construct(
 		IRequest $request,
 		private MedicationService $medications,
@@ -129,7 +126,7 @@ class ApiController extends OCSController {
 		// understood carries 422 with a sentence. The sentence still ships,
 		// because a consumer debugging a query string deserves the same
 		// honesty a person gets in the sidebar.
-		if ($gestacion !== null && !in_array($gestacion, self::FDA_CATEGORIES, true)) {
+		if ($gestacion !== null && !in_array($gestacion, MedicationService::FDA_CATEGORIES, true)) {
 			return new DataResponse(['message' => 'La categoría FDA debe ser A, B, C, D o X.'], Http::STATUS_BAD_REQUEST);
 		}
 		// The one flag rule the writes read (MedicationService::flag): a yes

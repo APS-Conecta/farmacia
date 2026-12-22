@@ -19,7 +19,8 @@ use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\DB\Exception as DbException;
 
 class MedicationService {
-	private const FDA_CATEGORIES = ['A', 'B', 'C', 'D', 'X'];
+	/** The Categoría FDA values; empty, no data, is not one of them. */
+	public const FDA_CATEGORIES = ['A', 'B', 'C', 'D', 'X'];
 
 	/**
 	 * The most distinct values one multi-value list keeps, whichever side
