@@ -86,13 +86,12 @@ afterEach(() => {
 })
 
 function rowNames() {
-	return wrapper.findAll('.list-item-content__name').map((name) => name.text())
+	return wrapper.findAll('.medication-list__title').map((name) => name.text())
 }
 
 async function select(producto) {
-	const row = wrapper.findAll('.list-item__anchor')
-		.find((anchor) => anchor.find('.list-item-content__name').text() === producto)
-	await row.trigger('click')
+	const name = wrapper.findAll('.medication-list__title').find((candidate) => candidate.text() === producto)
+	await name.trigger('click')
 }
 
 function button(text) {
@@ -1416,5 +1415,140 @@ describe('App, for a person who does not edit', () => {
 
 		expect(wrapper.text()).toContain('Todavía no hay medicamentos')
 		expect(wrapper.text()).not.toContain('agrega')
+	})
+})
+
+describe('the Medicamentos table (#194)', () => {
+	const FULL = {
+		id: 7,
+		codigo: 'F-007',
+		producto: 'Marca',
+		farmaco: 'Sertralina',
+		mg: '50 mg',
+		presentacion: 'Comprimido',
+		categoryId: 1,
+		indicacion: 'Depresión',
+		dosificacion: '1 al día',
+		restricciones: ['Solo con receta'],
+		fdaEmbarazo: 'X',
+		ajusteRenal: 'Reducir dosis',
+		ges: [34, 85],
+		abastece: [1],
+		observaciones: 'Comprar en CESFAM',
+		riesgoColinergicoAm: true,
+		trazador: true,
+		retired: false,
+	}
+	const EMPTY = { id: 8, codigo: 'F-008', producto: 'Aerocámara', categoryId: 1, fdaEmbarazo: null, ges: [], abastece: [], restricciones: [], retired: false }
+	const medications = STATE.medications
+	const width = window.innerWidth
+
+	function show(viewport = width) {
+		wrapper.unmount()
+		window.innerWidth = viewport
+		STATE.medications = [EMPTY, FULL]
+		wrapper = mount(App)
+	}
+
+	afterEach(() => {
+		STATE.medications = medications
+		window.innerWidth = width
+	})
+
+	const cells = (row) => wrapper.findAll('tbody tr')[row].findAll('td').map((cell) => cell.text())
+	const headers = () => wrapper.findAll('thead th')
+	const sortBy = (title) => headers().find((th) => th.text().startsWith(title)).find('button').trigger('click')
+	const sorted = () => headers().filter((th) => th.attributes('aria-sort'))
+		.map((th) => `${th.text().replace(/[↑↓]/g, '').trim()} ${th.attributes('aria-sort')}`)
+
+	it('shows every field without opening the Medicamento, in one table ordered by name', () => {
+		show()
+
+		expect(headers().map((th) => th.text().replace('↑', '').trim()))
+			.toEqual(['Medicamento', 'Indicación y dosis', 'Embarazo', 'Ajuste renal', 'GES', 'Abastece', 'Comentarios'])
+		expect(rowNames()).toEqual(['Aerocámara', 'Sertralina 50 mg'])
+		const [name, use, pregnancy, renal, ges, channels, comments] = cells(1)
+		for (const text of ['Comprimido · F-007', 'Riesgo colinérgico', 'Trazador']) {
+			expect(name).toContain(text)
+		}
+		for (const text of ['Depresión', '1 al día', 'Solo con receta']) {
+			expect(use).toContain(text)
+		}
+		expect([pregnancy, renal, ges, channels, comments]).toEqual(['Categoría X', 'Reducir dosis', '34, 85', 'CESFAM', 'Comprar en CESFAM'])
+		expect(cells(0).slice(2, 4)).toEqual(['Sin dato', 'Sin dato'])
+		expect(wrapper.findAll('tbody tr')[0].findAll('td')[1].element.children.length).toBe(0)
+		expect(cells(0)[0]).not.toContain('Trazador')
+		expect(cells(0)[0]).not.toContain('Riesgo colinérgico')
+	})
+
+	it('sorts by Medicamento, Embarazo and GES from their titles, and says which to a screen reader', async () => {
+		show()
+		expect(sorted()).toEqual(['Medicamento ascending'])
+
+		await sortBy('Medicamento')
+		expect(sorted()).toEqual(['Medicamento descending'])
+		expect(rowNames()).toEqual(['Sertralina 50 mg', 'Aerocámara'])
+
+		await sortBy('Embarazo')
+		expect(sorted()).toEqual(['Embarazo ascending'])
+		expect(rowNames()).toEqual(['Sertralina 50 mg', 'Aerocámara'])
+
+		await sortBy('GES')
+		expect(sorted()).toEqual(['GES ascending'])
+		expect(headers().filter((th) => th.find('button').exists())).toHaveLength(3)
+	})
+
+	it('shows the same as cards from «Tarjetas», and back with «Tabla»', async () => {
+		show()
+		const table = () => wrapper.find('table')
+		const fields = cells(1)
+
+		await click('Tarjetas')
+		expect(table().classes()).toContain('medication-list__table--cards')
+		expect(button('Tarjetas').attributes('aria-pressed')).toBe('true')
+		expect(cells(1)).toEqual(fields)
+
+		await click('Tabla')
+		expect(table().classes()).not.toContain('medication-list__table--cards')
+	})
+
+	it.each([[390, true], [600, true], [601, false]])('a %ipx screen shows cards: %s', (viewport, cards) => {
+		show(viewport)
+
+		expect(wrapper.find('table').classes().includes('medication-list__table--cards')).toBe(cards)
+		expect(button('Tarjetas') === undefined).toBe(cards)
+	})
+
+	it('follows a screen that turns into a phone', async () => {
+		show(601)
+		window.innerWidth = 390
+		window.dispatchEvent(new window.Event('resize'))
+		await nextTick()
+
+		expect(wrapper.find('table').classes()).toContain('medication-list__table--cards')
+	})
+
+	it('marks X apart from D, leaves the other categories unmarked, and tags a retired row', async () => {
+		show()
+		const tag = () => wrapper.findAll('tbody tr')[1].findAll('td')[2].find('.medication-list__tag').classes()
+		expect(tag()).toContain('medication-list__tag--error')
+
+		for (const [fdaEmbarazo, classes] of [['D', ['medication-list__tag', 'medication-list__tag--warning']], ['C', ['medication-list__tag']]]) {
+			STATE.medications = [EMPTY, { ...FULL, fdaEmbarazo }]
+			wrapper.unmount()
+			wrapper = mount(App)
+			expect(tag()).toEqual(classes)
+		}
+
+		expect(wrapper.text()).not.toContain('Retirado')
+		await click('Ver retirados')
+		expect(cells(0)[0]).toContain('Retirado')
+	})
+
+	it('opens the panel from a press anywhere on the row', async () => {
+		show()
+		await wrapper.findAll('tbody tr')[1].findAll('td')[2].trigger('click')
+
+		expect(sidebarName()).toBe('Marca')
 	})
 })

@@ -26,9 +26,8 @@ export const FDA_OPTIONS = ['A', 'B', 'C', 'D', 'X']
 /**
  * One saved payload, into the set it belongs in and out of the other
  * (L2-17 — App.vue's mergeMedication body, moved verbatim): a record that
- * changed `retired` by definition crossed sets; a new one unshifts,
- * because the list reads newest-first and a record that saved into
- * invisibility would read as data loss.
+ * changed `retired` by definition crossed sets; a new one unshifts
+ * (the list sorts what it shows itself).
  *
  * @param {{medications: Array, retired: Array}} sets the two lists, as
  *        App.vue holds them

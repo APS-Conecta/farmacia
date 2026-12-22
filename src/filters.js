@@ -103,6 +103,49 @@ export function listFor({ medications, retiredMedications, showRetired, filter, 
 }
 
 /**
+ * The name a row reads: active ingredient and concentración, or the product when there is no active ingredient.
+ *
+ * @param medication
+ * @param medication.farmaco
+ * @param medication.mg
+ * @param medication.producto
+ */
+export function medicationName({ farmaco, mg, producto }) {
+	return farmaco ? [farmaco, mg].filter(Boolean).join(' ') : producto
+}
+
+// Worst first; its place in this string is what the Embarazo column sorts by.
+const FDA_WORST_FIRST = 'XDCBA'
+
+/** What each sortable column compares. An empty string means no data. */
+const SORT_VALUES = {
+	name: medicationName,
+	fda: (m) => m.fdaEmbarazo ? String(FDA_WORST_FIRST.indexOf(m.fdaEmbarazo)) : '',
+	ges: (m) => m.ges?.length ? String(Math.min(...m.ges)) : '',
+}
+
+/**
+ * A sorted copy of the list. Rows without data go last in both directions, and ties read by name.
+ *
+ * @param medications
+ * @param sort
+ * @param sort.key a key of SORT_VALUES
+ * @param sort.direction 1 ascending, -1 descending
+ */
+export function sortMedications(medications, { key, direction }) {
+	const compare = (a, b) => a.localeCompare(b, 'es', { numeric: true })
+
+	return [...medications].sort((a, b) => {
+		const x = SORT_VALUES[key](a)
+		const y = SORT_VALUES[key](b)
+		if (!x !== !y) {
+			return x ? -1 : 1
+		}
+		return compare(x, y) * direction || compare(medicationName(a), medicationName(b))
+	})
+}
+
+/**
  * A Map of category id → category object, for O(1) label lookup.
  *
  * @param categories

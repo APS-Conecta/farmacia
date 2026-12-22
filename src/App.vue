@@ -20,8 +20,7 @@
 						@click="openLens(lens.id)" />
 				</NcAppNavigationList>
 
-				<!-- The affordances, in the navigation footer because the list column
-			     (MedicationList) is another slice's file and already locked. The
+				<!-- The affordances, in the navigation footer. The
 			     planilla import leads: it is the bulk path (S4's own words); a
 			     medication the planilla lacks is typed by hand; the two
 			     vocabularies are the words every other screen reads. -->
@@ -57,6 +56,7 @@
 					:medications="medications"
 					:retiredMedications="retired"
 					:categories="categories"
+					:abastece="abastece"
 					:filter="filter"
 					:showRetired="showRetired"
 					:canEdit="canEdit"

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { emptyFilter, filterMedications, fold, indexCategories, lensPredicate, listFor, matches } from '../src/filters.js'
+import { emptyFilter, filterMedications, fold, indexCategories, lensPredicate, listFor, matches, medicationName, sortMedications } from '../src/filters.js'
 
 const CATEGORIES = [
 	{ id: 1, slug: 'analgesicos', label: 'Analgésicos' },
@@ -126,5 +126,46 @@ describe('listFor', () => {
 			categoriesById: byId,
 		})
 		expect(result).toHaveLength(0)
+	})
+})
+
+describe('medicationName', () => {
+	it('reads the active ingredient and concentración, and the product without an active ingredient', () => {
+		expect(medicationName({ producto: 'Panadol', farmaco: 'Paracetamol', mg: '500 mg' })).toBe('Paracetamol 500 mg')
+		expect(medicationName({ producto: 'Panadol', farmaco: 'Paracetamol', mg: null })).toBe('Paracetamol')
+		expect(medicationName({ producto: 'Aerocámara', farmaco: null, mg: '' })).toBe('Aerocámara')
+	})
+})
+
+describe('sortMedications', () => {
+	const rows = [
+		{ producto: 'Zinc', fdaEmbarazo: 'A', ges: [] },
+		{ producto: 'Árnica', fdaEmbarazo: null, ges: [21, 7] },
+		{ producto: 'Bupropión', fdaEmbarazo: 'X', ges: [80] },
+		{ producto: 'Amoxicilina', fdaEmbarazo: 'B', ges: [] },
+		{ producto: 'Diazepam', fdaEmbarazo: 'D', ges: [] },
+		{ producto: 'Clorfenamina', fdaEmbarazo: 'C', ges: [] },
+	]
+	const sorted = (key, direction) => sortMedications(rows, { key, direction }).map((m) => m.producto)
+
+	it('orders names as Spanish does, both ways', () => {
+		const names = ['Amoxicilina', 'Árnica', 'Bupropión', 'Clorfenamina', 'Diazepam', 'Zinc']
+		expect(sorted('name', 1)).toEqual(names)
+		expect(sorted('name', -1)).toEqual([...names].reverse())
+	})
+
+	it('orders pregnancy worst first, and no data last in both directions', () => {
+		expect(sorted('fda', 1)).toEqual(['Bupropión', 'Diazepam', 'Clorfenamina', 'Amoxicilina', 'Zinc', 'Árnica'])
+		expect(sorted('fda', -1)).toEqual(['Zinc', 'Amoxicilina', 'Clorfenamina', 'Diazepam', 'Bupropión', 'Árnica'])
+	})
+
+	it('orders by the lowest GES number, the ones without GES last and by name', () => {
+		expect(sorted('ges', 1)).toEqual(['Árnica', 'Bupropión', 'Amoxicilina', 'Clorfenamina', 'Diazepam', 'Zinc'])
+		expect(sorted('ges', -1)).toEqual(['Bupropión', 'Árnica', 'Amoxicilina', 'Clorfenamina', 'Diazepam', 'Zinc'])
+	})
+
+	it('leaves the list it was given as it was', () => {
+		sortMedications(rows, { key: 'name', direction: 1 })
+		expect(rows[0].producto).toBe('Zinc')
 	})
 })
