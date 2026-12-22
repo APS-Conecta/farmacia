@@ -133,9 +133,8 @@ class ImportController extends Controller {
 	}
 
 	/**
-	 * Take an applied batch back out — territorio's own route name, for
-	 * its own reason there: the safety net is that the undo is recorded and
-	 * honest, not that fewer people may reach it.
+	 * Take an applied batch back out — territorio's own route name. The undo
+	 * is recorded.
 	 */
 	#[NoAdminRequired]
 	public function revert(int $id): JSONResponse {

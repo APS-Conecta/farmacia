@@ -36,3 +36,6 @@ _Avoid_: familia, clase ATC (it is not the ATC classification).
 the CSV is a projection.
 
 **Lote**: a reviewable and revertible import run, with its author and time.
+
+**Editor**: an account that changes and exports the arsenal: a member of `role-jefe-farmacia` or
+`role-quimico-farmaceutico`, or a Nextcloud administrator. Everyone else reads (ADR-0006).

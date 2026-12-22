@@ -43,10 +43,14 @@ occ() { docker exec -u www-data "$CONTAINER" php occ "$@"; }
 # The credential arrives on STDIN, as a curl config file, so it is never a
 # command-line argument or the environment — both are readable from /proc
 # for the length of the run (epi's lesson, kept word for word).
-web() {
-	printf 'user = "%s:%s"\n' "$USER_ID" "$TOKEN" \
+# $1 account, $2 its secret (shell function parameters), then curl's arguments.
+curl_as() {
+	local account="$1" secret="$2"
+	shift 2
+	printf 'user = "%s:%s"\n' "$account" "$secret" \
 		| docker exec -i -u www-data "$CONTAINER" curl -sS --max-time 30 -K - "$@" 2>/dev/null
 }
+web() { curl_as "$USER_ID" "$TOKEN" "$@"; }
 
 failures=0
 pass() { printf '  ok    %s\n' "$1"; }
@@ -200,10 +204,7 @@ READER="farmacia-smoke-reader-$$"
 OC_PASS="Smoke-$(head -c 18 /dev/urandom | od -An -tx1 | tr -d ' \n')"
 export OC_PASS
 docker exec -e OC_PASS -u www-data "$CONTAINER" php occ user:add --password-from-env "$READER" >/dev/null 2>&1
-as_reader() {
-	printf 'user = "%s:%s"\n' "$READER" "$OC_PASS" \
-		| docker exec -i -u www-data "$CONTAINER" curl -sS --max-time 30 -K - "$@" 2>/dev/null
-}
+as_reader() { curl_as "$READER" "$OC_PASS" "$@"; }
 expect "$(as_reader -H "$OCSH" -o /dev/null -w '%{http_code}' "$OCS?format=json")" '200' \
 	"an account in no group reads the list" \
 	"an account in no group cannot read the list"

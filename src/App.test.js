@@ -168,9 +168,9 @@ function controlName(control) {
 	return control.element.id || `${control.element.tagName.toLowerCase()}[${control.element.type}]`
 }
 
-/** The #98 lock itself: while a write flies, no control of the form is editable. */
-function expectEveryControlLocked() {
-	expect(editableControls()).toHaveLength(18)
+/** Every one of the form's `count` controls is locked: a write flies (#98), or a reader looks. */
+function expectEveryControlLocked(count = 18) {
+	expect(editableControls()).toHaveLength(count)
 	for (const control of editableControls()) {
 		expect(control.element.matches(':disabled'), `${controlName(control)} stayed editable`).toBe(true)
 	}
@@ -1385,9 +1385,10 @@ describe('App, for a person who does not edit', () => {
 			expect(button(text)).toBeUndefined()
 		}
 		const sections = wrapper.findAll('form fieldset')
+		expect(sections).toHaveLength(5)
 		expect(sections.slice(0, 4).every((section) => section.element.disabled)).toBe(true)
 		// NcSelect and the checkboxes keep their own lock, outside the fieldsets'.
-		expect(editableControls().filter((control) => !control.element.matches(':disabled'))).toEqual([])
+		expectEveryControlLocked(16)
 	})
 
 	it('ignores a kept retired view', () => {
