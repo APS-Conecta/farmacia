@@ -9,7 +9,7 @@ namespace OCA\Farmacia\Db;
 use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\IDBConnection;
 
-/** @template-extends QBMapper<MedicationAbastece> */
+/** @template-extends MedicationChildMapper<MedicationAbastece, int> */
 class MedicationAbasteceMapper extends MedicationChildMapper {
 	protected const VALUE_COLUMN = 'channel_id';
 

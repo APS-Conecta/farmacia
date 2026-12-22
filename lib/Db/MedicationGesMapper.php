@@ -8,7 +8,7 @@ namespace OCA\Farmacia\Db;
 
 use OCP\IDBConnection;
 
-/** @template-extends QBMapper<MedicationGes> */
+/** @template-extends MedicationChildMapper<MedicationGes, int> */
 class MedicationGesMapper extends MedicationChildMapper {
 	protected const VALUE_COLUMN = 'number';
 

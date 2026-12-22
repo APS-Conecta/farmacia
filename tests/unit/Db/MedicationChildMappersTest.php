@@ -112,6 +112,20 @@ class MedicationChildMappersTest extends TestCase {
 	}
 
 	/** @dataProvider mapperProvider */
+	public function testFindAllForAMedicationWithNoRowsIsEmptyInOneQuery(string $class): void {
+		$qb = $this->recordingQueryBuilder();
+		$qb->method('executeQuery')->willReturnCallback(function () {
+			$this->executed[] = $this->bound;
+			$result = $this->createMock(IResult::class);
+			$result->method('fetch')->willReturn(false);
+			return $result;
+		});
+
+		self::assertSame([], (new $class($this->dbReturning($qb)))->findAllFor(42));
+		self::assertCount(1, $this->executed);
+	}
+
+	/** @dataProvider mapperProvider */
 	public function testReplaceForDeletesTheMedicationsRowsThenInsertsEachValue(string $class, string $column, string $cast): void {
 		$qb = $this->recordingQueryBuilder();
 

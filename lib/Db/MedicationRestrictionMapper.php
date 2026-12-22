@@ -8,7 +8,7 @@ namespace OCA\Farmacia\Db;
 
 use OCP\IDBConnection;
 
-/** @template-extends QBMapper<MedicationRestriction> */
+/** @template-extends MedicationChildMapper<MedicationRestriction, string> */
 class MedicationRestrictionMapper extends MedicationChildMapper {
 	protected const VALUE_COLUMN = 'restriction';
 
