@@ -15,7 +15,7 @@ use Psr\Log\LoggerInterface;
 /**
  * Writes the one HIPAA_AUDIT line an audited action leaves in nextcloud.log
  * (ADR-0005): the actor, the remote IP and the UTC time are read here, so a
- * controller only says which action happened to which Medicamento or lote.
+ * controller only says which action happened to which Medicamento or Lote.
  */
 class AuditLog {
 	public function __construct(
@@ -26,11 +26,7 @@ class AuditLog {
 	}
 
 	public function medication(string $action, ?int $id, ?string $codigo): void {
-		$this->write($action, sprintf(
-			'medication_id=%s codigo=%s',
-			$id !== null ? (string)$id : 'unknown',
-			$codigo ?? 'none',
-		));
+		$this->write($action, 'medication_id=' . ($id ?? 'unknown') . ' codigo=' . ($codigo ?? 'none'));
 	}
 
 	public function batch(string $action, int $batchId): void {

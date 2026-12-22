@@ -160,6 +160,7 @@ final class ImportControllerTest extends TestCase {
 
 	public function testARefusedApplyIsUnprocessableWithItsSentence(): void {
 		$request = $this->createStub(IRequest::class);
+		$this->audit->expects(self::never())->method('batch');
 		$this->apply->method('apply')->willThrowException(new InvalidImportException('2 fila(s) esperan una decisión de vocabulario antes de aplicar.'));
 
 		$response = (new ImportController($request, $this->import, $this->apply, $this->session, $this->audit))->apply(11);

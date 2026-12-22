@@ -23,7 +23,7 @@ changed what, and when, needs an answer outside the record.
 - The line carries the action, the actor's uid, the `medication_id` and código (or the
   `batch_id`), the remote IP and the UTC time.
 - `AuditLog` owns the line: the actor, the remote IP, the UTC time, the level and the context.
-  A controller only says which action happened to which Medicamento or lote.
+  A controller only says which action happened to which Medicamento or Lote.
 - `AuditLog` is a required constructor dependency of each audited controller: the container
   supplies it, or the controller is not built. The logger is `AuditLog`'s dependency.
 

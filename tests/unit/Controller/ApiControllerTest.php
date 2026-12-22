@@ -255,6 +255,8 @@ final class ApiControllerTest extends TestCase {
 		$this->medications->method('update')
 			->willThrowException(new InvalidMedicationException('El registro está retirado. Restáuralo antes de editarlo.'));
 
+		$this->audit->expects(self::never())->method('medication');
+
 		$refused = $this->controller->update(3);
 
 		self::assertSame(Http::STATUS_UNPROCESSABLE_ENTITY, $refused->getStatus());
