@@ -6,6 +6,7 @@ declare(strict_types=1);
 
 namespace OCA\Farmacia\Controller;
 
+use OCA\Farmacia\Access\Access;
 use OCA\Farmacia\AppInfo\Application;
 use OCA\Farmacia\Service\MedicationService;
 use OCA\Farmacia\Service\VocabularyService;
@@ -23,6 +24,7 @@ class PageController extends Controller {
 		private IInitialState $initialState,
 		private MedicationService $medications,
 		private VocabularyService $vocabulary,
+		private Access $access,
 	) {
 		parent::__construct(Application::APP_ID, $request);
 	}
@@ -36,8 +38,11 @@ class PageController extends Controller {
 		// retired list are different datasets, and the retired list needs its
 		// own source — listAll() returns only live rows (findAll's retired=false
 		// guard), so filtering that for retired always yields [].
+		$edits = $this->access->edits();
+		$this->initialState->provideInitialState('edits', $edits);
 		$this->initialState->provideInitialState('medications', $this->medications->listAll());
-		$this->initialState->provideInitialState('retired', $this->medications->listRetired());
+		// The retired list is for editors (ADR-0006): a reader's page never carries it.
+		$this->initialState->provideInitialState('retired', $edits ? $this->medications->listRetired() : []);
 		$this->initialState->provideInitialState('categories', $this->vocabulary->categories());
 		$this->initialState->provideInitialState('abastece', $this->vocabulary->abastece());
 

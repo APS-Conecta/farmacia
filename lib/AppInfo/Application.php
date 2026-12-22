@@ -6,6 +6,7 @@ declare(strict_types=1);
 
 namespace OCA\Farmacia\AppInfo;
 
+use OCA\Farmacia\Access\EditorsOnly;
 use OCP\AppFramework\App;
 use OCP\AppFramework\Bootstrap\IBootContext;
 use OCP\AppFramework\Bootstrap\IBootstrap;
@@ -19,6 +20,8 @@ class Application extends App implements IBootstrap {
 	}
 
 	public function register(IRegistrationContext $context): void {
+		$context->registerMiddleware(EditorsOnly::class);
+
 		// Everything in this app is autowired, plus one autoload rule: aps-common
 		// ships as the committed vendor/aps/common/src subtree (D1 — release
 		// tarballs are `git archive` of the tracked tree, and vendor/autoload.php

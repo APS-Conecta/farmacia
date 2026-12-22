@@ -21,9 +21,9 @@ use Throwable;
 
 /**
  * The two vocabularies the app draws its filters and pickers from: the
- * therapeutic categories and the ABASTECE supply channels. Editable by the
- * whole team, like every other write in the app — the safety net is the
- * in-use guard, not permissions.
+ * therapeutic categories and the ABASTECE supply channels. Only editors reach
+ * the write methods over the web (Access\EditorsOnly, ADR-0006); removing a
+ * word in use is refused.
  *
  * Every write method answers with the whole served list, on territorio's
  * rationale: a single row would make the client splice it in — a second

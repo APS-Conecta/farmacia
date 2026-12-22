@@ -18,10 +18,8 @@ use OCP\IRequest;
  * Editing the therapeutic categories — one of the two vocabularies
  * VocabularyService owns.
  *
- * #[NoAdminRequired] for territorio's reason, still true here: the
- * vocabulary is the clinic's own words, and whoever keeps the vademécum is
- * who notices a name is wrong. The safety net is the in-use guard, not
- * permissions.
+ * #[NoAdminRequired] because the people who edit are not Nextcloud
+ * administrators: Access\EditorsOnly decides who passes (ADR-0006).
  *
  * Thin over VocabularyService, like MedicationController over
  * MedicationService: the judgements live in the service, and the one

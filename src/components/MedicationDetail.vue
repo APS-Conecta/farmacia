@@ -15,7 +15,7 @@
 			Guardar that always ends in the 422 saying so is worse than no
 			Guardar. Restaurar lives in the NcNoteCard above this component.
 		-->
-		<div v-if="!retired" class="medication-detail__actions">
+		<div v-if="!retired && !readonly" class="medication-detail__actions">
 			<NcButton variant="primary" :disabled="writing" type="submit">
 				{{ saving ? 'Guardando…' : 'Guardar' }}
 			</NcButton>
@@ -51,11 +51,11 @@
 		</NcNoteCard>
 
 		<!--
-			The write lock (#98) sits on each section. NcSelect and
+			The lock (#98, and a reader's) sits on each section. NcSelect and
 			NcCheckboxRadioSwitch keep their own: a disabled fieldset stops
 			neither a select's mousedown nor a click on a checkbox's text.
 		-->
-		<fieldset class="medication-detail__section" :disabled="writing">
+		<fieldset class="medication-detail__section" :disabled="locked">
 			<legend>Identidad</legend>
 
 			<NcTextField
@@ -89,11 +89,11 @@
 				inputLabel="Categoría terapéutica"
 				:options="categories"
 				:clearable="false"
-				:disabled="writing"
+				:disabled="locked"
 				label="label" />
 		</fieldset>
 
-		<fieldset class="medication-detail__section" :disabled="writing">
+		<fieldset class="medication-detail__section" :disabled="locked">
 			<legend>Cobertura</legend>
 
 			<NcSelect
@@ -102,7 +102,7 @@
 				inputLabel="Abastece"
 				:options="abastece"
 				multiple
-				:disabled="writing"
+				:disabled="locked"
 				label="label" />
 
 			<NcTextField
@@ -117,7 +117,7 @@
 		     mount tests). -->
 			<NcCheckboxRadioSwitch
 				:modelValue="draft.trazador"
-				:disabled="writing"
+				:disabled="locked"
 				@update:modelValue="draft.trazador = $event">
 				Trazador (uso monitorio / epidemiológico)
 			</NcCheckboxRadioSwitch>
@@ -135,13 +135,14 @@
 				<div v-for="(ges, index) in draft.ges" :key="index" class="medication-detail__row">
 					<span>{{ ges }}</span>
 					<NcButton
+						v-if="!readonly"
 						variant="tertiary"
 						:aria-label="`Quitar el GES ${ges}`"
 						@click="draft.ges.splice(index, 1)">
 						Quitar
 					</NcButton>
 				</div>
-				<div class="medication-detail__adder">
+				<div v-if="!readonly" class="medication-detail__adder">
 					<NcTextField
 						v-model="newGes"
 						label="Agregar número GES"
@@ -163,13 +164,14 @@
 				<div v-for="(restriction, index) in draft.restricciones" :key="index" class="medication-detail__row">
 					<span>{{ restriction }}</span>
 					<NcButton
+						v-if="!readonly"
 						variant="tertiary"
 						:aria-label="`Quitar «${restriction}»`"
 						@click="draft.restricciones.splice(index, 1)">
 						Quitar
 					</NcButton>
 				</div>
-				<div class="medication-detail__adder">
+				<div v-if="!readonly" class="medication-detail__adder">
 					<NcTextField
 						v-model="newRestriction"
 						label="Agregar restricción"
@@ -184,7 +186,7 @@
 			</div>
 		</fieldset>
 
-		<fieldset class="medication-detail__section" :disabled="writing">
+		<fieldset class="medication-detail__section" :disabled="locked">
 			<legend>Clínica</legend>
 
 			<NcTextArea
@@ -205,12 +207,12 @@
 				label="Observaciones" />
 		</fieldset>
 
-		<fieldset class="medication-detail__section" :disabled="writing">
+		<fieldset class="medication-detail__section" :disabled="locked">
 			<legend>Seguridad</legend>
 
 			<NcCheckboxRadioSwitch
 				:modelValue="draft.riesgoColinergicoAm"
-				:disabled="writing"
+				:disabled="locked"
 				@update:modelValue="draft.riesgoColinergicoAm = $event">
 				Riesgo colinérgico en adulto mayor
 			</NcCheckboxRadioSwitch>
@@ -222,7 +224,7 @@
 				v-model="fda"
 				class="medication-detail__field"
 				inputLabel="Categoría FDA en embarazo"
-				:disabled="writing"
+				:disabled="locked"
 				:options="FDA_OPTIONS" />
 			<p class="medication-detail__hint">
 				Vacío = sin dato (no lo mismo que segura).
@@ -277,6 +279,8 @@ export default {
 		categories: { type: Array, required: true },
 		abastece: { type: Array, required: true },
 		retired: { type: Boolean, default: false },
+		// The account does not edit: the record opens to be read.
+		readonly: { type: Boolean, default: false },
 		// Any Medicamento write in flight, whichever of Guardar, Retirar and
 		// Restaurar it is: Guardar and the armed Retirar wait for it, and every
 		// editable control of the form is disabled for it — the answer rebuilds
@@ -303,6 +307,11 @@ export default {
 	},
 
 	computed: {
+		/** No control takes input: a write is in flight, or the account only reads. */
+		locked() {
+			return this.writing || this.readonly
+		},
+
 		/** {id, label} object for the selected category; null when none. */
 		category: {
 			get() {

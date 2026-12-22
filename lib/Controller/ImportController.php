@@ -21,10 +21,9 @@ use Psr\Log\LoggerInterface;
 /**
  * The browser's door to the staged import.
  *
- * #[NoAdminRequired] for the same reason every other write here carries
- * it: whoever keeps the vademécum is who imports the planilla, and the
- * safety net is the staged review — nothing lands in the medication tables
- * until the batch is applied from it — not permissions.
+ * #[NoAdminRequired] because the people who edit are not Nextcloud
+ * administrators: Access\EditorsOnly decides who passes (ADR-0006). Nothing
+ * lands in the medication tables until the batch is applied from its review.
  *
  * The occ command runs through the same ImportService, so the two doors
  * cannot drift (territorio's doctrine).
@@ -134,9 +133,8 @@ class ImportController extends Controller {
 	}
 
 	/**
-	 * Take an applied batch back out — territorio's own route name, for
-	 * its own reason there: the safety net is that the undo is recorded and
-	 * honest, not that fewer people may reach it.
+	 * Take an applied batch back out — territorio's own route name. The undo
+	 * is recorded.
 	 */
 	#[NoAdminRequired]
 	public function revert(int $id): JSONResponse {

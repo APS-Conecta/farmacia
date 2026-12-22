@@ -131,11 +131,11 @@ class MetadataTest extends TestCase {
 		}
 	}
 
-	public function testEveryControllerActionIsOpenToEveryUser(): void {
-		// The Requirements say "#[NoAdminRequired] everywhere"; this is the
-		// gate that keeps it said. New controllers join the scan for free —
-		// a future action without the attribute becomes admin-only silently,
-		// which is the whole app's premise breaking invisibly.
+	public function testEveryControllerActionCarriesNoAdminRequired(): void {
+		// #[NoAdminRequired] is on every action because editors are not
+		// Nextcloud administrators; Access\EditorsOnly decides who passes
+		// (ADR-0006). New controllers join the scan for free — an action
+		// without the attribute becomes admin-only silently.
 		$files = glob(self::APP_DIR . '/lib/Controller/*.php') ?: [];
 		self::assertNotEmpty($files, 'lib/Controller must contain controllers');
 		foreach ($files as $file) {
@@ -147,7 +147,7 @@ class MetadataTest extends TestCase {
 				self::assertCount(
 					1,
 					$method->getAttributes(\OCP\AppFramework\Http\Attribute\NoAdminRequired::class),
-					"{$class}::{$method->getName()} must be #[NoAdminRequired]: every user who can open the app may use it",
+					"{$class}::{$method->getName()} must be #[NoAdminRequired]: editors are not Nextcloud administrators, and Access\\EditorsOnly decides who passes (ADR-0006)",
 				);
 			}
 		}

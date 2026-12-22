@@ -13,8 +13,8 @@ return [
 	'routes' => [
 		['name' => 'page#index', 'url' => '/', 'verb' => 'GET'],
 
-		// Every user who can open the app may edit the vademécum; the safety
-		// net is retirement, not permissions.
+		// Every route here but page#index is for editors only, and so are the
+		// OCS writes: Access\EditorsOnly, ADR-0006.
 		['name' => 'medication#create', 'url' => '/medications', 'verb' => 'POST'],
 		['name' => 'medication#update', 'url' => '/medications/{id}', 'verb' => 'PUT',
 			'requirements' => ['id' => '\d+']],
@@ -28,9 +28,8 @@ return [
 			'requirements' => ['id' => '\d+']],
 
 		// The vocabulary is the clinic's own data the moment the seed lands
-		// (EnsureSeedData's words): both lists are editable by the whole team,
-		// for the same reason every other write here is — the safety net is
-		// the in-use guard, not permissions. Addressed by slug because the
+		// (EnsureSeedData's words), and removing a word in use is refused.
+		// Addressed by slug because the
 		// slug survives a rename; no `?force` anywhere, because removal is
 		// refused while anything still references the word (territorio#ADR-0016's
 		// shape) and there is nothing for a caller to choose.
@@ -41,11 +40,9 @@ return [
 		['name' => 'abastece#update', 'url' => '/abastece/{slug}', 'verb' => 'PUT'],
 		['name' => 'abastece#destroy', 'url' => '/abastece/{slug}', 'verb' => 'DELETE'],
 
-		// Importing is open to every user, like every other change: the safety
-		// net is the staged review — nothing lands in the medication tables
-		// until the batch is applied from that review — not permissions. The
-		// occ command runs through the same service, so the two doors cannot
-		// drift.
+		// Nothing lands in the medication tables until the batch is applied
+		// from its review. The occ command runs through the same service, so
+		// the two doors cannot drift.
 		//
 		// batches is declared before review on purpose: 'batches' would bind
 		// to {id} and the review would answer for a batch called «batches».
