@@ -63,30 +63,32 @@
 					@update:query="filter.query = $event"
 					@update:showRetired="showRetired = $event"
 					@select="openDraft" />
+
+				<NcNoteCard v-if="retiredNotice" class="farmacia__notice" type="success">
+					{{ retiredNotice.name }} se retiró.
+					<NcButton variant="secondary" :disabled="writeInFlight" @click="undoRetire">
+						Deshacer
+					</NcButton>
+					<NcButton variant="tertiary" :disabled="writeInFlight" @click="closeNotice">
+						Cerrar
+					</NcButton>
+					<p v-if="draft === null && error">
+						{{ error }}
+					</p>
+				</NcNoteCard>
 			</NcAppContent>
 
-			<!-- The sectioned sidebar card (the checkpoint's mockup #2): one record,
-		     five sections, Guardar a real submit. Keyed by draft.key (L2-16):
-		     the sidebar REMOUNTS per record, so a confirm armed on one record
-		     can never cross into the next; each blank draft keys itself apart,
-		     so an abandoned one's typed adder text never crosses either (#76).
-		     Retirar and Restaurar keep the id, so they patch the mounted form in
-		     place — the retired watcher's disarm (#46). -->
+			<!-- One record: the read-only ficha, or the form that adds and edits.
+		     Keyed by draft.key (L2-16): the sidebar REMOUNTS per record, so a
+		     confirm armed on one record can never cross into the next; each
+		     blank draft keys itself apart (#76). Editar and Restaurar keep the
+		     id, so they patch the mounted panel in place (#46). -->
 			<NcAppSidebar
 				v-if="draft !== null"
 				:key="draft.key"
-				:name="draft.id === null ? 'Nuevo medicamento' : draft.producto || 'Sin nombre'"
+				:name="panelName"
+				:subname="draft.id !== null && draft.farmaco ? draft.producto : ''"
 				@close="closeDraft">
-				<!-- The recovery surface: a retired record opens read-only (the form
-			     hides its actions), and Restaurar is the one thing to do with it.
-			     Territory's NcNoteCard shape. -->
-				<NcNoteCard v-if="selectedIsRetired" type="warning">
-					Este registro está retirado: no aparece en el arsenal.
-					<NcButton variant="primary" :disabled="writeInFlight" @click="restore">
-						Restaurar
-					</NcButton>
-				</NcNoteCard>
-
 				<MedicationDetail
 					:draft="draft"
 					:categories="categories"
@@ -94,10 +96,17 @@
 					:writing="writeInFlight"
 					:saving="saveInFlight"
 					:error="error"
-					:retired="selectedIsRetired"
-					:readonly="!canEdit"
+					:editing="editing"
+					:canEdit="canEdit"
+					:takenCodes="takenCodes"
+					:asking="pending !== null"
 					@save="save"
-					@retire="retire" />
+					@edit="editDraft"
+					@cancel="cancelEdit"
+					@retire="retire"
+					@restore="restore"
+					@discard="discardChanges"
+					@keep="pending = null" />
 			</NcAppSidebar>
 
 			<!-- The import review and the vocabulary editors (S6's dialog, mounted
@@ -160,7 +169,7 @@ import MedicationDetail from './components/MedicationDetail.vue'
 import MedicationList from './components/MedicationList.vue'
 import VocabularyDialog from './components/VocabularyDialog.vue'
 import { messageFrom, safeError } from './api.js'
-import { emptyFilter } from './filters.js'
+import { emptyFilter, medicationName } from './filters.js'
 import { blankDraft, draftFrom, mergeMedication, payload } from './payload.js'
 
 /**
@@ -260,6 +269,14 @@ export default {
 			// The draft IS the selection: one sidebar, one record, no
 			// selectedId to keep in step with it.
 			draft: null,
+			// The form is open on the draft; otherwise the draft reads as the ficha.
+			editing: false,
+			// The draft as the form opened, to tell whether anything changed.
+			opened: '',
+			// What runs after «Descartar cambios»; not null while the question shows.
+			pending: null,
+			// The Medicamento just retired, while its «Deshacer» is offered.
+			retiredNotice: null,
 			// One write at a time; the sidebar stays on its record while it
 			// flies. The write in flight ('save', 'retire' or 'restore'), null
 			// when none is (#97).
@@ -310,8 +327,23 @@ export default {
 	},
 
 	computed: {
-		selectedIsRetired() {
-			return this.draft?.retired ?? false
+		/** The form holds changes Guardar has not sent. */
+		dirty() {
+			return this.editing && this.draft !== null && JSON.stringify(this.draft) !== this.opened
+		},
+
+		panelName() {
+			if (this.draft.id === null) {
+				return 'Agregar medicamento'
+			}
+			const name = medicationName(this.draft) || 'Sin nombre'
+			return this.editing ? `Editar ${name}` : name
+		},
+
+		takenCodes() {
+			return [...this.medications ?? [], ...this.retired ?? []]
+				.filter((m) => m.id !== this.draft?.id)
+				.map((m) => m.codigo)
 		},
 
 		/** A Medicamento write in flight, whichever of Guardar, Retirar and Restaurar it is. */
@@ -362,9 +394,11 @@ export default {
 		// blurred is one that left.
 		window.addEventListener('blur', this.onWindowBlur)
 		window.addEventListener('focus', this.onWindowFocus)
+		window.addEventListener('beforeunload', this.onBeforeUnload)
 	},
 
 	beforeUnmount() {
+		window.removeEventListener('beforeunload', this.onBeforeUnload)
 		window.removeEventListener('blur', this.onWindowBlur)
 		window.removeEventListener('focus', this.onWindowFocus)
 	},
@@ -414,39 +448,89 @@ export default {
 			this.filter = { lens: id, query: '' }
 		},
 
-		newDraft() {
+		/**
+		 * Every way off the open form: held while a write flies, and asked about
+		 * first while the form holds unsaved changes.
+		 *
+		 * @param move
+		 */
+		leave(move) {
 			if (this.writing) {
 				return
 			}
-			this.draft = blankDraft()
-			this.error = ''
+			if (this.dirty) {
+				this.pending = move
+				return
+			}
+			move()
+		},
+
+		discardChanges() {
+			const move = this.pending
+			this.pending = null
+			move()
 		},
 
 		/**
-		 * A row is in exactly one of the two sets; the draft opens from either.
+		 * Puts a record, or none, in the panel.
+		 *
+		 * @param draft
+		 */
+		show(draft) {
+			this.draft = draft
+			this.editing = draft !== null && draft.id === null
+			this.opened = JSON.stringify(draft)
+			this.pending = null
+			this.error = ''
+		},
+
+		newDraft() {
+			this.leave(() => {
+				this.retiredNotice = null
+				this.show(blankDraft())
+			})
+		},
+
+		/**
+		 * A row is in exactly one of the two sets; the ficha opens from either.
 		 *
 		 * @param id
 		 */
 		openDraft(id) {
-			if (this.writing) {
-				return
-			}
 			const row = this.medications.find((m) => m.id === id)
 				?? this.retired.find((m) => m.id === id)
 
 			if (row === undefined) {
 				return
 			}
-			this.draft = draftFrom(row)
+			this.leave(() => {
+				this.retiredNotice = null
+				this.show(draftFrom(row))
+			})
+		},
+
+		editDraft() {
+			this.opened = JSON.stringify(this.draft)
+			this.editing = true
 			this.error = ''
 		},
 
+		/** Cancelar: back to the ficha as stored; a new one has none, so it closes. */
+		cancelEdit() {
+			this.leave(() => this.show(this.draft.id === null
+				? null
+				: JSON.parse(this.opened)))
+		},
+
 		closeDraft() {
-			if (this.writing) {
-				return
+			this.leave(() => this.show(null))
+		},
+
+		onBeforeUnload(event) {
+			if (this.dirty) {
+				event.preventDefault()
+				event.returnValue = ''
 			}
-			this.draft = null
-			this.error = ''
 		},
 
 		/**
@@ -461,23 +545,25 @@ export default {
 		},
 
 		/**
-		 * Guardar, Retirar and Restaurar: one write at a time. While it flies,
-		 * openDraft, newDraft and closeDraft refuse, so the answer lands on the
-		 * record it was sent for. Unlike the import dialog's never-disabled
-		 * Cerrar (decideRow), the sidebar is held: a refused Guardar must stay
-		 * on the form that holds its typed edits.
+		 * Guardar, Retirar, Restaurar and Deshacer: one write at a time. While it
+		 * flies, leave() refuses, so the answer lands on the record it was sent
+		 * for. Unlike the import dialog's never-disabled Cerrar (decideRow), the
+		 * sidebar is held: a refused Guardar must stay on the form that holds its
+		 * typed edits.
 		 *
 		 * @param root0
 		 * @param root0.request
 		 * @param root0.label
 		 * @param root0.fallback
 		 * @param root0.kind
+		 * @return {Promise<object|null>} the stored record, already in its list; null when nothing was written
 		 */
 		async writeMedication({ request, label, fallback, kind }) {
 			if (this.writing) {
-				return
+				return null
 			}
 			this.writing = kind
+			this.pending = null
 			this.error = ''
 
 			try {
@@ -485,21 +571,16 @@ export default {
 
 				if (data !== null) {
 					this.applyMerge(data)
-					// The draft rebuilds from the server's answer, so what the form
-					// shows after Guardar is what was stored — deduped GES list,
-					// trimmed texts, stamped updated_at — not what was typed.
-					// After Retirar the sidebar stays open on the retired record:
-					// the person sees what retiring did, and Restaurar is right there.
-					this.draft = draftFrom(data)
 				}
+				return data
 			} finally {
 				this.writing = null
 			}
 		},
 
-		save() {
+		async save() {
 			const isNew = this.draft.id === null
-			this.writeMedication({
+			const data = await this.writeMedication({
 				request: () => isNew
 					? axios.post(generateUrl('/apps/farmacia/medications'), payload(this.draft))
 					: axios.put(
@@ -510,24 +591,58 @@ export default {
 				fallback: 'No se pudo guardar. Revisa la conexión e inténtalo de nuevo.',
 				kind: 'save',
 			})
+
+			// The ficha reads the server's answer — deduped GES list, trimmed
+			// texts, stamped updated_at — not what was typed.
+			if (data !== null) {
+				this.show(draftFrom(data))
+			}
 		},
 
-		retire() {
-			this.writeMedication({
+		async retire() {
+			const data = await this.writeMedication({
 				request: () => axios.delete(generateUrl(`/apps/farmacia/medications/${this.draft.id}`)),
 				label: 'could not retire the medication',
 				fallback: 'No se pudo retirar. Revisa la conexión e inténtalo de nuevo.',
 				kind: 'retire',
 			})
+
+			if (data !== null) {
+				this.show(null)
+				this.retiredNotice = { id: data.id, name: medicationName(data) }
+			}
 		},
 
-		restore() {
-			this.writeMedication({
-				request: () => axios.post(generateUrl(`/apps/farmacia/medications/${this.draft.id}/restore`)),
+		/**
+		 * The restore request Restaurar and Deshacer share.
+		 *
+		 * @param id
+		 */
+		restoreMedication(id) {
+			return this.writeMedication({
+				request: () => axios.post(generateUrl(`/apps/farmacia/medications/${id}/restore`)),
 				label: 'could not restore the medication',
 				fallback: 'No se pudo restaurar. Revisa la conexión e inténtalo de nuevo.',
 				kind: 'restore',
 			})
+		},
+
+		async restore() {
+			const data = await this.restoreMedication(this.draft.id)
+			if (data !== null) {
+				this.show(draftFrom(data))
+			}
+		},
+
+		async undoRetire() {
+			if (await this.restoreMedication(this.retiredNotice.id) !== null) {
+				this.retiredNotice = null
+			}
+		},
+
+		closeNotice() {
+			this.retiredNotice = null
+			this.error = ''
 		},
 
 		openImport() {
@@ -811,14 +926,18 @@ export default {
 		},
 
 		/**
-		 * The download is a navigation, not an axios request: the browser
-		 * saves what DataDownloadResponse serves and the page never leaves —
-		 * which is also why there is no response to wait for: the dialog
+		 * The download is a click on a temporary `<a download>`, not an axios
+		 * request nor a navigation: the browser saves what DataDownloadResponse
+		 * serves and the page never leaves, so unsaved changes raise no
+		 * beforeunload question. There is no response to wait for: the dialog
 		 * closes here, at the click.
 		 */
 		downloadExport() {
 			this.exporting = false
-			window.location = generateUrl('/apps/farmacia/export')
+			const link = document.createElement('a')
+			link.href = generateUrl('/apps/farmacia/export')
+			link.download = ''
+			link.click()
 		},
 
 		openVocabulary(which) {
@@ -935,5 +1054,13 @@ export default {
 .farmacia-nav__action {
 	width: calc(100% - var(--default-grid-baseline) * 8);
 	margin: calc(var(--default-grid-baseline) * 1);
+}
+
+/* The retire notice sits over the list, so the rows keep their height. */
+.farmacia__notice {
+	position: absolute;
+	bottom: calc(var(--default-grid-baseline) * 2);
+	inset-inline: calc(var(--default-grid-baseline) * 4);
+	z-index: 2;
 }
 </style>

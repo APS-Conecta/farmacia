@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { blankDraft, draftFrom, FDA_OPTIONS, mergeMedication, payload } from '../src/payload.js'
+import { blankDraft, draftFrom, FDA_OPTIONS, mergeMedication, payload, problemsOf } from '../src/payload.js'
 
 // fileURLToPath, not .pathname — territorio's twins.test.js note, still true.
 // '../', not '../../': farmacia's js suite lives IN src/ (one level deep);
@@ -61,13 +61,13 @@ describe('mergeMedication', () => {
 })
 
 describe('blankDraft', () => {
-	it('starts as a new record with empty child sets', () => {
+	it('starts as a new record with empty child lists', () => {
 		const draft = blankDraft()
 		expect(draft.id).toBeNull()
 		expect(draft.codigo).toBe('')
 		expect(draft.categoryId).toBeNull()
-		expect(draft.ges).toEqual([])
-		expect(draft.restricciones).toEqual([])
+		expect(draft.ges).toBe('')
+		expect(draft.restricciones).toBe('')
 		expect(draft.abastece).toEqual([])
 		expect(draft.trazador).toBe(false)
 		expect(draft.fdaEmbarazo).toBe('')
@@ -95,18 +95,17 @@ describe('draftFrom', () => {
 		expect(draft.farmaco).toBe('')
 		expect(draft.trazador).toBe(true)
 		expect(draft.fdaEmbarazo).toBe('B')
-		expect(draft.ges).toEqual([1, 17])
+		expect(draft.ges).toBe('1, 17')
 	})
 
-	it('copies the child arrays rather than sharing them', () => {
-		const row = { id: 1, ges: [1, 2], restricciones: ['a'], abastece: [3] }
+	it('reads restricciones one per line and copies the channels', () => {
+		const row = { id: 1, restricciones: ['a', 'b'], abastece: [3] }
 
 		const draft = draftFrom(row)
-		draft.ges.push(99)
-		draft.restricciones.push('b')
+		draft.abastece.push(4)
 
-		expect(row.ges).toEqual([1, 2])
-		expect(row.restricciones).toEqual(['a'])
+		expect(draft.restricciones).toBe('a\nb')
+		expect(row.abastece).toEqual([3])
 	})
 
 	it('carries retired and updatedAt for display', () => {
@@ -123,7 +122,8 @@ describe('payload', () => {
 			codigo: 'F-001',
 			producto: 'Paracetamol',
 			categoryId: 3,
-			ges: [17],
+			ges: ' 17, 34,, ',
+			restricciones: 'Con receta, retenida\n\n',
 			abastece: [1, 2],
 		}
 
@@ -131,9 +131,9 @@ describe('payload', () => {
 
 		expect(sent.codigo).toBe('F-001')
 		expect(sent.categoryId).toBe(3)
-		expect(sent.ges).toEqual([17])
+		expect(sent.ges).toEqual(['17', '34'])
 		expect(sent.abastece).toEqual([1, 2])
-		expect(sent.restricciones).toEqual([])
+		expect(sent.restricciones).toEqual(['Con receta, retenida'])
 	})
 
 	it('never sends id, key, updatedAt or retired', () => {
@@ -149,5 +149,28 @@ describe('payload', () => {
 		expect(sent).not.toHaveProperty('key')
 		expect(sent).not.toHaveProperty('updatedAt')
 		expect(sent).not.toHaveProperty('retired')
+	})
+})
+
+describe('problemsOf', () => {
+	const whole = { ...blankDraft(), codigo: 'F-001', producto: 'P', categoryId: 1, ges: '1, 080' }
+
+	it('says nothing about a record Guardar can send', () => {
+		expect(problemsOf(whole, ['F-002'])).toEqual({})
+		expect(problemsOf({ ...whole, ges: '' }, [])).toEqual({})
+	})
+
+	it('names a blank producto, código and category, in the form\'s order', () => {
+		const problems = problemsOf({ ...whole, codigo: '  ', producto: ' ', categoryId: null }, [''])
+
+		expect(Object.entries(problems)).toEqual([
+			['producto', 'Escribe el producto.'],
+			['codigo', 'Escribe el código.'],
+			['categoryId', 'Elige una categoría.'],
+		])
+	})
+
+	it.each(['0', 'x', '1.5', '-1', '3 4'])('refuses «%s» as a GES number', (entry) => {
+		expect(problemsOf({ ...whole, ges: `7, ${entry}` }, [])).toEqual({ ges: `«${entry}» no es un número GES.` })
 	})
 })

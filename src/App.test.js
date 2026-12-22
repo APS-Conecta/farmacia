@@ -3,6 +3,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
+import NcSelect from '@nextcloud/vue/components/NcSelect'
 import App from './App.vue'
 import ImportDialog from './components/ImportDialog.vue'
 import MedicationList from './components/MedicationList.vue'
@@ -113,7 +114,7 @@ function sidebarName() {
 }
 
 function field(label) {
-	const element = wrapper.findAll('.input-field__label').find((candidate) => candidate.text() === label)
+	const element = wrapper.findAll('.input-field__label, .textarea__label').find((candidate) => candidate.text() === label)
 	return wrapper.find(`[id="${element.attributes('for')}"]`)
 }
 
@@ -137,29 +138,14 @@ async function submit() {
 
 /**
  * Every editable control of the open Medicamento form, as the native
- * elements a person edits: the text fields, the adders' inputs, the
- * checkboxes, the selects' combobox inputs and the text areas. The count
- * pins the walk (eight inputs, three comboboxes, two checkboxes, five text
- * areas): a control added to the form must join the write lock, and this
- * count goes red until it does (#98).
+ * elements a person edits: the text fields, the checkboxes, the selects'
+ * combobox inputs and the text areas. The count pins the walk (seven inputs,
+ * three comboboxes, two checkboxes, six text areas): a control added to the
+ * form must join the write lock, and this count goes red until it does (#98).
  */
 function editableControls() {
 	const form = wrapper.find('form')
 	return [...form.findAll('input'), ...form.findAll('textarea')]
-}
-
-/** The GES and Restricción adders' buttons: «Agregar» and each row's «Quitar». */
-function adderButtons() {
-	return wrapper.find('form').findAll('button')
-		.filter((button) => ['Agregar', 'Quitar'].includes(button.text()))
-}
-
-/** A GES row to «Quitar» and text left in both adders: every adder button acts. */
-async function armTheAdder() {
-	await field('Agregar número GES').setValue('80')
-	await field('Agregar número GES').trigger('keydown.enter')
-	await field('Agregar número GES').setValue('90')
-	await field('Agregar restricción').setValue('Solo con receta')
 }
 
 /** Names the control a lock loop stopped at, so a red names its selector. */
@@ -167,19 +153,11 @@ function controlName(control) {
 	return control.element.id || `${control.element.tagName.toLowerCase()}[${control.element.type}]`
 }
 
-/** Every one of the form's `count` controls is locked: a write flies (#98), or a reader looks. */
-function expectEveryControlLocked(count = 18) {
-	expect(editableControls()).toHaveLength(count)
+/** Every one of the form's controls is locked: a write flies (#98). */
+function expectEveryControlLocked() {
+	expect(editableControls()).toHaveLength(18)
 	for (const control of editableControls()) {
 		expect(control.element.matches(':disabled'), `${controlName(control)} stayed editable`).toBe(true)
-	}
-}
-
-/** The GES and Restricción adders' buttons join the lock, Agregar and Quitar both. */
-function expectAdderButtonsLocked() {
-	expect(adderButtons()).toHaveLength(3)
-	for (const button of adderButtons()) {
-		expect(button.element.matches(':disabled'), 'an adder button stayed clickable').toBe(true)
 	}
 }
 
@@ -211,17 +189,17 @@ describe('a Guardar in flight holds the sidebar on its record (#40)', () => {
 	it.each([
 		{
 			verb: 'put',
-			open: () => select('Amoxicilina'),
+			open: () => edit('Amoxicilina'),
 			// The sidebar name reads the draft, so it shows what was typed.
-			heading: 'Amoxicilina 500 mg',
-			values: { Producto: 'Amoxicilina 500 mg ' },
+			heading: 'Editar Amoxicilina 500 mg',
+			values: { 'Producto (obligatorio)': 'Amoxicilina 500 mg ' },
 			stored: { ...A, producto: 'Amoxicilina 500 mg' },
 		},
 		{
 			verb: 'post',
-			open: () => click('Agregar medicamento'),
-			heading: 'Nuevo medicamento',
-			values: { Código: 'F-004', Producto: 'Paracetamol ' },
+			open: addMedication,
+			heading: 'Agregar medicamento',
+			values: { 'Código (obligatorio)': 'F-004', 'Producto (obligatorio)': 'Paracetamol ' },
 			stored: { id: 4, codigo: 'F-004', producto: 'Paracetamol', categoryId: 1, retired: false },
 		},
 	])('a $verb answer lands on the draft it was sent for', async ({ verb, open, heading, values, stored }) => {
@@ -242,7 +220,7 @@ describe('a Guardar in flight holds the sidebar on its record (#40)', () => {
 		await request.resolve(stored)
 
 		expect(sidebarName()).toBe(stored.producto)
-		expect(field('Producto').element.value).toBe(stored.producto)
+		expect(wrapper.find('.app-sidebar form').exists()).toBe(false)
 		expect(rowNames()).toContain(stored.producto)
 		expect(rowNames()).toContain('Losartán')
 		await expectReleased()
@@ -258,17 +236,19 @@ describe('a refused Guardar stays on the form it was sent from (#40)', () => {
 			sentence: 'No se pudo guardar. Revisa la conexión e inténtalo de nuevo.',
 		},
 	])('$refusal renders only on that form', async ({ exception, sentence }) => {
-		await select('Amoxicilina')
-		await type({ Código: 'F-002' })
+		await edit('Amoxicilina')
+		await type({ 'Código (obligatorio)': 'F-009' })
 		const request = hold('put')
 		await submit()
 		await select('Losartán')
 
 		await request.reject(exception)
 
-		expect(sidebarName()).toBe('Amoxicilina')
+		expect(sidebarName()).toBe('Editar Amoxicilina')
 		expect(errorCard()).toBe(sentence)
-		expect(field('Código').element.value).toBe('F-002')
+		expect(field('Código (obligatorio)').element.value).toBe('F-009')
+		await click('Cancelar')
+		await click('Descartar cambios')
 		await expectReleased()
 		expect(errorCard()).toBeNull()
 	})
@@ -276,18 +256,17 @@ describe('a refused Guardar stays on the form it was sent from (#40)', () => {
 
 describe('a close during a Guardar (#40)', () => {
 	it('keeps the sidebar on its record until the answer lands, then closes', async () => {
-		await select('Amoxicilina')
-		await type({ Producto: 'Amoxicilina 500 mg ' })
+		await edit('Amoxicilina')
+		await type({ 'Producto (obligatorio)': 'Amoxicilina 500 mg ' })
 		const request = hold('put')
 		await submit()
 		await closeSidebar()
 
-		expect(sidebarName()).toBe('Amoxicilina 500 mg')
+		expect(sidebarName()).toBe('Editar Amoxicilina 500 mg')
 
 		await request.resolve({ ...A, producto: 'Amoxicilina 500 mg' })
 
 		expect(sidebarName()).toBe('Amoxicilina 500 mg')
-		expect(field('Producto').element.value).toBe('Amoxicilina 500 mg')
 
 		await closeSidebar()
 		await flushPromises()
@@ -297,9 +276,9 @@ describe('a close during a Guardar (#40)', () => {
 })
 
 describe('a Retirar in flight holds the sidebar on its record (#40)', () => {
-	it('lands the retired record in the sidebar it was sent from', async () => {
+	it('keeps the ficha open with its buttons locked until the answer lands', async () => {
 		await select('Amoxicilina')
-		await click('Retirar del arsenal')
+		await click('Retirar')
 		const request = hold('delete')
 		await click('Retirar')
 
@@ -308,22 +287,11 @@ describe('a Retirar in flight holds the sidebar on its record (#40)', () => {
 			expect(sidebarName()).toBe('Amoxicilina')
 		}
 		expect(button('Retirar').attributes('disabled')).toBeDefined()
-		// A Retirar holds Guardar, but it is not one: the label must not
-		// promise a save that is not happening (#97).
-		expect(guardar().attributes('disabled')).toBeDefined()
-		expect(guardar().text()).toBe('Guardar')
-		await submit()
-		expect(axios.put).not.toHaveBeenCalled()
 
 		await request.resolve({ ...A, retired: true })
 
-		expect(rowNames()).not.toContain('Amoxicilina')
-		expect(sidebarName()).toBe('Amoxicilina')
-		expect(wrapper.find('.app-sidebar .notecard--warning').text()).toContain('Este registro está retirado')
-		expect(button('Restaurar').exists()).toBe(true)
-
+		expect(sidebarName()).toBeNull()
 		await click('Ver retirados')
-
 		expect(rowNames()).toContain('Amoxicilina')
 	})
 })
@@ -344,45 +312,32 @@ describe('a Restaurar in flight holds the sidebar on its record (#40)', () => {
 
 		expect(rowNames()).toContain('Clorfenamina')
 		expect(sidebarName()).toBe('Clorfenamina')
-		expect(guardar().text()).toBe('Guardar')
+		expect(button('Editar').attributes('disabled')).toBeUndefined()
 	})
 })
 
 // Green before #40 too: a guard against writeMedication drifting from what
 // each write did on its own.
 describe('with no switching, the Medicamento writes behave as before (#40)', () => {
-	it('Guardar rebuilds the form from the stored record', async () => {
-		await select('Amoxicilina')
-		await type({ Producto: 'Amoxicilina 500 mg ' })
+	it('Guardar reads the stored record', async () => {
+		await edit('Amoxicilina')
+		await type({ 'Producto (obligatorio)': 'Amoxicilina 500 mg ' })
 		const request = hold('put')
 		await submit()
 		await request.resolve({ ...A, producto: 'Amoxicilina 500 mg' })
 
-		expect(field('Producto').element.value).toBe('Amoxicilina 500 mg')
-		expect(guardar().attributes('disabled')).toBeUndefined()
+		expect(sidebarName()).toBe('Amoxicilina 500 mg')
 		await expectReleased()
 	})
 
 	it('a refusal shows on the form', async () => {
-		await select('Amoxicilina')
+		await edit('Amoxicilina')
 		const request = hold('put')
 		await submit()
 		await request.reject(REFUSED)
 
 		expect(errorCard()).toBe(SENTENCE)
 		expect(guardar().attributes('disabled')).toBeUndefined()
-		await expectReleased()
-	})
-
-	it('Retirar keeps the sidebar open on the retired record', async () => {
-		await select('Amoxicilina')
-		await click('Retirar del arsenal')
-		const request = hold('delete')
-		await click('Retirar')
-		await request.resolve({ ...A, retired: true })
-
-		expect(sidebarName()).toBe('Amoxicilina')
-		expect(button('Restaurar').attributes('disabled')).toBeUndefined()
 		await expectReleased()
 	})
 })
@@ -398,53 +353,31 @@ describe('a write in flight locks the form controls (#98)', () => {
 	it.each([
 		{
 			verb: 'put',
-			open: () => select('Amoxicilina'),
-			values: { Producto: 'Amoxicilina 500 mg ' },
+			open: () => edit('Amoxicilina'),
+			values: { 'Producto (obligatorio)': 'Amoxicilina 500 mg ' },
 			stored: { ...A, producto: 'Amoxicilina 500 mg', mg: '500' },
 		},
 		{
 			verb: 'post',
-			open: () => click('Agregar medicamento'),
-			values: { Código: 'F-004', Producto: 'Paracetamol' },
+			open: addMedication,
+			values: { 'Código (obligatorio)': 'F-004', 'Producto (obligatorio)': 'Paracetamol' },
 			stored: { id: 4, codigo: 'F-004', producto: 'Paracetamol', mg: '250', categoryId: 1, retired: false },
 		},
-	])('locks every editable control while a $verb flies, then frees them on the stored answer', async ({ verb, open, values, stored }) => {
+	])('locks every editable control while a $verb flies, then reads the stored answer', async ({ verb, open, values, stored }) => {
 		await open()
 		await type(values)
-		await armTheAdder()
 		const request = hold(verb)
 		await submit()
 
 		// While the write flies, no control of the form is editable.
 		expectEveryControlLocked()
-		expectAdderButtonsLocked()
+		expect(button('Cancelar').attributes('disabled')).toBeDefined()
 
 		await request.resolve(stored)
 
-		// The answer landed: every control is editable again, and Mg shows the
-		// stored value — what the server kept, not anything typed after the click.
-		expectEveryControlFreed()
-		expect(field('Mg').element.value).toBe(stored.mg)
-	})
-
-	it('locks every editable control while a Retirar flies', async () => {
-		await select('Amoxicilina')
-		await type({ Mg: '500' })
-		await armTheAdder()
-		const request = hold('delete')
-		await click('Retirar del arsenal')
-		await click('Retirar')
-
-		// A Retirar is not a Guardar — the label stays «Guardar» (#97) — but it
-		// is the same write: its answer rebuilds the draft the same way.
-		expectEveryControlLocked()
-		expectAdderButtonsLocked()
-
-		await request.resolve({ ...A, retired: true, mg: '500' })
-
-		// The retired record landed: the controls are editable again.
-		expect(wrapper.find('.app-sidebar .notecard--warning').text()).toContain('Este registro está retirado')
-		expectEveryControlFreed()
+		// The ficha shows what the server kept, not anything typed after the click.
+		expect(wrapper.find('.app-sidebar form').exists()).toBe(false)
+		expect(wrapper.find('.medication-ficha').text()).toContain(stored.mg)
 	})
 
 	it.each([
@@ -455,7 +388,7 @@ describe('a write in flight locks the form controls (#98)', () => {
 			sentence: 'No se pudo guardar. Revisa la conexión e inténtalo de nuevo.',
 		},
 	])('a refused Guardar ($refusal) frees the controls with the typed edits kept', async ({ exception, sentence }) => {
-		await select('Amoxicilina')
+		await edit('Amoxicilina')
 		await type({ Mg: '500' })
 		const request = hold('put')
 		await submit()
@@ -474,12 +407,12 @@ describe('a write in flight locks the form controls (#98)', () => {
 
 describe('the section lock (#179)', () => {
 	it('carries the lock once on each section that holds editable controls', async () => {
-		await select('Amoxicilina')
+		await edit('Amoxicilina')
 		const request = hold('put')
 		await submit()
 
 		const sections = wrapper.findAll('fieldset').filter((section) => section.find('input, textarea').exists())
-		expect(sections).toHaveLength(4)
+		expect(sections).toHaveLength(5)
 		for (const section of sections) {
 			expect(section.attributes('disabled'), `${section.find('legend').text()} is unlocked`).toBeDefined()
 		}
@@ -489,7 +422,7 @@ describe('the section lock (#179)', () => {
 	// A disabled fieldset does not stop these two: a checkbox toggles from a
 	// click on its text, and a select opens from a mousedown on its value.
 	it('lets no checkbox toggle and no select open until the write answers', async () => {
-		await select('Amoxicilina')
+		await edit('Amoxicilina')
 		const request = hold('put')
 		await submit()
 
@@ -517,24 +450,12 @@ describe('the section lock (#179)', () => {
 		expect(await clickCheckboxes()).toEqual([false, false])
 		expect(await openSelects()).toEqual([0, 0, 0])
 
-		await request.resolve(A)
+		await request.reject(REFUSED)
 
 		expect(await clickCheckboxes()).toEqual([true, true])
 		const offered = await openSelects()
 		expect(offered).toHaveLength(3)
 		expect(Math.min(...offered)).toBeGreaterThan(0)
-	})
-})
-
-describe('a new draft over an open new draft (#76)', () => {
-	it('opens the second draft with an empty adder', async () => {
-		await click('Agregar medicamento')
-		await field('Agregar número GES').setValue('80')
-		expect(field('Agregar número GES').element.value).toBe('80')
-
-		await click('Agregar medicamento')
-
-		expect(field('Agregar número GES').element.value).toBe('')
 	})
 })
 
@@ -653,15 +574,16 @@ describe('the undo reload waits for what the person is holding (#90)', () => {
 		await openImport()
 		await clickInDialog('Deshacer')
 		await clickInDialog('Cerrar')
-		await select('Amoxicilina')
-		await type({ Producto: 'Amoxicilina 500 EDITADA' })
+		await edit('Amoxicilina')
+		await type({ 'Producto (obligatorio)': 'Amoxicilina 500 EDITADA' })
 
 		await undo.resolve(REVERT)
 
 		expect(window.location.reload).not.toHaveBeenCalled()
-		expect(field('Producto').element.value).toBe('Amoxicilina 500 EDITADA')
+		expect(field('Producto (obligatorio)').element.value).toBe('Amoxicilina 500 EDITADA')
 
 		await closeSidebar()
+		await click('Descartar cambios')
 
 		expect(window.location.reload).toHaveBeenCalledTimes(1)
 	})
@@ -671,8 +593,8 @@ describe('the undo reload waits for what the person is holding (#90)', () => {
 		await openImport()
 		await clickInDialog('Deshacer')
 		await clickInDialog('Cerrar')
-		await select('Amoxicilina')
-		await type({ Producto: 'Amoxicilina 500 EDITADA' })
+		await edit('Amoxicilina')
+		await type({ 'Producto (obligatorio)': 'Amoxicilina 500 EDITADA' })
 		const write = hold('put')
 		await submit()
 
@@ -693,7 +615,7 @@ describe('the undo reload waits for what the person is holding (#90)', () => {
 
 	it('a draft behind the import dialog survives the undo and its Cerrar, and reloads once the sidebar closes', async () => {
 		await click('Agregar medicamento')
-		await type({ Código: 'F-004', Producto: 'Paracetamol' })
+		await type({ 'Código (obligatorio)': 'F-004', 'Producto (obligatorio)': 'Paracetamol' })
 		await openImport()
 		axios.post.mockResolvedValueOnce({ data: REVERT })
 		axios.get.mockResolvedValueOnce({ data: [REVERT, { ...APPLIED, undone: true }] })
@@ -702,10 +624,11 @@ describe('the undo reload waits for what the person is holding (#90)', () => {
 		await clickInDialog('Cerrar')
 
 		expect(window.location.reload).not.toHaveBeenCalled()
-		expect(sidebarName()).toBe('Nuevo medicamento')
-		expect(typed({ Código: 'F-004', Producto: 'Paracetamol' })).toEqual({ Código: 'F-004', Producto: 'Paracetamol' })
+		expect(sidebarName()).toBe('Agregar medicamento')
+		expect(typed({ 'Código (obligatorio)': 'F-004', 'Producto (obligatorio)': 'Paracetamol' })).toEqual({ 'Código (obligatorio)': 'F-004', 'Producto (obligatorio)': 'Paracetamol' })
 
 		await closeSidebar()
+		await click('Descartar cambios')
 
 		expect(window.location.reload).toHaveBeenCalledTimes(1)
 	})
@@ -1375,21 +1298,6 @@ describe('App, for a person who does not edit', () => {
 		}
 	})
 
-	it('opens a record read-only', async () => {
-		await select('Amoxicilina')
-
-		expect(sidebarName()).toBe('Amoxicilina')
-		expect(guardar().exists()).toBe(false)
-		for (const text of ['Retirar del arsenal', 'Agregar', 'Restaurar']) {
-			expect(button(text)).toBeUndefined()
-		}
-		const sections = wrapper.findAll('form fieldset')
-		expect(sections).toHaveLength(5)
-		expect(sections.slice(0, 4).every((section) => section.element.disabled)).toBe(true)
-		// NcSelect and the checkboxes keep their own lock, outside the fieldsets'.
-		expectEveryControlLocked(16)
-	})
-
 	it('ignores a kept retired view', () => {
 		wrapper.unmount()
 		window.sessionStorage.setItem('farmacia.view', JSON.stringify({ lens: 'arsenal', query: '', showRetired: true }))
@@ -1560,6 +1468,249 @@ describe('the Medicamentos table (#194)', () => {
 		show()
 		await wrapper.findAll('tbody tr')[1].findAll('td')[2].trigger('click')
 
-		expect(sidebarName()).toBe('Marca')
+		expect(sidebarName()).toBe('Sertralina 50 mg')
+	})
+})
+
+async function edit(producto) {
+	await select(producto)
+	await click('Editar')
+}
+
+/** A new form with its category chosen, the one field a test cannot type. */
+async function addMedication() {
+	await click('Agregar medicamento')
+	const category = wrapper.findAllComponents(NcSelect)
+		.find((select) => select.props('inputLabel') === 'Categoría terapéutica (obligatoria)')
+	category.vm.$emit('update:modelValue', STATE.categories[0])
+	await nextTick()
+}
+
+/** Both presses of Retirar on Amoxicilina, answered. */
+async function retireAmoxicilina() {
+	await select('Amoxicilina')
+	await click('Retirar')
+	const request = hold('delete')
+	await click('Retirar')
+	await request.resolve({ ...A, retired: true })
+}
+
+function ficha() {
+	return wrapper.find('.medication-ficha')
+}
+
+function fieldError(label) {
+	return field(label).element.closest('.input-field').querySelector('.input-field__helper-text-message')?.textContent.trim()
+}
+
+describe('the panel opens to read, and one form serves adding and editing (#197)', () => {
+	it.each([true, false])('opens a ficha with no control that changes a value, editor: %s', async (edits) => {
+		wrapper.unmount()
+		STATE.edits = edits
+		wrapper = mount(App)
+		STATE.edits = true
+		await select('Amoxicilina')
+
+		expect(wrapper.find('.app-sidebar form').exists()).toBe(false)
+		expect(wrapper.findAll('.app-sidebar input, .app-sidebar textarea')).toHaveLength(0)
+		expect(button('Editar') !== undefined).toBe(edits)
+		expect(button('Retirar') !== undefined).toBe(edits)
+		expect(button('Restaurar')).toBeUndefined()
+	})
+
+	it('reads safety first, leaves empty fields out and says «Sin dato» for pregnancy and renal adjustment', async () => {
+		await select('Losartán')
+
+		expect(ficha().findAll('h3').map((h) => h.text())).toEqual(['Seguridad', 'Identificación'])
+		expect(ficha().findAll('dt').map((dt) => dt.text())).toEqual(['Embarazo', 'Ajuste renal', 'Código', 'Categoría'])
+		expect(ficha().findAll('dd').map((dd) => dd.text())).toEqual(['Sin dato', 'Sin dato', 'F-002', 'Otros'])
+	})
+
+	it('shows each missing or wrong value beside its field and focuses the first one', async () => {
+		document.body.appendChild(wrapper.element)
+		await click('Agregar medicamento')
+		await type({ 'Números GES, separados por coma': '80, x' })
+		await submit()
+
+		expect(fieldError('Producto (obligatorio)')).toBe('Escribe el producto.')
+		expect(fieldError('Código (obligatorio)')).toBe('Escribe el código.')
+		expect(wrapper.find('.app-sidebar form').text()).toContain('Elige una categoría.')
+		expect(fieldError('Números GES, separados por coma')).toBe('«x» no es un número GES.')
+		expect(document.activeElement).toBe(field('Producto (obligatorio)').element)
+		expect(axios.post).not.toHaveBeenCalled()
+	})
+
+	it.each(['F-002', ' F-003 '])('says beside the field that the código %s is taken, retired records included', async (codigo) => {
+		await edit('Amoxicilina')
+		await type({ 'Código (obligatorio)': codigo })
+		await submit()
+
+		expect(fieldError('Código (obligatorio)')).toBe(`El código «${codigo.trim()}» ya existe.`)
+		expect(axios.put).not.toHaveBeenCalled()
+	})
+
+	it('sends the GES numbers split at commas and the restricciones split at lines, then reads what was stored', async () => {
+		await edit('Amoxicilina')
+		await type({
+			'Números GES, separados por coma': '34, 85,',
+			'Restricciones, una por línea': 'Solo con receta\n\n Uso en urgencia ',
+		})
+		const request = hold('put')
+		await submit()
+
+		expect(axios.put.mock.calls[0][1]).toMatchObject({ ges: ['34', '85'], restricciones: ['Solo con receta', 'Uso en urgencia'] })
+
+		await request.resolve({ ...A, ges: [34], observaciones: 'Guardado así' })
+
+		expect(wrapper.find('.app-sidebar form').exists()).toBe(false)
+		expect(ficha().text()).toContain('Guardado así')
+		expect(ficha().text()).not.toContain('85')
+	})
+
+	it.each([
+		['closing the panel', () => closeSidebar(), () => expect(sidebarName()).toBeNull()],
+		['opening another record', () => select('Losartán'), () => expect(sidebarName()).toBe('Losartán')],
+		['adding one', () => click('Agregar medicamento'), () => expect(sidebarName()).toBe('Agregar medicamento')],
+		['Cancelar', () => click('Cancelar'), () => expect(ficha().exists()).toBe(true)],
+	])('asks before %s drops unsaved changes', async (_, leave, left) => {
+		await edit('Amoxicilina')
+		await type({ Mg: '500' })
+
+		await leave()
+		expect(wrapper.text()).toContain('Tienes cambios sin guardar.')
+		await submit()
+		expect(axios.put).not.toHaveBeenCalled()
+		await click('Seguir editando')
+		expect(field('Mg').element.value).toBe('500')
+		expect(wrapper.text()).not.toContain('Tienes cambios sin guardar.')
+
+		await leave()
+		await click('Descartar cambios')
+		left()
+		expect(wrapper.text()).not.toContain('Tienes cambios sin guardar.')
+	})
+
+	it('closes a new form on Cancelar, for it has no ficha to go back to', async () => {
+		await click('Agregar medicamento')
+		await click('Cancelar')
+
+		expect(sidebarName()).toBeNull()
+	})
+
+	it('names the panel by the active ingredient, the product under it', async () => {
+		await edit('Amoxicilina')
+		await type({ 'Fármaco (DCI)': 'Amoxicilina', Mg: '500' })
+		const request = hold('put')
+		await submit()
+		await request.resolve({ ...A, farmaco: 'Amoxicilina', mg: '500' })
+
+		expect(sidebarName()).toBe('Amoxicilina 500')
+		expect(wrapper.find('.app-sidebar-header__subname').text()).toBe('Amoxicilina')
+		expect(ficha().findAll('dt').map((dt) => dt.text())).not.toContain('Mg')
+	})
+
+	it.each([
+		['Retirar', 'delete', async () => {
+			await select('Amoxicilina')
+			await click('Retirar')
+		}],
+		['Restaurar', 'post', async () => {
+			await click('Ver retirados')
+			await select('Clorfenamina')
+		}],
+	])('keeps the ficha and says why when %s is refused', async (text, verb, open) => {
+		await open()
+		const request = hold(verb)
+		await click(text)
+		await request.reject(REFUSED)
+
+		expect(errorCard()).toBe(SENTENCE)
+		expect(ficha().exists()).toBe(true)
+		expect(wrapper.find('.farmacia__notice').exists()).toBe(false)
+	})
+
+	it.each([() => select('Losartán'), () => click('Agregar medicamento')])('drops the notice once something else opens', async (open) => {
+		await retireAmoxicilina()
+
+		await open()
+
+		expect(wrapper.find('.farmacia__notice').exists()).toBe(false)
+	})
+
+	it('asks nothing when nothing changed', async () => {
+		await edit('Amoxicilina')
+		await select('Losartán')
+
+		expect(sidebarName()).toBe('Losartán')
+		expect(ficha().exists()).toBe(true)
+	})
+
+	it('asks the browser to hold the page only while changes are unsaved', async () => {
+		const unload = () => {
+			const event = new Event('beforeunload', { cancelable: true })
+			window.dispatchEvent(event)
+			return event.defaultPrevented
+		}
+		await edit('Amoxicilina')
+		expect(unload()).toBe(false)
+		await type({ Mg: '500' })
+		expect(unload()).toBe(true)
+	})
+
+	it('retires on the second press, and «Deshacer» in the notice brings it back', async () => {
+		await select('Amoxicilina')
+		await click('Retirar')
+		expect(axios.delete).not.toHaveBeenCalled()
+		const retire = hold('delete')
+		await click('Retirar')
+		await retire.resolve({ ...A, retired: true })
+
+		expect(sidebarName()).toBeNull()
+		expect(rowNames()).not.toContain('Amoxicilina')
+		expect(wrapper.find('.farmacia__notice').text()).toContain('Amoxicilina se retiró.')
+
+		const restore = hold('post')
+		await click('Deshacer')
+		await restore.resolve(A)
+
+		expect(axios.post.mock.calls[0][0]).toBe('/apps/farmacia/medications/1/restore')
+		expect(rowNames()).toContain('Amoxicilina')
+		expect(wrapper.find('.farmacia__notice').exists()).toBe(false)
+	})
+
+	it('keeps the notice and says why when «Deshacer» is refused', async () => {
+		await retireAmoxicilina()
+		const restore = hold('post')
+		await click('Deshacer')
+		await restore.reject(REFUSED)
+
+		expect(wrapper.find('.farmacia__notice').text()).toContain(SENTENCE)
+		expect(button('Deshacer').exists()).toBe(true)
+	})
+
+	it('downloads the planilla by a link, so a changed form is not held', async () => {
+		const clicked = []
+		const anchorClick = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function() {
+			clicked.push(this)
+		})
+		await edit('Amoxicilina')
+		await type({ Mg: '500' })
+		await click('Exportar planilla')
+		await clickInDialog('Descargar')
+
+		expect(clicked).toHaveLength(1)
+		expect(clicked[0].hasAttribute('download')).toBe(true)
+		expect(clicked[0].getAttribute('href')).toBe('/apps/farmacia/export')
+		expect(typed({ Mg: '500' })).toEqual({ Mg: '500' })
+		anchorClick.mockRestore()
+	})
+
+	it('closes the retire notice on «Cerrar» and restores nothing', async () => {
+		await retireAmoxicilina()
+		await click('Cerrar')
+
+		expect(wrapper.find('.farmacia__notice').exists()).toBe(false)
+		expect(axios.post).not.toHaveBeenCalled()
+		expect(rowNames()).not.toContain('Amoxicilina')
 	})
 })

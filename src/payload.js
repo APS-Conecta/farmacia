@@ -1,7 +1,8 @@
 /**
  * The draft contract between the sidebar and the server — territorio's
  * blankDraft/draftFrom/payload trio, restated for a record whose editable
- * content includes three child arrays.
+ * content includes three child lists. GES and Restricciones are typed as one
+ * text each; payload() splits them.
  *
  * The draft is owned by App.vue and mutated in place by the sidebar: one
  * record is edited at a time, and copying it back and forth would only add a
@@ -22,6 +23,15 @@
  * reads the PHP constant and asserts the letters match.
  */
 export const FDA_OPTIONS = ['A', 'B', 'C', 'D', 'X']
+
+/** What each FDA letter means, as the form's options say it. */
+export const FDA_MEANINGS = {
+	A: 'Sin riesgo en estudios',
+	B: 'Sin riesgo en animales',
+	C: 'Riesgo no descartado',
+	D: 'Riesgo demostrado',
+	X: 'Contraindicado',
+}
 
 /**
  * One saved payload, into the set it belongs in and out of the other
@@ -53,12 +63,12 @@ export function mergeMedication(sets, data) {
 /**
  * One mount key per new draft (#76): the sidebar keys its mount on the draft
  * (App.vue, L2-16), and two consecutive id-less drafts must not share one —
- * a shared key patches MedicationDetail in place, and its typed adder text
+ * a shared key patches MedicationDetail in place, and what its controls hold
  * crosses into the draft that replaced it.
  */
 let newDraftCount = 0
 
-/** A new record: nothing typed, nothing chosen, empty child sets. */
+/** A new record: nothing typed, nothing chosen, empty child lists. */
 export function blankDraft() {
 	return {
 		id: null,
@@ -72,8 +82,8 @@ export function blankDraft() {
 		categoryId: null,
 		programa: '',
 		trazador: false,
-		ges: [],
-		restricciones: [],
+		ges: '',
+		restricciones: '',
 		abastece: [],
 		indicacion: '',
 		dosificacion: '',
@@ -91,9 +101,9 @@ export function blankDraft() {
 
 /**
  * A stored row, as the form edits it: nulls become empty strings (an input
- * wants '' to type into, never null), flags are coerced to booleans, and the
- * three child arrays are COPIED — a draft that shared them with the list's
- * row would push every "Quitar" straight into the rendered list.
+ * wants '' to type into, never null), flags are coerced to booleans, GES reads
+ * comma-separated and Restricciones one per line, and the channel ids are
+ * COPIED so the form never writes into the list's row.
  *
  * @param medication
  */
@@ -112,8 +122,10 @@ export function draftFrom(medication) {
 		categoryId: medication.categoryId ?? null,
 		programa: medication.programa ?? '',
 		trazador: Boolean(medication.trazador),
-		ges: [...(medication.ges ?? [])],
-		restricciones: [...(medication.restricciones ?? [])],
+		ges: (medication.ges ?? []).join(', '),
+		// shortcut: a stored restriction holding a line break splits in two on Guardar;
+		// refuse line breaks in MedicationService if a Planilla ever brings one.
+		restricciones: (medication.restricciones ?? []).join('\n'),
 		abastece: [...(medication.abastece ?? [])],
 		indicacion: medication.indicacion ?? '',
 		dosificacion: medication.dosificacion ?? '',
@@ -135,7 +147,8 @@ export function draftFrom(medication) {
  *
  * The server is the single judge of every value: it trims, it validates, it
  * dedupes, and its Spanish refusals come back with a 422 the sidebar shows
- * verbatim. Nothing here duplicates that.
+ * verbatim. problemsOf() only says beside its field what the server would
+ * refuse anyway.
  *
  * @param draft
  */
@@ -146,5 +159,48 @@ export function payload(draft) {
 	// eslint-disable-next-line no-unused-vars -- the rest pattern leaves these four fields out of the payload.
 	const { id, key, updatedAt, retired, ...fields } = draft
 
-	return fields
+	return {
+		...fields,
+		ges: entries(fields.ges, ','),
+		restricciones: entries(fields.restricciones, '\n'),
+	}
+}
+
+/**
+ * The non-empty entries of a typed list.
+ *
+ * @param text
+ * @param separator
+ */
+function entries(text, separator) {
+	return text.split(separator).map((entry) => entry.trim()).filter(Boolean)
+}
+
+/**
+ * The sentence for each field Guardar can't send, in the form's order.
+ *
+ * @param draft
+ * @param takenCodes the códigos of every other Medicamento, retired included
+ */
+export function problemsOf(draft, takenCodes) {
+	const problems = {}
+	const codigo = draft.codigo.trim()
+
+	if (draft.producto.trim() === '') {
+		problems.producto = 'Escribe el producto.'
+	}
+	if (codigo === '') {
+		problems.codigo = 'Escribe el código.'
+	} else if (takenCodes.includes(codigo)) {
+		problems.codigo = `El código «${codigo}» ya existe.`
+	}
+	if (draft.categoryId === null) {
+		problems.categoryId = 'Elige una categoría.'
+	}
+	const wrong = entries(draft.ges, ',').find((entry) => !/^0*[1-9]\d*$/.test(entry))
+	if (wrong !== undefined) {
+		problems.ges = `«${wrong}» no es un número GES.`
+	}
+
+	return problems
 }
