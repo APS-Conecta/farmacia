@@ -6,62 +6,26 @@ declare(strict_types=1);
 
 namespace OCA\Farmacia\Db;
 
-use OCP\AppFramework\Db\QBMapper;
+use OCP\AppFramework\Db\Entity;
 use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\IDBConnection;
 
-/** @template-extends QBMapper<MedicationAbastece> */
-class MedicationAbasteceMapper extends QBMapper {
+/** @template-extends MedicationChildMapper<MedicationAbastece, int> */
+class MedicationAbasteceMapper extends MedicationChildMapper {
 	public function __construct(IDBConnection $db) {
-		parent::__construct($db, 'farmacia_medication_abastece', MedicationAbastece::class);
+		parent::__construct($db, 'farmacia_medication_abastece', MedicationAbastece::class, 'channel_id');
 	}
 
-	/** @return list<int> the channel ids, in insertion order */
-	public function findAllFor(int $medicationId): array {
-		$qb = $this->db->getQueryBuilder();
-		$qb->select('channel_id')
-			->from($this->getTableName())
-			->where($qb->expr()->eq('medication_id', $qb->createNamedParameter($medicationId, IQueryBuilder::PARAM_INT)))
-			->orderBy('id', 'ASC');
-
-		$channels = [];
-		$result = $qb->executeQuery();
-		while ($row = $result->fetch()) {
-			$channels[] = (int)$row['channel_id'];
-		}
-		$result->closeCursor();
-
-		return $channels;
+	protected function cast(mixed $raw): int {
+		return (int)$raw;
 	}
 
-	/**
-	 * @param int[] $medicationIds
-	 * @return array<int, list<int>>
-	 */
-	public function forIds(array $medicationIds): array {
-		if ($medicationIds === []) {
-			return [];
-		}
+	protected function newChild(int $medicationId, int|string $value): Entity {
+		$row = new MedicationAbastece();
+		$row->setMedicationId($medicationId);
+		$row->setChannelId($value);
 
-		$qb = $this->db->getQueryBuilder();
-		$qb->select('medication_id', 'channel_id')
-			->from($this->getTableName())
-			->where($qb->expr()->in('medication_id', $qb->createParameter('ids')))
-			->orderBy('id', 'ASC');
-
-		$byMedication = [];
-		// Nextcloud's QueryBuilder logs an error above 1000 array entries, and Oracle rejects the query.
-		// A repeated id is read once, as the single IN query this loop replaces did.
-		foreach (array_chunk(array_values(array_unique($medicationIds)), 1000) as $chunk) {
-			$qb->setParameter('ids', $chunk, IQueryBuilder::PARAM_INT_ARRAY);
-			$result = $qb->executeQuery();
-			while ($row = $result->fetch()) {
-				$byMedication[(int)$row['medication_id']][] = (int)$row['channel_id'];
-			}
-			$result->closeCursor();
-		}
-
-		return $byMedication;
+		return $row;
 	}
 
 	/**
@@ -82,20 +46,5 @@ class MedicationAbasteceMapper extends QBMapper {
 		$result->closeCursor();
 
 		return $count;
-	}
-
-	/** @param list<int> $channelIds */
-	public function replaceFor(int $medicationId, array $channelIds): void {
-		$qb = $this->db->getQueryBuilder();
-		$qb->delete($this->getTableName())
-			->where($qb->expr()->eq('medication_id', $qb->createNamedParameter($medicationId, IQueryBuilder::PARAM_INT)))
-			->executeStatement();
-
-		foreach ($channelIds as $channelId) {
-			$row = new MedicationAbastece();
-			$row->setMedicationId($medicationId);
-			$row->setChannelId($channelId);
-			$this->insert($row);
-		}
 	}
 }
