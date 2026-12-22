@@ -54,18 +54,12 @@
 				:error="Boolean(problems.mg)"
 				:helperText="problems.mg" />
 			<div :data-invalid="problems.unit ? '' : undefined">
-				<NcSelect
+				<UnitSelect
 					v-model="unit"
 					class="medication-detail__field"
 					inputLabel="Unidad"
-					:options="units"
-					:disabled="writing"
-					taggable>
-					<template #option="{ label }">
-						{{ label }}
-						<small class="medication-detail__hint">{{ unitKind(label) }}</small>
-					</template>
-				</NcSelect>
+					:recordedUnits="recordedUnits"
+					:disabled="writing" />
 				<p v-if="problems.unit" class="medication-detail__problem">
 					{{ problems.unit }}
 				</p>
@@ -245,8 +239,9 @@ import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import NcSelect from '@nextcloud/vue/components/NcSelect'
 import NcTextArea from '@nextcloud/vue/components/NcTextArea'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
+import UnitSelect from './UnitSelect.vue'
 import { concentration, pregnancyLabel } from '../filters.js'
-import { FDA_OPTIONS, problemsOf, unitKind, unitOptions } from '../payload.js'
+import { FDA_OPTIONS, problemsOf } from '../payload.js'
 
 export default {
 	name: 'MedicationDetail',
@@ -258,6 +253,7 @@ export default {
 		NcSelect,
 		NcTextArea,
 		NcTextField,
+		UnitSelect,
 	},
 
 	props: {
@@ -299,10 +295,6 @@ export default {
 	},
 
 	computed: {
-		units() {
-			return unitOptions(this.recordedUnits)
-		},
-
 		/** NcSelect clears to null, the draft keeps ''. */
 		unit: {
 			get() {
@@ -405,7 +397,6 @@ export default {
 	},
 
 	methods: {
-		unitKind,
 
 		/**
 		 * The day of a server stamp (UTC) where the person reads it.

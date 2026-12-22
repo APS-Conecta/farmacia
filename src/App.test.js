@@ -2169,8 +2169,101 @@ describe('every concentración carries its unit (#202)', () => {
 	})
 })
 
-/** Picks a unit in the form's «Unidad» selector; null clears it. */
-async function chooseUnit(unit) {
-	dropdown('Unidad').vm.$emit('update:modelValue', unit)
+/** Picks a unit in a unit selector, the form's «Unidad» by default; null clears it. */
+async function chooseUnit(unit, label = 'Unidad') {
+	dropdown(label).vm.$emit('update:modelValue', unit)
 	await nextTick()
 }
+
+describe('«Falta la unidad» lists what to complete (#204)', () => {
+	const ONE = { id: 7, codigo: 'F-007', producto: 'Otra', farmaco: 'Losartán', mg: '100', unit: null, presentacion: 'Comprimido', categoryId: 1, retired: false }
+	const TWO = { id: 8, codigo: 'F-008', producto: 'Jarabe', mg: '5', unit: null, categoryId: 1, retired: false }
+	const THREE = { id: 9, codigo: 'F-009', producto: 'Gotas', mg: '2', unit: null, categoryId: 1, retired: false }
+	const COMPLETE = { id: 10, codigo: 'F-010', producto: 'Completa', mg: '50', unit: 'mg', categoryId: 1, retired: false }
+	const RETIRED = { id: 11, codigo: 'F-011', producto: 'Antigua', mg: '1', unit: null, categoryId: 1, retired: true }
+	const { medications, retired } = STATE
+
+	function open(rows) {
+		wrapper.unmount()
+		STATE.medications = rows
+		STATE.retired = [RETIRED]
+		wrapper = mount(App)
+		STATE.medications = medications
+		STATE.retired = retired
+	}
+
+	const listed = () => wrapper.findAll('.unidad-page__name').map((name) => name.text())
+	const entry = () => wrapper.findAll('.app-navigation li').map((li) => li.text().replace(/\s+/g, ' '))
+		.find((text) => text.startsWith('Falta la unidad'))
+	const rowUnit = (name) => wrapper.findAllComponents(NcSelect)
+		.find((select) => select.props('ariaLabelCombobox') === `Unidad de ${name}`)
+
+	async function assign(name, unit) {
+		rowUnit(name).vm.$emit('update:modelValue', unit)
+		await nextTick()
+	}
+
+	async function tick(name) {
+		await wrapper.findAll('.unidad-page__row').find((row) => row.text().includes(name)).find('input[type="checkbox"]').setValue(true)
+	}
+
+	it('is offered only while an active Medicamento has a value without its unit', async () => {
+		open([COMPLETE])
+		expect(entry()).toBeUndefined()
+		expect(wrapper.find('.app-navigation').text()).not.toContain('Por completar')
+
+		open([ONE, TWO, COMPLETE])
+		expect(wrapper.find('.app-navigation').text()).toContain('Por completar')
+		expect(entry()).toBe('Falta la unidad2')
+		await menu('Falta la unidad')
+		expect(listed()).toEqual(['Jarabe 5', 'Losartán 100'])
+	})
+
+	it('completes one row, which leaves the list, and the entry goes at zero', async () => {
+		open([ONE, TWO])
+		await menu('Falta la unidad')
+
+		const first = hold('put')
+		await assign('Losartán 100', 'mg')
+		expect(axios.put.mock.calls[0]).toEqual(['/apps/farmacia/medications/7', { unit: 'mg' }])
+		await first.resolve({ ...ONE, unit: 'mg' })
+		expect(listed()).toEqual(['Jarabe 5'])
+		expect(entry()).toBe('Falta la unidad1')
+
+		const second = hold('put')
+		await assign('Jarabe 5', 'mL')
+		await second.resolve({ ...TWO, unit: 'mL' })
+		expect(listed()).toEqual([])
+		expect(entry()).toBeUndefined()
+		expect(wrapper.find('.unidad-page').text()).toContain('Todos los medicamentos tienen su unidad.')
+	})
+
+	it('assigns one unit to every ticked row, and says which could not be saved', async () => {
+		open([ONE, TWO, THREE])
+		await menu('Falta la unidad')
+		expect(button('Asignar a los marcados').element.disabled).toBe(true)
+
+		await tick('Jarabe')
+		await tick('Losartán')
+		expect(button('Asignar a los marcados').element.disabled).toBe(true)
+		await assign('Gotas 2', null)
+		expect(axios.put).not.toHaveBeenCalled()
+		await chooseUnit('mg', 'Unidad para los marcados')
+		const first = hold('put')
+		const second = hold('put')
+		await click('Asignar a los marcados')
+		expect(button('Asignar a los marcados').element.disabled).toBe(true)
+		// A second choice while the writes fly sends nothing and reports nothing.
+		await assign('Gotas 2', 'g')
+		await first.resolve({ ...TWO, unit: 'mg' })
+		await second.reject({ response: { status: 422, data: { message: 'El registro está retirado.' } } })
+
+		expect(axios.put.mock.calls).toEqual([
+			['/apps/farmacia/medications/8', { unit: 'mg' }],
+			['/apps/farmacia/medications/7', { unit: 'mg' }],
+		])
+		expect(wrapper.find('.unidad-page .notecard--error').text()).toBe('No se guardó: «Losartán 100» (F-007): El registro está retirado.')
+		expect(listed()).toEqual(['Gotas 2', 'Losartán 100'])
+		expect(entry()).toBe('Falta la unidad2')
+	})
+})

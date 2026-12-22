@@ -97,6 +97,19 @@ final class UnitTest extends IntegrationTestCase {
 		$this->assertRefused('Falta la unidad de la concentración.', fn () => $this->medications->update($id, ['mg' => '500', 'observaciones' => 'Otra']));
 	}
 
+	public function testAUnitAloneChangesNothingElse(): void {
+		$id = $this->withoutUnit('UN-ONLY');
+		$before = $this->medications->read($id);
+		$this->assertRefused('La unidad no puede pasar de 64 caracteres.', fn () => $this->medications->update($id, ['unit' => str_repeat('a', 65)]));
+		$this->assertRefused('Escribe «UI»: una «U» sola se puede leer como un cero.', fn () => $this->medications->update($id, ['unit' => 'U']));
+
+		$after = $this->medications->update($id, ['unit' => 'mg']);
+
+		self::assertSame('mg', $after['unit']);
+		$changes = array_flip(['unit', 'updatedAt', 'updatedBy']);
+		self::assertSame(array_diff_key($before, $changes), array_diff_key($after, $changes));
+	}
+
 	public function testUndoingALoteRestoresARecordThatHadNoUnit(): void {
 		$id = $this->withoutUnit('UN-UNDO');
 		$apply = Server::get(ApplyService::class);

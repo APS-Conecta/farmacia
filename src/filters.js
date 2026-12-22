@@ -178,6 +178,15 @@ export function medicationName(medication) {
 	return farmaco ? [farmaco, concentration(medication)].filter(Boolean).join(' ') : producto
 }
 
+/**
+ * A row of «Falta la unidad»: the name and the value, without saying again that the unit is missing.
+ *
+ * @param medication
+ */
+export function unitlessName({ farmaco, producto, mg }) {
+	return `${farmaco || producto} ${mg}`
+}
+
 // Worst first; its place in this string is what the Embarazo column sorts by, and the options' order.
 export const FDA_WORST_FIRST = 'XDCBA'
 

@@ -41,6 +41,14 @@
 							Exportar planilla
 						</NcButton>
 					</li>
+					<template v-if="missingUnit.length > 0">
+						<NcAppNavigationCaption name="Por completar" />
+						<NcAppNavigationItem name="Falta la unidad" :active="vocabulary === 'unidad'" @click="openPage('unidad')">
+							<template #counter>
+								{{ missingUnit.length }}
+							</template>
+						</NcAppNavigationItem>
+					</template>
 					<NcAppNavigationCaption name="Configuración" />
 					<NcAppNavigationItem name="Trazadores" :active="vocabulary === 'trazadores'" @click="openPage('trazadores')">
 						<template #counter>
@@ -76,6 +84,15 @@
 					:busy="writeInFlight"
 					@close="openPage(null)"
 					@mark="setTrazador" />
+
+				<UnidadPage
+					v-else-if="vocabulary === 'unidad'"
+					:rows="missingUnit"
+					:recordedUnits="recordedUnits"
+					:error="error"
+					:busy="writeInFlight"
+					@close="openPage(null)"
+					@assign="setUnit" />
 
 				<VocabularyPage
 					v-else-if="vocabulary !== null"
@@ -202,9 +219,10 @@ import ImportDialog from './components/ImportDialog.vue'
 import MedicationDetail from './components/MedicationDetail.vue'
 import MedicationList from './components/MedicationList.vue'
 import TrazadoresPage from './components/TrazadoresPage.vue'
+import UnidadPage from './components/UnidadPage.vue'
 import VocabularyPage from './components/VocabularyPage.vue'
 import { messageFrom, safeError } from './api.js'
-import { emptyFilter, medicationName } from './filters.js'
+import { emptyFilter, medicationName, sortMedications, unitlessName } from './filters.js'
 import { blankDraft, draftFrom, mergeMedication, payload } from './payload.js'
 
 /**
@@ -270,6 +288,7 @@ export default {
 		MedicationDetail,
 		MedicationList,
 		TrazadoresPage,
+		UnidadPage,
 		VocabularyPage,
 		DownloadIcon,
 		PlusIcon,
@@ -311,7 +330,7 @@ export default {
 			retiredNotice: null,
 			// One write at a time; the sidebar stays on its record while it
 			// flies. The write in flight ('save', 'retire', 'restore',
-			// 'availability' or 'trazador'), null when none is (#97).
+			// 'availability', 'trazador' or 'unit'), null when none is (#97).
 			writing: null,
 			error: '',
 			// The import review: one flag for the dialog, one document for
@@ -337,7 +356,7 @@ export default {
 			importReverted: false,
 			// The export's said-before screen: one flag, nothing to hold.
 			exporting: false,
-			// The «Configuración» page shown instead of the list: 'trazadores' | 'categories' | 'abastece' | null.
+			// The page shown instead of the list: 'unidad' | 'trazadores' | 'categories' | 'abastece' | null.
 			vocabulary: null,
 			vocabularyError: '',
 			// The live opening of the page: openVocabulary ends the previous
@@ -373,6 +392,11 @@ export default {
 				}
 			}
 			return uses
+		},
+
+		/** The active Medicamentos with a value and no unit, by name. */
+		missingUnit() {
+			return sortMedications((this.medications ?? []).filter((m) => m.mg && !m.unit), { key: 'name', direction: 1 })
 		},
 
 		trazadorCount() {
@@ -552,7 +576,7 @@ export default {
 		},
 
 		/**
-		 * The list (null) or a «Configuración» page; an open record closes, asking first.
+		 * The list (null) or a page of the left menu; an open record closes, asking first.
 		 *
 		 * @param {string|null} which
 		 */
@@ -751,6 +775,34 @@ export default {
 				fallback: 'No se pudo cambiar el trazador. Revisa la conexión e inténtalo de nuevo.',
 				kind: 'trazador',
 			})
+		},
+
+		/**
+		 * «Falta la unidad», one row or every ticked one: the unit alone is sent, so nothing else changes. One
+		 * request per Medicamento, so a refused one leaves the others saved; the page then says which.
+		 *
+		 * @param root0
+		 * @param root0.ids
+		 * @param root0.unit
+		 */
+		async setUnit({ ids, unit }) {
+			if (this.writing) {
+				return
+			}
+			const failed = []
+			for (const id of ids) {
+				const medication = this.medications.find((m) => m.id === id)
+				const data = await this.writeMedication({
+					request: () => axios.put(generateUrl(`/apps/farmacia/medications/${id}`), { unit }),
+					label: 'could not set the unit',
+					fallback: 'No se pudo guardar la unidad. Revisa la conexión e inténtalo de nuevo.',
+					kind: 'unit',
+				})
+				if (data === null) {
+					failed.push(`«${unitlessName(medication)}» (${medication.codigo}): ${this.error}`)
+				}
+			}
+			this.error = failed.length > 0 ? `No se guardó: ${failed.join(' ')}` : ''
 		},
 
 		async undoRetire() {

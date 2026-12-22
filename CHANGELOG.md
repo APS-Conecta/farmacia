@@ -9,6 +9,8 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- «Falta la unidad», under «Por completar» in the left menu while an active Medicamento has a value without its unit:
+  editors pick the unit row by row or one for several ticked rows, and the page says which could not be saved (#204).
 - A concentración carries its unit: the form offers the units by kind and takes another one, «µg» is stored as «mcg»
   and «cc» as «mL», a lone «U» is refused, and a value and its unit go together on the form and the API, which adds
   `unit`. A stored or imported value without a unit reads «falta la unidad» (#202).
