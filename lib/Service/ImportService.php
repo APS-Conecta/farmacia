@@ -544,8 +544,13 @@ class ImportService {
 			}
 		}
 
-		if (($payload['unit'] ?? '') !== '' && trim((string)($payload['mg'] ?? $storedMg)) === '') {
-			throw new InvalidMedicationException(MedicationService::UNIT_WITHOUT_VALUE);
+		if (($payload['unit'] ?? '') !== '') {
+			$value = trim((string)($payload['mg'] ?? $storedMg));
+			if ($value === '') {
+				throw new InvalidMedicationException(MedicationService::UNIT_WITHOUT_VALUE);
+			}
+			// Refused here as the write would refuse it, so it is one problem row and not the whole lote.
+			MedicationService::valueBeside($value, $payload['unit']);
 		}
 
 		return $payload;

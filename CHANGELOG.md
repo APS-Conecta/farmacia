@@ -54,6 +54,8 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- A value that already carries its unit («500 mg») never gets a second one: giving it that unit stores «500» + «mg»,
+  and giving it another one is refused, or is a problem row in the import, with a sentence that names both (#258).
 - A Restricción is stored on one line, and a stored one with a line break stays one in the form (#243).
 
 ## [0.14.2] - 2026-12-19
