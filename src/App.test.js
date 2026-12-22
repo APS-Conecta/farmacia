@@ -1476,6 +1476,7 @@ describe('the Medicamentos table (#194)', () => {
 		}
 		expect([pregnancy, renal, ges, channels, comments]).toEqual(['Categoría X', 'Reducir dosis', '34, 85', 'CESFAM', 'Comprar en CESFAM'])
 		expect(cells(0).slice(2, 4)).toEqual(['Sin dato', 'Sin dato'])
+		expect(wrapper.findAll('tbody tr')[0].findAll('td')[1].element.children.length).toBe(0)
 		expect(cells(0)[0]).not.toContain('Trazador')
 		expect(cells(0)[0]).not.toContain('Riesgo colinérgico')
 	})

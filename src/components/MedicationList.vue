@@ -124,8 +124,10 @@
 								<span v-if="m.retired" class="medication-list__tag medication-list__tag--warning">Retirado</span>
 							</template>
 							<template v-else-if="column.id === 'use'">
-								<div>{{ m.indicacion }}</div>
-								<strong>{{ m.dosificacion }}</strong>
+								<div v-if="m.indicacion">
+									{{ m.indicacion }}
+								</div>
+								<strong v-if="m.dosificacion">{{ m.dosificacion }}</strong>
 								<div v-for="restriction in m.restricciones" :key="restriction">
 									{{ restriction }}
 								</div>
@@ -390,6 +392,8 @@ button.button-vue.medication-list__plain {
 	min-height: 0;
 	padding: 0;
 	border: 0;
+	/* The button's rounded corner would cut the first letter. */
+	border-radius: 0;
 	color: inherit;
 	text-align: start;
 }
