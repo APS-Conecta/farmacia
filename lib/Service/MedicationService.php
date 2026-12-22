@@ -70,9 +70,9 @@ class MedicationService {
 
 	/**
 	 * The largest number the Types::INTEGER (signed 32-bit)
-	 * `farmacia_medication_ges.number` column holds; the staging judge reads it too.
+	 * `farmacia_medication_ges.number` column holds.
 	 */
-	public const GES_NUMBER_MAX = 2147483647;
+	private const GES_NUMBER_MAX = 2147483647;
 
 	public function __construct(
 		private MedicationMapper $medications,
@@ -350,14 +350,22 @@ class MedicationService {
 		return $flag;
 	}
 
+	/**
+	 * Whether a value is a GES number: whole, from 1 to GES_NUMBER_MAX. The
+	 * write, the staging judge and the derivation all read this.
+	 */
+	public static function isGesNumber(mixed $value): bool {
+		return (is_int($value) || (is_string($value) && ctype_digit($value)))
+			&& (int)$value >= 1 && (int)$value <= self::GES_NUMBER_MAX;
+	}
+
 	private function gesList(array $values): array {
 		$numbers = [];
 		foreach ($values as $value) {
-			$number = is_int($value) || (is_string($value) && ctype_digit($value)) ? (int)$value : null;
-			if ($number === null || $number < 1 || $number > self::GES_NUMBER_MAX) {
+			if (!self::isGesNumber($value)) {
 				throw new InvalidMedicationException(sprintf('El número GES «%s» no es un número de problema GES.', is_scalar($value) ? (string)$value : gettype($value)));
 			}
-			$numbers[] = $number;
+			$numbers[] = (int)$value;
 		}
 		$numbers = array_values(array_unique($numbers));
 		self::cap($numbers, 'números GES');
