@@ -7,6 +7,7 @@ declare(strict_types=1);
 namespace OCA\Farmacia\Tests\Unit\Db;
 
 use OCA\Farmacia\Db\MedicationAbasteceMapper;
+use OCA\Farmacia\Db\MedicationChildMapper;
 use OCA\Farmacia\Db\MedicationGesMapper;
 use OCA\Farmacia\Db\MedicationRestrictionMapper;
 use OCP\DB\IResult;
@@ -18,7 +19,8 @@ use PHPUnit\Framework\TestCase;
 /**
  * The child mappers' bulk read, forIds(): Nextcloud's QueryBuilder logs a core
  * error for an array parameter over 1000 entries and Oracle rejects the query,
- * so a longer id list is read in chunks into the same map one query would give.
+ * so a longer id list (MedicationChildMapper::MAX_IDS_PER_QUERY) is read in
+ * chunks into the same map one query would give.
  */
 class MedicationChildMappersTest extends TestCase {
 	/** @var list<list<int>> the id list each executed query carried */
@@ -35,12 +37,15 @@ class MedicationChildMappersTest extends TestCase {
 
 	/** @dataProvider mapperProvider */
 	public function testForIdsReadsAtMostAThousandIdsPerQuery(string $class, string $column, string $cast): void {
-		$byMedication = (new $class($this->connection($column)))->forIds(range(1, 2500));
+		$max = MedicationChildMapper::MAX_IDS_PER_QUERY;
+		$all = range(1, 2 * $max + 500);
+		$mapper = new $class($this->connection($column));
+		$byMedication = $mapper->forIds($all);
 
-		self::assertSame([1000, 1000, 500], array_map('count', $this->executed));
-		self::assertSame(range(1, 2500), array_merge(...$this->executed));
+		self::assertSame([$max, $max, 500], array_map('count', $this->executed));
+		self::assertSame($all, array_merge(...$this->executed));
 		$expected = [];
-		foreach (range(1, 2500) as $id) {
+		foreach ($all as $id) {
 			$expected[$id] = [$cast((string)$id)];
 		}
 		$expected[1500][] = $cast('1');
@@ -54,14 +59,15 @@ class MedicationChildMappersTest extends TestCase {
 	 * @dataProvider mapperProvider
 	 */
 	public function testForIdsWithARepeatedIdReadsItsChildrenOnce(string $class, string $column, string $cast): void {
-		$ids = array_merge([7], range(8, 1506), [7]);
+		$max = MedicationChildMapper::MAX_IDS_PER_QUERY;
+		$ids = array_merge([7], range(8, $max + 506), [7]);
 
 		$byMedication = (new $class($this->connection($column)))->forIds($ids);
 
 		self::assertSame([$cast('7')], $byMedication[7]);
 		$bound = array_merge(...$this->executed);
 		self::assertSame($bound, array_values(array_unique($bound)));
-		self::assertSame([1000, 500], array_map('count', $this->executed));
+		self::assertSame([$max, 500], array_map('count', $this->executed));
 	}
 
 	/** @dataProvider mapperProvider */
