@@ -53,10 +53,7 @@ final class ImportServiceTest extends TestCase {
 		$this->children = $this->createMock(MedicationChildren::class);
 		$this->batches = $this->createMock(ImportBatchMapper::class);
 		$this->rows = $this->createMock(ImportRowMapper::class);
-		$this->service = new ImportService(
-			$this->csv, $this->categories, $this->channels, $this->medications,
-			$this->children, $this->batches, $this->rows,
-		);
+		$this->service = $this->serviceReading($this->csv);
 
 		// The mapper mocks the transaction and the inserts run through: the
 		// service's atomicity contract is exercised for real in ImportStagingTest;
@@ -231,6 +228,13 @@ final class ImportServiceTest extends TestCase {
 		self::assertSame('unchanged', $doc['rows'][0]['disposition'], 'a column the file does not carry is a field the apply does not touch');
 	}
 
+	private function serviceReading(CsvReader $csv): ImportService {
+		return new ImportService(
+			$csv, $this->categories, $this->channels, $this->medications,
+			$this->children, $this->batches, $this->rows,
+		);
+	}
+
 	public function testALineShorterThanItsHeadingKeepsTheStoredClinicalSafetyFields(): void {
 		$this->wire();
 		$stored = self::medication('F-001');
@@ -239,10 +243,7 @@ final class ImportServiceTest extends TestCase {
 		$stored->setAjusteRenal('Evitar si TFG < 30');
 		$this->wireStored($stored);
 		// The real reader: the case is the path from a short line to the judgement.
-		$service = new ImportService(
-			new CsvReader(), $this->categories, $this->channels, $this->medications,
-			$this->children, $this->batches, $this->rows,
-		);
+		$service = $this->serviceReading(new CsvReader());
 
 		$doc = $service->stage(
 			"Código;Producto;Riesgo colinérgico AM;FDA embarazo;Ajuste renal\nF-001;Producto de prueba",
@@ -855,10 +856,7 @@ final class ImportServiceTest extends TestCase {
 		$this->batches->expects(self::never())->method('insert');
 		// The real reader: the case is the path from the clashing headings to
 		// the refusal, not the reader's own fold.
-		$service = new ImportService(
-			new CsvReader(), $this->categories, $this->channels, $this->medications,
-			$this->children, $this->batches, $this->rows,
-		);
+		$service = $this->serviceReading(new CsvReader());
 
 		try {
 			$service->stage("Código;Fármaco;Fármaco (DCI)\nF-001;paracetamol;\n", 'planilla.csv', null);
