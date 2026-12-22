@@ -165,4 +165,15 @@ describe('MedicationDetail inside a keyed host (L2-16)', () => {
 
 		expect(wrapper.find('.medication-detail__hint').text()).toBe(line)
 	})
+
+	it.each([
+		['a reader', false, false],
+		['a retired record', true, true],
+	])('shows %s the mark without its button', (_, canEdit, retired) => {
+		const draft = draftFrom({ id: 1, retired, unavailableSince: '2026-12-20 12:00:00' })
+		const wrapper = mount(MedicationDetail, { props: { draft, canEdit, categories: [], abastece: [] } })
+
+		expect(wrapper.text()).toContain('Sin disponibilidad desde el 20-12-2026')
+		expect(wrapper.text()).not.toContain('Marcar')
+	})
 })

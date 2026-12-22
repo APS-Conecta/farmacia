@@ -1914,3 +1914,44 @@ describe('the left menu is the editors\' workplace (#198)', () => {
 		expect(isOpen()).toBe(false)
 	})
 })
+
+describe('«Sin disponibilidad» is one button in the ficha (#200)', () => {
+	const URL = '/apps/farmacia/medications/1/unavailable'
+
+	function row(name) {
+		return wrapper.findAll('tbody tr').find((line) => line.text().includes(name)).text()
+	}
+
+	it('marks and unmarks, with the date in the ficha and the mark in the row', async () => {
+		process.env.TZ = 'America/Santiago'
+		await select('Amoxicilina')
+		const mark = hold('post')
+		await click('Marcar sin disponibilidad')
+		// The server stamps UTC: 01:00 on the 21st is still the 20th in Chile.
+		await mark.resolve({ ...A, unavailableSince: '2026-12-21 01:00:00' })
+
+		expect(axios.post.mock.calls[0][0]).toBe(URL)
+		expect(wrapper.find('.medication-ficha .notecard--warning').text()).toBe('Sin disponibilidad desde el 20-12-2026')
+		expect(row('Amoxicilina')).toContain('Sin disponibilidad')
+		expect(row('Losartán')).not.toContain('Sin disponibilidad')
+
+		const unmark = hold('delete')
+		await click('Marcar disponible')
+		await unmark.resolve({ ...A, unavailableSince: null })
+
+		expect(axios.delete.mock.calls[0][0]).toBe(URL)
+		expect(wrapper.find('.medication-ficha').text()).not.toContain('Sin disponibilidad desde')
+		expect(row('Amoxicilina')).not.toContain('Sin disponibilidad')
+		expect(button('Marcar sin disponibilidad').exists()).toBe(true)
+	})
+
+	it('says why when the mark is refused, and leaves the record unmarked', async () => {
+		await select('Amoxicilina')
+		const mark = hold('post')
+		await click('Marcar sin disponibilidad')
+		await mark.reject(REFUSED)
+
+		expect(errorCard()).toContain(SENTENCE)
+		expect(row('Amoxicilina')).not.toContain('Sin disponibilidad')
+	})
+})

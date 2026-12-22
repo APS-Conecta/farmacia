@@ -53,6 +53,8 @@ use OCP\AppFramework\Db\Entity;
  * @method void setUpdatedAt(\DateTime $updatedAt)
  * @method ?string getUpdatedBy()
  * @method void setUpdatedBy(?string $updatedBy)
+ * @method ?\DateTime getUnavailableSince()
+ * @method void setUnavailableSince(?\DateTime $unavailableSince)
  */
 class Medication extends Entity {
 	protected $codigo = '';
@@ -77,6 +79,8 @@ class Medication extends Entity {
 	protected $updatedAt = null;
 	// The account's uid; comparable() leaves it out, so no import compares it.
 	protected $updatedBy = null;
+	// «Sin disponibilidad» since this moment; null is available. comparable() leaves it out, as updatedBy.
+	protected $unavailableSince = null;
 
 	public function __construct() {
 		$this->addType('categoryId', 'integer');
@@ -84,6 +88,7 @@ class Medication extends Entity {
 		$this->addType('riesgoColinergicoAm', 'boolean');
 		$this->addType('retired', 'boolean');
 		$this->addType('updatedAt', 'datetime');
+		$this->addType('unavailableSince', 'datetime');
 	}
 
 	/**
@@ -117,6 +122,7 @@ class Medication extends Entity {
 			'retired' => (bool)$this->getRetired(),
 			'updatedAt' => $this->getUpdatedAt()?->format('Y-m-d H:i:s'),
 			'updatedBy' => $updatedBy,
+			'unavailableSince' => $this->getUnavailableSince()?->format('Y-m-d H:i:s'),
 		];
 	}
 

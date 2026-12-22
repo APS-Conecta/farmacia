@@ -16,12 +16,16 @@ export { fold }
 export const NO_DATA = '-'
 
 /** The Seguimiento dropdown's options. */
-export const SEGMENTS = { ges: 'GES', trazador: 'Trazadores' }
+export const SEGMENTS = { ges: 'GES', trazador: 'Trazadores', unavailable: 'Sin disponibilidad' }
 
 /** What each dropdown reads in a record: the options it falls under. */
 const VALUES = {
 	category: (m) => [String(m.categoryId)],
-	segment: (m) => [...(m.ges?.length ? ['ges'] : []), ...(m.trazador ? ['trazador'] : [])],
+	segment: (m) => [
+		...(m.ges?.length ? ['ges'] : []),
+		...(m.trazador ? ['trazador'] : []),
+		...(m.unavailableSince ? ['unavailable'] : []),
+	],
 	channel: (m) => (m.abastece ?? []).map(String),
 	programa: (m) => m.programa ? [m.programa] : [],
 	pregnancy: (m) => [m.fdaEmbarazo || NO_DATA],

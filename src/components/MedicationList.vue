@@ -105,6 +105,9 @@
 									{{ medicationName(m) }}
 								</NcButton>
 								<small>{{ [m.presentacion, m.codigo].filter(Boolean).join(' · ') }}</small>
+								<span v-if="m.unavailableSince" class="medication-list__tag medication-list__tag--warning">
+									Sin disponibilidad
+								</span>
 								<span v-if="m.riesgoColinergicoAm" class="medication-list__tag medication-list__tag--warning">
 									Riesgo colinérgico
 								</span>

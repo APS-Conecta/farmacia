@@ -19,14 +19,18 @@ a reference quietly becomes a stock system nobody maintains.
 
 **The arsenal is a vademécum: no quantities, no expiry dates, no lots, no orders — and the schema
 says so.** `farmacia_medication`'s columns (`changeSchema()` in
-`farmacia/lib/Migration/Version000100Date20260917000000.php`, and `updated_by` in
-`farmacia/lib/Migration/Version001500Date20261222000000.php`) are the reference's own: `codigo`,
+`farmacia/lib/Migration/Version000100Date20260917000000.php`, `updated_by` in
+`farmacia/lib/Migration/Version001500Date20261222000000.php`, and `unavailable_since` in
+`farmacia/lib/Migration/Version001500Date20261222010000.php`) are the reference's own: `codigo`,
 `producto`, `farmaco`, `mg`, `presentacion`, `programa`, `trazador`, `indicacion`, `dosificacion`,
 `precauciones`, `observaciones`, `riesgo_colinergico_am`, `fda_embarazo`, `ajuste_renal`,
-`category_id`, `retired`, `updated_at`, `updated_by`. There is no quantity column, no expiry column,
+`category_id`, `retired`, `updated_at`, `updated_by`, `unavailable_since`. There is no quantity column, no expiry column,
 and nothing to receive a stock movement. [`CONTEXT.md`](../../CONTEXT.md) carries the vocabulary
 half: _Avoid_ «stock», «inventario», «bodega» — the words that would smuggle the missing model back
 in.
+
+«Sin disponibilidad» keeps to this decision: it is a mark a person sets and clears, with the date it
+began, and nothing is counted or moved.
 
 ## Consequences
 

@@ -24,6 +24,9 @@ _Avoid_: familia, clase ATC (it is not the ATC classification).
 
 **Trazador**: a flag marking a medication of monitoring/epidemiological use.
 
+**Sin disponibilidad**: an editor's mark on a Medicamento the pharmacy cannot give, with the date it
+began. It counts nothing (ADR-0004): no quantity, note, alternative or end date.
+
 **Categoría FDA**: A, B, C, D or X in pregnancy. Empty = no data (not the same as safe).
 
 **Retirar / restaurar**: logical removal and recovery. Nothing is deleted. _Avoid_: eliminar.

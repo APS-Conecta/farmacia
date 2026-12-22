@@ -156,6 +156,10 @@
 			{{ error }}
 		</NcNoteCard>
 
+		<NcNoteCard v-if="draft.unavailableSince" type="warning">
+			Sin disponibilidad desde el {{ localDay(draft.unavailableSince) }}
+		</NcNoteCard>
+
 		<NcNoteCard v-if="draft.retired" type="warning">
 			Está retirado: no aparece en la lista.
 		</NcNoteCard>
@@ -185,6 +189,9 @@
 			<template v-else>
 				<NcButton variant="primary" :disabled="writing" @click="$emit('edit')">
 					Editar
+				</NcButton>
+				<NcButton variant="secondary" :disabled="writing" @click="$emit('availability', !draft.unavailableSince)">
+					{{ draft.unavailableSince ? 'Marcar disponible' : 'Marcar sin disponibilidad' }}
 				</NcButton>
 				<NcButton variant="tertiary" :disabled="writing" @click="confirmingRetire = true">
 					Retirar
@@ -255,7 +262,7 @@ export default {
 		error: { type: String, default: '' },
 	},
 
-	emits: ['save', 'edit', 'cancel', 'retire', 'restore', 'discard', 'keep'],
+	emits: ['save', 'edit', 'cancel', 'retire', 'restore', 'availability', 'discard', 'keep'],
 
 	data() {
 		return {
@@ -302,10 +309,9 @@ export default {
 			},
 		},
 
-		/** The day of the last change where the person reads it (the server stamps UTC), and who made it when known. */
+		/** The day of the last change, and who made it when known. */
 		lastChange() {
-			const day = new Date(`${this.draft.updatedAt.replace(' ', 'T')}Z`)
-				.toLocaleDateString('es-CL', { day: '2-digit', month: '2-digit', year: 'numeric' })
+			const day = this.localDay(this.draft.updatedAt)
 
 			return `Actualizado el ${day}${this.draft.updatedBy ? ` por ${this.draft.updatedBy}` : ''}`
 		},
@@ -359,6 +365,16 @@ export default {
 	},
 
 	methods: {
+		/**
+		 * The day of a server stamp (UTC) where the person reads it.
+		 *
+		 * @param stamp
+		 */
+		localDay(stamp) {
+			return new Date(`${stamp.replace(' ', 'T')}Z`)
+				.toLocaleDateString('es-CL', { day: '2-digit', month: '2-digit', year: 'numeric' })
+		},
+
 		async submit() {
 			if (this.writing || this.asking) {
 				return

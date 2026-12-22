@@ -130,6 +130,7 @@
 					@cancel="cancelEdit"
 					@retire="retire"
 					@restore="restore"
+					@availability="setUnavailable"
 					@discard="discardChanges"
 					@keep="pending = null" />
 			</NcAppSidebar>
@@ -688,6 +689,24 @@ export default {
 
 		async restore() {
 			const data = await this.restoreMedication(this.draft.id)
+			if (data !== null) {
+				this.show(draftFrom(data))
+			}
+		},
+
+		/**
+		 * «Marcar sin disponibilidad» and «Marcar disponible».
+		 *
+		 * @param unavailable
+		 */
+		async setUnavailable(unavailable) {
+			const url = generateUrl(`/apps/farmacia/medications/${this.draft.id}/unavailable`)
+			const data = await this.writeMedication({
+				request: () => unavailable ? axios.post(url) : axios.delete(url),
+				label: 'could not set the availability',
+				fallback: 'No se pudo cambiar la disponibilidad. Revisa la conexión e inténtalo de nuevo.',
+				kind: 'availability',
+			})
 			if (data !== null) {
 				this.show(draftFrom(data))
 			}

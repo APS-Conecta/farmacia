@@ -95,6 +95,8 @@ export function blankDraft() {
 		// Display-only: stamped by the server on every write.
 		updatedAt: null,
 		updatedBy: null,
+		// Display-only: changed only through «Marcar sin disponibilidad» / «Marcar disponible».
+		unavailableSince: null,
 		// Display-only: changed only through Retirar / Restaurar, never a save.
 		retired: false,
 	}
@@ -136,6 +138,7 @@ export function draftFrom(medication) {
 		ajusteRenal: medication.ajusteRenal ?? '',
 		updatedAt: medication.updatedAt ?? null,
 		updatedBy: medication.updatedBy ?? null,
+		unavailableSince: medication.unavailableSince ?? null,
 		retired: Boolean(medication.retired),
 	}
 }
@@ -158,7 +161,7 @@ export function payload(draft) {
 	// own guarded action; key only mounts the sidebar. Everything else is
 	// the record's editable content.
 	// eslint-disable-next-line no-unused-vars -- the rest pattern leaves these five fields out of the payload.
-	const { id, key, updatedAt, updatedBy, retired, ...fields } = draft
+	const { id, key, updatedAt, updatedBy, unavailableSince, retired, ...fields } = draft
 
 	return {
 		...fields,

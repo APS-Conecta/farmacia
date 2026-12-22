@@ -7,8 +7,6 @@ declare(strict_types=1);
 
 namespace OCA\Farmacia\Tests\Integration;
 
-use OC\DB\Connection;
-use OC\DB\MigrationService;
 use OCA\Farmacia\Command\Import;
 use OCA\Farmacia\Db\MedicationMapper;
 use OCA\Farmacia\Service\ApplyService;
@@ -138,16 +136,8 @@ final class LastChangedByTest extends IntegrationTestCase {
 		$this->assertLastChangedBy($account, $id);
 	}
 
-	/** An upgrade runs the step alone, on a table that lacks the column. */
 	public function testTheMigrationStepAddsTheColumn(): void {
-		$connection = Server::get(Connection::class);
-		$table = $connection->getPrefix() . 'farmacia_medication';
-		$connection->executeStatement("ALTER TABLE $table DROP COLUMN IF EXISTS updated_by");
-
-		$migrations = new MigrationService('farmacia', $connection);
-		$migrations->executeStep('001500Date20261222000000');
-		// A second run finds the column and changes nothing.
-		$migrations->executeStep('001500Date20261222000000');
+		$this->upgradeColumn('updated_by', '001500Date20261222000000');
 
 		$account = $this->signInNamed();
 		$this->assertLastChangedBy($account, $this->medication($this->codigo));

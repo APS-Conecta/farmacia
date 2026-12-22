@@ -9,6 +9,9 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- «Sin disponibilidad»: editors mark a Medicamento and unmark it with one button in the ficha. The table, the cards
+  and the ficha show the mark, the ficha with the date it began, and Seguimiento filters by it. It counts nothing, and
+  the Planilla and the Lotes leave it alone. The API adds `unavailableSince` (#200).
 - The ficha ends with the day of the last change and the display name of the account that made it. A record with no
   stored account, one changed through occ, and one whose account no longer exists show only the date. The API adds
   `updatedBy` (#199).

@@ -62,6 +62,24 @@ class MedicationController extends Controller {
 	}
 
 	#[NoAdminRequired]
+	public function markUnavailable(int $id): JSONResponse {
+		return $this->setUnavailable($id, true, 'MARK_UNAVAILABLE_MEDICATION');
+	}
+
+	#[NoAdminRequired]
+	public function markAvailable(int $id): JSONResponse {
+		return $this->setUnavailable($id, false, 'MARK_AVAILABLE_MEDICATION');
+	}
+
+	private function setUnavailable(int $id, bool $unavailable, string $action): JSONResponse {
+		return $this->attempt(function () use ($id, $unavailable, $action): array {
+			$res = $this->medications->setUnavailable($id, $unavailable);
+			$this->audit->medication($action, $id, $res['codigo'] ?? null);
+			return $res;
+		});
+	}
+
+	#[NoAdminRequired]
 	public function retired(): JSONResponse {
 		return $this->attempt(fn (): array => $this->medications->listRetired());
 	}
