@@ -15,6 +15,7 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 - The active Medicamentos read in one bordered table, or as cards with «Tarjetas» and always on a phone: name,
   presentación, código, «Riesgo colinérgico», «Trazador», indication and dose, pregnancy, renal adjustment, GES,
   Abastece and «Comentarios» (the stored Observaciones). Medicamento, Embarazo and GES sort from their titles (#194).
+- The search, in the app and through `?search=`, also finds by código, indication and Programa (#195).
 
 ## [0.14.2] - 2026-12-19
 

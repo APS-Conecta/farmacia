@@ -42,6 +42,14 @@ describe('matches', () => {
 		expect(matches(MEDICATIONS[0], 'analgésico', 'Analgésicos')).toBe(true)
 	})
 
+	it('matches on código, indication and Programa', () => {
+		const enalapril = { codigo: 'FAR-0042', producto: 'Enalapril 10 mg', farmaco: 'enalapril', indicacion: 'Hipertensión arterial', programa: 'Salud Cardiovascular' }
+		expect(matches(enalapril, 'far-0042', null)).toBe(true)
+		expect(matches(enalapril, 'hipertension', null)).toBe(true)
+		expect(matches(enalapril, 'SALUD CARDIO', null)).toBe(true)
+		expect(matches(enalapril, 'diabetes', null)).toBe(false)
+	})
+
 	it('returns true for empty query', () => {
 		expect(matches(MEDICATIONS[0], '', null)).toBe(true)
 	})
