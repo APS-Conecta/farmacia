@@ -3548,7 +3548,7 @@ describe('«Imprimir»', () => {
 		window.dispatchEvent(new Event('resize'))
 		expect(shrunk.style.transform).toBe('scale(0.5)')
 
-		const imprimir = [...document.querySelectorAll('.farmacia-print-dialog__options button')].find((candidate) => candidate.textContent.trim() === 'Imprimir')
+		const imprimir = findButtonIn('Imprimir', document.querySelector('.farmacia-print-dialog__options'))
 		imprimir.click()
 		expect(window.print).toHaveBeenCalled()
 		expect(document.querySelectorAll('body > .farmacia-print .farmacia-sheet')).toHaveLength(1)
