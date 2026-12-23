@@ -11,14 +11,14 @@ category itself and combines it with a therapeutic category, a channel or a Prog
 ## Decision
 
 **One dataset, one choice per dropdown, and dropdowns combine.** The banner holds the search,
-Categoría, Seguimiento, Abastece and Programa, and under «Seguridad» Embarazo, Ajuste renal (ERC)
-and Adulto mayor. The rules kept from ADR-0002:
+Categoría, Seguimiento, Abastece and Programa, and under «Seguridad» Embarazo, Lactancia, Ajuste renal
+(ERC) and Adulto mayor. The rules kept from ADR-0002:
 
 - One dataset: a filter changes what is listed, never the data.
 - The filters are pure functions in the browser (`filterMedications()` in `farmacia/src/filters.js`);
   the filter never leaves it, and the OCS narrowing (`?gestacion=`, `?renal_ajuste=`) stays its own.
 - Empty means «sin dato», not safe: `NO_DATA` lists those records, and `missingData()` counts them
-  while a level of Embarazo or Ajuste renal is chosen.
+  while a level of Embarazo, Lactancia or Ajuste renal is chosen.
 
 Retired Medicamentos have no screen of their own: `retiredMatches()` lists them under the results
 when a search names them, for an editor; the dropdowns do not narrow that list.

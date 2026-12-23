@@ -10,6 +10,7 @@ use OCA\Farmacia\Db\Channel;
 use OCA\Farmacia\Db\ChannelMapper;
 use OCA\Farmacia\Db\ImportBatch;
 use OCA\Farmacia\Db\ImportBatchMapper;
+use OCA\Farmacia\Db\Medication;
 use OCA\Farmacia\Db\MedicationMapper;
 use OCA\Farmacia\Exception\InvalidImportException;
 use OCA\Farmacia\Service\ApplyService;
@@ -148,7 +149,10 @@ final class ApplyRevertTest extends IntegrationTestCase {
 	}
 
 	public function testApplyThenRevertRestoresTheArsenal(): void {
-		$id = $this->medication('AR-001', ['producto' => 'Nombre original', 'ges' => [17], 'restricciones' => ['Solo receta retenida'], 'pregnancyNote' => 'Nota original']);
+		$id = $this->medication('AR-001', ['producto' => 'Nombre original', 'ges' => [17], 'restricciones' => ['Solo receta retenida'], 'pregnancyNote' => 'Nota original',
+			'breastfeedingLevelId' => $this->levelId('Evitar'), 'breastfeedingNote' => 'Aviso ficticio']);
+		$lactation = static fn (Medication $m): array => [$m->getBreastfeedingLevelId(), $m->getBreastfeedingNote()];
+		$before = [$this->levelId('Evitar'), 'Aviso ficticio'];
 
 		$doc = $this->stage("Código;Producto;Categoría;GES;Embarazo nota\nAR-001;Nombre cambiado;Otros;1;Nota cambiada\nAR-002;Producto nuevo;Otros;;\n", 'ar.csv');
 		$applied = $this->apply->apply((int)$doc['batch']['id']);
@@ -157,6 +161,7 @@ final class ApplyRevertTest extends IntegrationTestCase {
 		$updated = Server::get(MedicationMapper::class)->findByCodigo('AR-001');
 		self::assertSame('Nombre cambiado', $updated->getProducto());
 		self::assertSame('Nota cambiada', $updated->getPregnancyNote());
+		self::assertSame($before, $lactation($updated), 'an import leaves the breastfeeding level and note alone');
 
 		$revert = $this->apply->revert((int)$doc['batch']['id'], 'test');
 		$this->createdBatches[] = (int)$revert['id'];
@@ -167,6 +172,7 @@ final class ApplyRevertTest extends IntegrationTestCase {
 		$restored = Server::get(MedicationMapper::class)->find($id);
 		self::assertSame('Nombre original', $restored->getProducto(), 'the before-image overlay');
 		self::assertSame('Nota original', $restored->getPregnancyNote());
+		self::assertSame($before, $lactation($restored));
 		self::assertSame([17], Server::get(\OCA\Farmacia\Db\MedicationGesMapper::class)->findAllFor($id));
 		self::assertSame(['Solo receta retenida'], Server::get(\OCA\Farmacia\Db\MedicationRestrictionMapper::class)->findAllFor($id));
 

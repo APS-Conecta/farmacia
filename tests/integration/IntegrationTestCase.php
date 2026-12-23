@@ -151,6 +151,14 @@ abstract class IntegrationTestCase extends TestCase {
 		self::fail("the seed should have created the \"$slug\" category");
 	}
 
+	/** The id of a seeded breastfeeding level. */
+	protected function levelId(string $name): int {
+		return $this->idOfWord(array_map(
+			static fn (array $level): array => ['id' => $level['id'], 'label' => $level['name']],
+			Server::get(VocabularyService::class)->breastfeedingLevels(),
+		), $name);
+	}
+
 	/** A vocabulary word this test added, registered for cleanup and answered by its id. */
 	protected function addCategoryTracked(string $label): int {
 		$id = $this->idOfWord(Server::get(VocabularyService::class)->addCategory($label), $label);

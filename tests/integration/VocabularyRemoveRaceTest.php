@@ -7,6 +7,7 @@ declare(strict_types=1);
 
 namespace OCA\Farmacia\Tests\Integration;
 
+use OCA\Farmacia\Db\BreastfeedingLevelMapper;
 use OCA\Farmacia\Db\Category;
 use OCA\Farmacia\Db\CategoryMapper;
 use OCA\Farmacia\Db\Channel;
@@ -128,6 +129,7 @@ final class VocabularyRemoveRaceTest extends VocabularyRaceTestCase {
 			Server::get(VocabularyService::class),
 			Server::get(MedicationChildren::class),
 			Server::get(IUserManager::class),
+			Server::get(BreastfeedingLevelMapper::class),
 		);
 	}
 

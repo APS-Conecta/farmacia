@@ -132,6 +132,18 @@
 			</p>
 			<NcTextField v-model="draft.pregnancyNote" class="medication-detail__field" label="Nota de embarazo" />
 
+			<NcSelect
+				v-model="breastfeedingLevel"
+				class="medication-detail__field"
+				inputLabel="Lactancia"
+				:disabled="writing"
+				:options="breastfeedingLevels"
+				label="name" />
+			<p class="medication-detail__hint">
+				Vacío = sin dato (no lo mismo que compatible).
+			</p>
+			<NcTextField v-model="draft.breastfeedingNote" class="medication-detail__field" label="Nota de lactancia" />
+
 			<NcTextArea v-model="draft.ajusteRenal" class="medication-detail__field" label="Ajuste renal (ERC)" />
 
 			<!-- No `name` attr: NcCheckboxRadioSwitch throws on mount when a
@@ -283,6 +295,8 @@ export default {
 		draft: { type: Object, required: true },
 		categories: { type: Array, required: true },
 		abastece: { type: Array, required: true },
+		// Most risk first.
+		breastfeedingLevels: { type: Array, required: true },
 		// The form; otherwise the read-only ficha.
 		editing: { type: Boolean, default: false },
 		// The account edits: the ficha offers Editar, Retirar and Restaurar.
@@ -380,6 +394,17 @@ export default {
 			},
 		},
 
+		/** The level object or null; the draft keeps the id. */
+		breastfeedingLevel: {
+			get() {
+				return this.breastfeedingLevels.find((level) => level.id === this.draft.breastfeedingLevelId) ?? null
+			},
+
+			set(level) {
+				this.draft.breastfeedingLevelId = level?.id ?? null
+			},
+		},
+
 		/** The day of the last change, and who made it when known. */
 		lastChange() {
 			const day = this.localDay(this.draft.updatedAt)
@@ -387,12 +412,13 @@ export default {
 			return `Actualizado el ${day}${this.draft.updatedBy ? ` por ${this.draft.updatedBy}` : ''}`
 		},
 
-		/** The ficha, safety first: empty fields are left out, except pregnancy and renal adjustment. */
+		/** The ficha, safety first: empty fields are left out, except pregnancy, breastfeeding and renal adjustment. */
 		sections() {
 			const d = this.draft
 			return [
 				['Seguridad', [
 					['Embarazo', [d.fdaEmbarazo ? `Categoría ${d.fdaEmbarazo}` : 'Sin dato', d.pregnancyNote].filter(Boolean).join('\n')],
+					['Lactancia', [this.breastfeedingLevel?.name ?? 'Sin dato', d.breastfeedingNote].filter(Boolean).join('\n')],
 					['Ajuste renal', d.ajusteRenal || 'Sin dato'],
 					['Adulto mayor', d.riesgoColinergicoAm ? 'Riesgo colinérgico' : ''],
 				]],

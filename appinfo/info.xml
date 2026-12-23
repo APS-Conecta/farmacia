@@ -3,7 +3,7 @@
     <id>farmacia</id>
     <name>Farmacia</name>
     <summary>Vademécum de medicamentos del CESFAM con información de seguridad clínica</summary>
-    <description><![CDATA[El vademécum de medicamentos que el CESFAM receta y despacha: principios activos, presentaciones, cobertura (GES, abastece), y seguridad clínica (categoría FDA en embarazo, ajuste renal, riesgo colinérgico en adulto mayor). Consultable por todo el personal, editable por la Jefatura de Farmacia, el Químico/a Farmacéutico/a y los administradores.
+    <description><![CDATA[El vademécum de medicamentos que el CESFAM receta y despacha: principios activos, presentaciones, cobertura (GES, abastece), y seguridad clínica (categoría FDA en embarazo, nivel de lactancia, ajuste renal, riesgo colinérgico en adulto mayor). Consultable por todo el personal, editable por la Jefatura de Farmacia, el Químico/a Farmacéutico/a y los administradores.
 
 No contiene información de pacientes. No gestiona stock ni vencimientos.]]></description>
     <version>0.15.0</version>

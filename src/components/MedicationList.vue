@@ -4,6 +4,7 @@
 			:medications="medications"
 			:categories="categories"
 			:abastece="abastece"
+			:breastfeedingLevels="breastfeedingLevels"
 			:filter="filter"
 			:phone="phone"
 			@update:filter="$emit('update:filter', $event)" />
@@ -137,6 +138,15 @@
 								</template>
 								<small v-if="m.pregnancyNote">{{ m.pregnancyNote }}</small>
 							</template>
+							<template v-else-if="column.id === 'breastfeeding'">
+								<span v-if="m.breastfeedingLevelId" class="medication-list__tag" :class="LEVEL_TAGS[levelsById.get(m.breastfeedingLevelId)?.colour]">
+									{{ levelsById.get(m.breastfeedingLevelId)?.name }}
+								</span>
+								<template v-else>
+									{{ cellText(m, column.id) + ' ' }}
+								</template>
+								<small v-if="m.breastfeedingNote">{{ m.breastfeedingNote }}</small>
+							</template>
 							<template v-else>
 								{{ cellText(m, column.id) }}
 							</template>
@@ -171,6 +181,7 @@ const COLUMNS = [
 	{ id: 'name', title: 'Medicamento', sort: 'name' },
 	{ id: 'use', title: 'Indicación y dosis' },
 	{ id: 'pregnancy', title: 'Embarazo', sort: 'fda' },
+	{ id: 'breastfeeding', title: 'Lactancia', sort: 'breastfeeding' },
 	{ id: 'renal', title: 'Ajuste renal' },
 	{ id: 'ges', title: 'GES', sort: 'ges' },
 	{ id: 'channels', title: 'Abastece' },
@@ -178,6 +189,12 @@ const COLUMNS = [
 ]
 
 const FDA_TAGS = { X: 'medication-list__tag--error', D: 'medication-list__tag--warning' }
+// A breastfeeding level's colour; grey is the plain tag. The level's name says it without colour.
+const LEVEL_TAGS = {
+	red: 'medication-list__tag--error',
+	orange: 'medication-list__tag--warning',
+	green: 'medication-list__tag--success',
+}
 
 // The widest screen that counts as a phone, in CSS pixels.
 const PHONE_WIDTH = 600
@@ -192,6 +209,7 @@ export default {
 		retiredMedications: { type: Array, required: true },
 		categories: { type: Array, required: true },
 		abastece: { type: Array, required: true },
+		breastfeedingLevels: { type: Array, required: true },
 		filter: { type: Object, required: true },
 		canEdit: { type: Boolean, required: true },
 		kept: { type: Object, default: () => ({}) },
@@ -205,6 +223,7 @@ export default {
 		return {
 			columns: COLUMNS,
 			FDA_TAGS,
+			LEVEL_TAGS,
 			NO_DATA,
 			sort: sortable ? { key, direction } : { key: 'name', direction: 1 },
 			cardsChosen: this.kept.cards === true,
@@ -221,12 +240,16 @@ export default {
 			return new Map(this.abastece.map((channel) => [channel.id, channel.label]))
 		},
 
+		levelsById() {
+			return new Map(this.breastfeedingLevels.map((level) => [level.id, level]))
+		},
+
 		displayed() {
-			return sortMedications(filterMedications(this.medications, this.filter, this.categoriesById), this.sort)
+			return sortMedications(filterMedications(this.medications, this.filter, this.categoriesById), this.sort, this.breastfeedingLevels)
 		},
 
 		words() {
-			return filterWords(this.filter, this.categoriesById, this.abastece)
+			return filterWords(this.filter, this.categoriesById, this.abastece, this.breastfeedingLevels)
 		},
 
 		notices() {
@@ -404,8 +427,13 @@ export default {
 	border: 2px solid var(--color-element-warning);
 }
 
+.medication-list__tag--success {
+	border: 2px solid var(--color-element-success);
+}
+
 .medication-list__name { width: 20%; }
 .medication-list__pregnancy { width: 10em; }
+.medication-list__breastfeeding { width: 10em; }
 .medication-list__renal { width: 14%; }
 .medication-list__ges { width: 7%; }
 .medication-list__channels { width: 10%; }

@@ -142,6 +142,7 @@ describe('filterWords', () => {
 	it('says a chosen Categoría or Abastece that left its vocabulary', () => {
 		expect(filterWords(chosen({ category: '99' }), byId, CHANNELS)).toBe('Categoría: ya no existe')
 		expect(filterWords(chosen({ channel: '99' }), byId, CHANNELS)).toBe('Abastece: ya no existe')
+		expect(filterWords(chosen({ breastfeeding: '99' }), byId, CHANNELS, [])).toBe('Lactancia: el nivel ya no existe')
 	})
 })
 

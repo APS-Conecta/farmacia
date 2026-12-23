@@ -6,12 +6,15 @@ declare(strict_types=1);
 
 namespace OCA\Farmacia\Migration;
 
+use OCA\Farmacia\AppInfo\Application;
+use OCP\DB\QueryBuilder\IQueryBuilder;
+use OCP\IAppConfig;
 use OCP\IDBConnection;
 use OCP\Migration\IOutput;
 use OCP\Migration\IRepairStep;
 
 /**
- * Seeds the sixteen therapeutic categories an install starts with.
+ * Seeds the sixteen therapeutic categories and the three breastfeeding levels an install starts with.
  *
  * A repair step, NOT a migration's `postSchemaChange`, and the distinction is
  * not academic: `MigrationService::executeStep()` skips both `preSchemaChange`
@@ -67,17 +70,52 @@ class EnsureSeedData implements IRepairStep {
 		'otros' => 'Otros',
 	];
 
+	/** The breastfeeding levels an install starts with, most risk first: name => colour. */
+	private const BREASTFEEDING_LEVELS = [
+		'Evitar' => 'red',
+		'Precaución' => 'orange',
+		'Compatible' => 'green',
+	];
+
+	private const LEVELS_SEEDED = 'breastfeeding_levels_seeded';
+
 	public function __construct(
 		private IDBConnection $db,
+		private IAppConfig $config,
 	) {
 	}
 
 	public function getName(): string {
-		return 'Farmacia: ensure the therapeutic categories exist';
+		return 'Farmacia: ensure the therapeutic categories and breastfeeding levels exist';
 	}
 
 	public function run(IOutput $output): void {
 		$this->ensureCategories($output);
+		$this->ensureBreastfeedingLevels($output);
+	}
+
+	/**
+	 * Seeded once: the flag keeps a re-run from restoring a level the pharmacy removed, even the
+	 * last one, which an empty table cannot say.
+	 */
+	private function ensureBreastfeedingLevels(IOutput $output): void {
+		if (!$this->db->tableExists('farmacia_breastfeeding') || $this->config->getValueBool(Application::APP_ID, self::LEVELS_SEEDED)) {
+			return;
+		}
+
+		if (!$this->hasRows('farmacia_breastfeeding')) {
+			$order = 0;
+			foreach (self::BREASTFEEDING_LEVELS as $name => $colour) {
+				$insert = $this->db->getQueryBuilder();
+				$insert->insert('farmacia_breastfeeding')->values([
+					'name' => $insert->createNamedParameter($name),
+					'sort_order' => $insert->createNamedParameter(++$order, IQueryBuilder::PARAM_INT),
+					'colour' => $insert->createNamedParameter($colour),
+				])->executeStatement();
+			}
+			$output->info(sprintf('Farmacia: seeded %d breastfeeding levels', $order));
+		}
+		$this->config->setValueBool(Application::APP_ID, self::LEVELS_SEEDED, true);
 	}
 
 	private function ensureCategories(IOutput $output): void {

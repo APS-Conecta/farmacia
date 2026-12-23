@@ -36,6 +36,12 @@ const STATE = {
 	retired: [C],
 	categories: [{ id: 1, slug: 'otros', label: 'Otros' }],
 	abastece: [{ id: 1, slug: 'cesfam', label: 'CESFAM' }],
+	// In the order the pharmacy keeps them, most risk first.
+	breastfeedingLevels: [
+		{ id: 3, name: 'Evitar', colour: 'red' },
+		{ id: 1, name: 'Precaución', colour: 'orange' },
+		{ id: 2, name: 'Compatible', colour: 'green' },
+	],
 }
 
 // The real loadState throws for a key it does not hold unless a fallback
@@ -166,7 +172,7 @@ function controlName(control) {
 
 /** Every one of the form's controls is locked: a write flies (#98). */
 function expectEveryControlLocked() {
-	expect(editableControls()).toHaveLength(20)
+	expect(editableControls()).toHaveLength(22)
 	for (const control of editableControls()) {
 		expect(control.element.matches(':disabled'), `${controlName(control)} stayed editable`).toBe(true)
 	}
@@ -459,13 +465,13 @@ describe('the section lock (#179)', () => {
 		}
 
 		expect(await clickCheckboxes()).toEqual([false, false])
-		expect(await openSelects()).toEqual([0, 0, 0, 0])
+		expect(await openSelects()).toEqual([0, 0, 0, 0, 0])
 
 		await request.reject(REFUSED)
 
 		expect(await clickCheckboxes()).toEqual([true, true])
 		const offered = await openSelects()
-		expect(offered).toHaveLength(4)
+		expect(offered).toHaveLength(5)
 		expect(Math.min(...offered)).toBeGreaterThan(0)
 	})
 })
@@ -855,16 +861,17 @@ describe('a late Revisar answer lands only in the dialog that asked (#72)', () =
 })
 
 const KEPT = 'farmacia.view'
-const DEFAULTS = { query: '', category: '', segment: '', channel: '', programa: '', pregnancy: '', renal: '', elderly: '' }
+const DEFAULTS = { query: '', category: '', segment: '', channel: '', programa: '', pregnancy: '', breastfeeding: '', renal: '', elderly: '' }
 function fails(name) {
 	return () => {
 		throw new window.DOMException(name, name)
 	}
 }
 
-/** The dropdown of the banner with this label. */
-function dropdown(label) {
-	return wrapper.findAllComponents(NcSelect).find((select) => select.props('inputLabel') === label)
+/** The dropdown with this label: the banner's, or the one inside `within`. */
+function dropdown(label, within) {
+	return wrapper.findAllComponents(NcSelect).find((select) => select.props('inputLabel') === label
+		&& (!within || within.element.contains(select.element)))
 }
 
 /** Chooses an option of a dropdown as NcSelect reports it, by the option's text. */
@@ -1120,6 +1127,23 @@ describe('the filter banner (#196)', () => {
 
 		expect(rowNames()).toEqual(['Amoxicilina', 'Losartán'])
 		expect(active()).toBe(0)
+	})
+
+	it('filters by each breastfeeding level and «Sin dato», with counts and the notice (#210)', async () => {
+		STATE.medications = [{ ...A, breastfeedingLevelId: 1 }, B]
+		wrapper.unmount()
+		wrapper = mount(App)
+		STATE.medications = [A, B]
+
+		expect(dropdown('Lactancia').props('options').map((option) => option.label))
+			.toEqual(['Evitar (0)', 'Precaución (1)', 'Compatible (0)', 'Sin dato (1)'])
+		await choose('Lactancia', 'Precaución')
+		expect(rowNames()).toEqual(['Amoxicilina'])
+		expect(summary()).toContain('1 medicamento de 2: Lactancia: Precaución')
+
+		await click('1 sin dato de lactancia: revísalos aparte')
+		expect(rowNames()).toEqual(['Losartán'])
+		expect(summary()).toContain('Lactancia: sin dato')
 	})
 
 	it('counts the records without data, and lists them on a press', async () => {
@@ -1454,10 +1478,12 @@ describe('App, for a person who does not edit', () => {
 		expect(wrapper.text()).not.toContain('está retirado')
 	})
 
-	it('shows the failure card when the page does not say who is viewing', () => {
+	it.each(['edits', 'breastfeedingLevels'])('shows the failure card when the page does not say %s', (key) => {
 		wrapper.unmount()
-		delete STATE.edits
+		const value = STATE[key]
+		delete STATE[key]
 		wrapper = mount(App)
+		STATE[key] = value
 
 		expect(wrapper.text()).toContain('No se pudieron cargar los datos')
 	})
@@ -1489,6 +1515,8 @@ describe('the Medicamentos table (#194)', () => {
 		restricciones: ['Solo con receta'],
 		fdaEmbarazo: 'X',
 		pregnancyNote: 'Nota ficticia',
+		breastfeedingLevelId: 1,
+		breastfeedingNote: 'Aviso ficticio',
 		ajusteRenal: 'Reducir dosis',
 		ges: [34, 85],
 		abastece: [1],
@@ -1519,9 +1547,9 @@ describe('the Medicamentos table (#194)', () => {
 		show()
 
 		expect(headers().map((th) => th.text().replace('↑', '').trim()))
-			.toEqual(['Medicamento', 'Indicación y dosis', 'Embarazo', 'Ajuste renal', 'GES', 'Abastece', 'Comentarios'])
+			.toEqual(['Medicamento', 'Indicación y dosis', 'Embarazo', 'Lactancia', 'Ajuste renal', 'GES', 'Abastece', 'Comentarios'])
 		expect(rowNames()).toEqual(['Aerocámara', 'Sertralina 50 mg'])
-		const [name, use, pregnancy, renal, ges, channels, comments] = cells(1)
+		const [name, use, pregnancy, breastfeeding, renal, ges, channels, comments] = cells(1)
 		for (const text of ['Comprimido · F-007', 'Riesgo colinérgico', 'Trazador']) {
 			expect(name).toContain(text)
 		}
@@ -1529,8 +1557,8 @@ describe('the Medicamentos table (#194)', () => {
 			expect(use).toContain(text)
 		}
 		expect(wrapper.findAll('tbody tr')[1].findAll('td')[2].find('small').text()).toBe('Nota ficticia')
-		expect([pregnancy, renal, ges, channels, comments]).toEqual(['Categoría XNota ficticia', 'Reducir dosis', '34, 85', 'CESFAM', 'Comprar en CESFAM'])
-		expect(cells(0).slice(2, 4)).toEqual(['Sin dato', 'Sin dato'])
+		expect([pregnancy, breastfeeding, renal, ges, channels, comments]).toEqual(['Categoría XNota ficticia', 'PrecauciónAviso ficticio', 'Reducir dosis', '34, 85', 'CESFAM', 'Comprar en CESFAM'])
+		expect(cells(0).slice(2, 5)).toEqual(['Sin dato', 'Sin dato', 'Sin dato'])
 		expect(wrapper.findAll('tbody tr')[0].findAll('td')[1].element.children.length).toBe(0)
 		expect(cells(0)[0]).not.toContain('Trazador')
 		expect(cells(0)[0]).not.toContain('Riesgo colinérgico')
@@ -1561,7 +1589,54 @@ describe('the Medicamentos table (#194)', () => {
 
 		await sortBy('GES')
 		expect(sorted()).toEqual(['GES ascending'])
-		expect(headers().filter((th) => th.find('button').exists())).toHaveLength(3)
+		expect(headers().filter((th) => th.find('button').exists())).toHaveLength(4)
+	})
+
+	it('sorts «Lactancia» in the levels\' order, records without data last (#210)', async () => {
+		STATE.medications = [
+			EMPTY,
+			{ ...FULL, id: 10, codigo: 'F-010', farmaco: 'Acido', breastfeedingLevelId: 2 },
+			{ ...FULL, id: 11, codigo: 'F-011', farmaco: 'Zinc', breastfeedingLevelId: 3 },
+		]
+		wrapper.unmount()
+		wrapper = mount(App)
+
+		await sortBy('Lactancia')
+		expect(rowNames()).toEqual(['Zinc 50 mg', 'Acido 50 mg', 'Aerocámara'])
+		await sortBy('Lactancia')
+		expect(rowNames()).toEqual(['Acido 50 mg', 'Zinc 50 mg', 'Aerocámara'])
+	})
+
+	it('names the level in words and marks each colour apart (#210)', () => {
+		const tag = () => wrapper.findAll('tbody tr')[1].findAll('td')[3].find('.medication-list__tag')
+		for (const [breastfeedingLevelId, name, mark] of [[3, 'Evitar', 'error'], [1, 'Precaución', 'warning'], [2, 'Compatible', 'success']]) {
+			STATE.medications = [EMPTY, { ...FULL, breastfeedingLevelId }]
+			wrapper.unmount()
+			wrapper = mount(App)
+
+			expect(tag().text()).toBe(name)
+			expect(tag().classes()).toContain(`medication-list__tag--${mark}`)
+		}
+
+		const levels = STATE.breastfeedingLevels
+		STATE.breastfeedingLevels = [{ id: 4, name: 'Nivel ficticio', colour: 'grey' }]
+		STATE.medications = [EMPTY, { ...FULL, breastfeedingLevelId: 4 }]
+		wrapper.unmount()
+		wrapper = mount(App)
+		STATE.breastfeedingLevels = levels
+
+		expect(tag().classes()).toEqual(['medication-list__tag'])
+	})
+
+	it('reads «Lactancia» and its note in the ficha, «Sin dato» when empty (#210)', async () => {
+		show()
+		const lactation = () => ficha().findAll('dd')[1].text()
+
+		await select('Sertralina 50 mg')
+		expect(lactation()).toBe('Precaución\nAviso ficticio')
+		await closeSidebar()
+		await select('Aerocámara')
+		expect(lactation()).toBe('Sin dato')
 	})
 
 	it('shows the same as cards from «Tarjetas», and back with «Tabla»', async () => {
@@ -1683,8 +1758,8 @@ describe('the panel opens to read, and one form serves adding and editing (#197)
 		await select('Losartán')
 
 		expect(ficha().findAll('h3').map((h) => h.text())).toEqual(['Seguridad', 'Identificación'])
-		expect(ficha().findAll('dt').map((dt) => dt.text())).toEqual(['Embarazo', 'Ajuste renal', 'Código', 'Categoría'])
-		expect(ficha().findAll('dd').map((dd) => dd.text())).toEqual(['Sin dato', 'Sin dato', 'F-002', 'Otros'])
+		expect(ficha().findAll('dt').map((dt) => dt.text())).toEqual(['Embarazo', 'Lactancia', 'Ajuste renal', 'Código', 'Categoría'])
+		expect(ficha().findAll('dd').map((dd) => dd.text())).toEqual(['Sin dato', 'Sin dato', 'Sin dato', 'F-002', 'Otros'])
 	})
 
 	it('sends the pregnancy note typed in the form (#209)', async () => {
@@ -1693,6 +1768,18 @@ describe('the panel opens to read, and one form serves adding and editing (#197)
 		await submit()
 
 		expect(axios.put.mock.calls[0][1].pregnancyNote).toBe('Nota ficticia')
+	})
+
+	it('offers the breastfeeding levels in order and sends the chosen one with its note (#210)', async () => {
+		await edit('Losartán')
+		const levels = dropdown('Lactancia', wrapper.find('.app-sidebar'))
+		expect(levels.props('options').map((option) => option.name)).toEqual(['Evitar', 'Precaución', 'Compatible'])
+
+		levels.vm.$emit('update:modelValue', levels.props('options')[1])
+		await type({ 'Nota de lactancia': 'Aviso ficticio' })
+		await submit()
+
+		expect(axios.put.mock.calls[0][1]).toMatchObject({ breastfeedingLevelId: 1, breastfeedingNote: 'Aviso ficticio' })
 	})
 
 	it('shows each missing or wrong value beside its field and focuses the first one', async () => {

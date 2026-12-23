@@ -6,9 +6,12 @@ declare(strict_types=1);
 
 namespace OCA\Farmacia\Tests\Integration;
 
+use OCA\Farmacia\Db\BreastfeedingLevelMapper;
 use OCA\Farmacia\Db\CategoryMapper;
 use OCA\Farmacia\Db\ChannelMapper;
 use OCA\Farmacia\Migration\EnsureSeedData;
+use OCA\Farmacia\Service\VocabularyService;
+use OCP\IAppConfig;
 use OCP\Server;
 
 /**
@@ -40,6 +43,49 @@ final class SeedingTest extends IntegrationTestCase {
 	/** CONTEXT.md's «Canal de abastece»: which channels exist is the clinic's to say. */
 	public function testTheAbasteceVocabularyStartsEmpty(): void {
 		self::assertSame([], Server::get(ChannelMapper::class)->findAll());
+	}
+
+	public function testTheInstallSeededTheThreeBreastfeedingLevelsInOrder(): void {
+		self::assertSame(
+			[['Evitar', 'red'], ['Precaución', 'orange'], ['Compatible', 'green']],
+			array_map(static fn (array $level): array => [$level['name'], $level['colour']], Server::get(VocabularyService::class)->breastfeedingLevels()),
+		);
+	}
+
+	/** An upgrade or reinstall runs the step again: a removed level stays removed, the last one too. */
+	public function testRunningTheSeedAgainNeverDuplicatesOrRestoresALevel(): void {
+		$mapper = Server::get(BreastfeedingLevelMapper::class);
+		$seeded = $mapper->findAll();
+		$run = function () use ($mapper): array {
+			Server::get(EnsureSeedData::class)->run($this->stubOutput());
+			return array_map(static fn ($level) => $level->getName(), $mapper->findAll());
+		};
+
+		try {
+			self::assertSame(['Evitar', 'Precaución', 'Compatible'], $run());
+			// A reinstall can lose the app's config and keep its tables: nothing is added to them.
+			Server::get(IAppConfig::class)->deleteKey('farmacia', 'breastfeeding_levels_seeded');
+			self::assertSame(['Evitar', 'Precaución', 'Compatible'], $run());
+			$mapper->delete($seeded[1]);
+			self::assertSame(['Evitar', 'Compatible'], $run());
+			$mapper->delete($seeded[0]);
+			$mapper->delete($seeded[2]);
+			self::assertSame([], $run());
+		} finally {
+			// The other tests read the seeded three, under the ids they had.
+			foreach ($mapper->findAll() as $left) {
+				$mapper->delete($left);
+			}
+			foreach ($seeded as $level) {
+				$insert = $this->db()->getQueryBuilder();
+				$insert->insert('farmacia_breastfeeding')->values([
+					'id' => $insert->createNamedParameter($level->getId()),
+					'name' => $insert->createNamedParameter($level->getName()),
+					'sort_order' => $insert->createNamedParameter($level->getSortOrder()),
+					'colour' => $insert->createNamedParameter($level->getColour()),
+				])->executeStatement();
+			}
+		}
 	}
 
 	public function testRunningTheSeedAgainIsANoOp(): void {

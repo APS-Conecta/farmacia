@@ -11,6 +11,9 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
 - A Medicamento takes an optional «Nota de embarazo», shown under the letter in the table, the cards and the ficha.
   The Planilla carries it as «Embarazo nota»; a Planilla without that column leaves the notes as they are (#209).
+- A Medicamento takes a breastfeeding level, «Evitar», «Precaución» or «Compatible», and an optional «Nota de
+  lactancia»: the table, the cards and the ficha show «Lactancia», the column sorts most risk first, and
+  «Seguridad» gains its filter. Every existing Medicamento starts at «Sin dato» (#210).
 
 ## [0.15.0] - 2026-12-23
 

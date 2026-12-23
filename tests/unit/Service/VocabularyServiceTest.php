@@ -65,6 +65,7 @@ final class VocabularyServiceTest extends TestCase {
 		$this->db->method('getQueryBuilder')->willReturn($qb);
 		$this->service = new VocabularyService(
 			$this->categories, $this->channels, $this->medications, $this->assignments, $this->db,
+			$this->createMock(\OCA\Farmacia\Db\BreastfeedingLevelMapper::class),
 		);
 	}
 

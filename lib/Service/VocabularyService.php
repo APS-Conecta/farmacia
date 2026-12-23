@@ -7,6 +7,8 @@ declare(strict_types=1);
 namespace OCA\Farmacia\Service;
 
 use APS\Common\Text;
+use OCA\Farmacia\Db\BreastfeedingLevel;
+use OCA\Farmacia\Db\BreastfeedingLevelMapper;
 use OCA\Farmacia\Db\Category;
 use OCA\Farmacia\Db\CategoryMapper;
 use OCA\Farmacia\Db\Channel;
@@ -20,20 +22,20 @@ use OCP\IDBConnection;
 use Throwable;
 
 /**
- * The two vocabularies the app draws its filters and pickers from: the
- * therapeutic categories and the ABASTECE supply channels. Only editors reach
- * the write methods over the web (Access\EditorsOnly, ADR-0006); removing a
- * word in use is refused.
+ * The three vocabularies the app draws its filters and pickers from: the
+ * therapeutic categories, the ABASTECE supply channels and the breastfeeding
+ * levels. Only editors reach the write methods over the web
+ * (Access\EditorsOnly, ADR-0006); removing a word in use is refused.
  *
  * Every write method answers with the whole served list, on territorio's
  * rationale: a single row would make the client splice it in — a second
  * description of the same list that can disagree with it.
  *
- * The two vocabularies are one shape (id, slug, label) under one set of
- * rules, so each rule is stated once: `cleanLabel()` judges what a word may
+ * Categories and channels are one shape (id, slug, label) under one set of
+ * slug and label rules, so each rule is stated once: `cleanLabel()` judges what a word may
  * contain, `slugFor()` derives the address, `refuseIfNameTaken()` keeps
  * every label answering to its own word, `refuseIfInUse()` guards
- * removal. The two public method families differ only in which table a
+ * removal. Their two public method families differ only in which table a
  * rule runs over.
  */
 class VocabularyService {
@@ -48,6 +50,7 @@ class VocabularyService {
 		private MedicationMapper $medications,
 		private MedicationAbasteceMapper $assignments,
 		private IDBConnection $db,
+		private BreastfeedingLevelMapper $levels,
 	) {
 	}
 
@@ -58,6 +61,15 @@ class VocabularyService {
 			'slug' => $c->getSlug(),
 			'label' => $c->getLabel(),
 		], $this->categories->findAll());
+	}
+
+	/** @return list<array{id: int, name: string, colour: string}> most risk first */
+	public function breastfeedingLevels(): array {
+		return array_map(static fn ($level) => [
+			'id' => (int)$level->getId(),
+			'name' => $level->getName(),
+			'colour' => $level->getColour(),
+		], $this->levels->findAll());
 	}
 
 	/** @return list<array{id: int, slug: string, label: string}> */
@@ -158,7 +170,7 @@ class VocabularyService {
 	}
 
 	/** Locks the word's row until the caller's open transaction ends, then reads it back — a self-assignment, since SQLite rejects `FOR UPDATE`. */
-	public function lockWord(CategoryMapper|ChannelMapper $mapper, int $id): Category|Channel {
+	public function lockWord(CategoryMapper|ChannelMapper|BreastfeedingLevelMapper $mapper, int $id): Category|Channel|BreastfeedingLevel {
 		$qb = $this->db->getQueryBuilder();
 		$qb->update($mapper->getTableName())
 			->set('id', $qb->createNamedParameter($id, IQueryBuilder::PARAM_INT))

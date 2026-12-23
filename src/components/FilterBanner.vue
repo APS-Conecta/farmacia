@@ -72,6 +72,8 @@ export default {
 		medications: { type: Array, required: true },
 		categories: { type: Array, required: true },
 		abastece: { type: Array, required: true },
+		/** Most risk first. */
+		breastfeedingLevels: { type: Array, required: true },
 		filter: { type: Object, required: true },
 		phone: { type: Boolean, required: true },
 	},
@@ -103,6 +105,10 @@ export default {
 					dropdowns: [
 						this.dropdown('pregnancy', 'Embarazo', [
 							...[...FDA_WORST_FIRST].map((letter) => [letter, pregnancyLabel(letter)]),
+							[NO_DATA, 'Sin dato'],
+						]),
+						this.dropdown('breastfeeding', 'Lactancia', [
+							...this.breastfeedingLevels.map((l) => [String(l.id), l.name]),
 							[NO_DATA, 'Sin dato'],
 						]),
 						this.dropdown('renal', 'Ajuste renal (ERC)', [['yes', 'Requiere ajuste'], [NO_DATA, 'Sin dato']]),

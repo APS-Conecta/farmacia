@@ -45,6 +45,7 @@ class PageController extends Controller {
 		$this->initialState->provideInitialState('retired', $edits ? $this->medications->listRetired() : []);
 		$this->initialState->provideInitialState('categories', $this->vocabulary->categories());
 		$this->initialState->provideInitialState('abastece', $this->vocabulary->abastece());
+		$this->initialState->provideInitialState('breastfeedingLevels', $this->vocabulary->breastfeedingLevels());
 
 		Util::addScript(Application::APP_ID, Application::APP_ID . '-main');
 		return new TemplateResponse(Application::APP_ID, 'index');
