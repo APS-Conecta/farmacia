@@ -48,7 +48,7 @@
 					:options="dropdown.options"
 					placeholder="Todos"
 					@update:modelValue="set(dropdown.key, $event?.id ?? '')">
-					<!-- NcSelect's own cuts the middle of a label, where the meaning is: an option wraps, the choice cuts its end. -->
+					<!-- NcSelect's own cuts the middle of a label, where the meaning is: an option wraps, the choice cuts its end, or wraps in a narrow list. -->
 					<template #option="option">
 						<span class="filter-banner__option">{{ option.label }}</span>
 					</template>
@@ -225,6 +225,11 @@ export default {
 			height: auto;
 			margin-inline: 0;
 			padding-inline: var(--default-grid-baseline) 0;
+		}
+
+		/* NcSelect takes an open dropdown's choice out of the flow, which cuts a wrapped one. */
+		.filter-banner__row .filter-banner__dropdown.vs--open :deep(.vs__selected) {
+			position: static;
 		}
 
 		.filter-banner__row .filter-banner__dropdown :deep(.vs__dropdown-toggle) {
