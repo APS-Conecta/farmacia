@@ -445,7 +445,7 @@ export function problemsOf(draft, takenCodes) {
  * @param medications the active Medicamentos
  */
 export function twinOf(draft, medications) {
-	if (draft.farmaco.trim() === '') {
+	if ((draft.farmaco ?? '').trim() === '') {
 		return null
 	}
 	const wanted = likeness(draft)
