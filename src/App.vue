@@ -68,7 +68,7 @@
 				</template>
 			</NcAppNavigation>
 
-			<NcAppContent>
+			<NcAppContent class="farmacia__content">
 				<NcButton
 					v-if="canEdit && narrow"
 					class="farmacia__menu"
@@ -1250,6 +1250,11 @@ export default {
 /* «Menú» is the one way to open the menu. */
 :deep(.app-navigation-toggle-wrapper) {
 	display: none;
+}
+
+/* The notice's box: NcAppContent is unpositioned, so the notice would reach under the left menu. */
+.farmacia__content.app-content {
+	position: relative;
 }
 
 /* The retire notice sits over the list, so the rows keep their height. */
