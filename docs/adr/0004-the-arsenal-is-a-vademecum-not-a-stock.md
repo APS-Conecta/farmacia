@@ -1,7 +1,7 @@
 # ADR-0004 — The arsenal is a vademécum, not a stock
 
 - **Status:** accepted (2026-10-04) — recording date; the decision predates it, in the first migration
-- **Affects:** `farmacia/lib/Migration/Version000100Date20260917000000.php`, every screen and export over `farmacia_medication`
+- **Affects:** `farmacia/lib/Migration/`, every screen and export over `farmacia_medication`
 
 ## Context
 
@@ -18,19 +18,9 @@ a reference quietly becomes a stock system nobody maintains.
 ## Decision
 
 **The arsenal is a vademécum: no quantities, no expiry dates, no lots, no orders — and the schema
-says so.** `farmacia_medication`'s columns (`changeSchema()` in
-`farmacia/lib/Migration/Version000100Date20260917000000.php`, `updated_by` in
-`farmacia/lib/Migration/Version001500Date20261222000000.php`, `unavailable_since` in
-`farmacia/lib/Migration/Version001500Date20261222010000.php`, `unit` in
-`farmacia/lib/Migration/Version001500Date20261222020000.php`, `pregnancy_note` in
-`farmacia/lib/Migration/Version001600Date20261223000000.php`, and `breastfeeding_level_id` and
-`breastfeeding_note` in `farmacia/lib/Migration/Version001600Date20261223010000.php`) are the reference's own: `codigo`,
-`producto`, `farmaco`, `mg`, `presentacion`, `programa`, `trazador`, `indicacion`, `dosificacion`,
-`precauciones`, `observaciones`, `riesgo_colinergico_am`, `fda_embarazo`, `pregnancy_note`,
-`breastfeeding_level_id`, `breastfeeding_note`,
-`ajuste_renal`, `category_id`, `retired`, `updated_at`, `updated_by`, `unavailable_since`, `unit`.
-There is no quantity column, no expiry column,
-and nothing to receive a stock movement. [`CONTEXT.md`](../../CONTEXT.md) carries the vocabulary
+says so.** `farmacia_medication` holds the reference's own columns, the ones `lib/Migration/` adds
+to it, and never a quantity, expiry, lot or order column (`MedicationSchemaTest` fails when a
+migration adds one). Nothing exists to receive a stock movement. [`CONTEXT.md`](../../CONTEXT.md) carries the vocabulary
 half: _Avoid_ «stock», «inventario», «bodega» — the words that would smuggle the missing model back
 in.
 
