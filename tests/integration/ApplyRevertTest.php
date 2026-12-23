@@ -53,6 +53,11 @@ final class ApplyRevertTest extends IntegrationTestCase {
 		return (int)$channel->getId();
 	}
 
+	/** @return array{?int, ?string} the level and the note */
+	private function lactation(Medication $medication): array {
+		return [$medication->getBreastfeedingLevelId(), $medication->getBreastfeedingNote()];
+	}
+
 	/** The fixture staged with every owed decision resolved. */
 	private function stagedFixture(): array {
 		$doc = $this->stage((string)file_get_contents(self::FIXTURE), 'planilla.csv');
@@ -148,10 +153,29 @@ final class ApplyRevertTest extends IntegrationTestCase {
 		self::assertSame(ImportBatch::STATE_STAGED, Server::get(ImportBatchMapper::class)->find($batchId)->getState());
 	}
 
+	public function testAPlanillaWritesTheLactanciaAndTheRevertRestoresIt(): void {
+		$this->medication('AR-020', ['breastfeedingLevelId' => $this->levelId('Evitar'), 'breastfeedingNote' => 'Aviso ficticio']);
+		$this->medication('AR-021', ['breastfeedingLevelId' => $this->levelId('Evitar'), 'breastfeedingNote' => 'Aviso ficticio']);
+		$mapper = Server::get(MedicationMapper::class);
+		$lactation = fn (string $codigo): array => $this->lactation($mapper->findByCodigo($codigo));
+		$before = [$this->levelId('Evitar'), 'Aviso ficticio'];
+
+		$doc = $this->stage("Código;Lactancia;Lactancia nota\nAR-020;PRECAUCION;Aviso nuevo\nAR-021;;\n", 'ar.csv');
+		$this->apply->apply((int)$doc['batch']['id']);
+
+		self::assertSame([$this->levelId('Precaución'), 'Aviso nuevo'], $lactation('AR-020'));
+		self::assertSame([null, null], $lactation('AR-021'), 'an empty cell clears');
+
+		$revert = $this->apply->revert((int)$doc['batch']['id'], 'test');
+		$this->createdBatches[] = (int)$revert['id'];
+
+		self::assertSame($before, $lactation('AR-020'));
+		self::assertSame($before, $lactation('AR-021'));
+	}
+
 	public function testApplyThenRevertRestoresTheArsenal(): void {
 		$id = $this->medication('AR-001', ['producto' => 'Nombre original', 'ges' => [17], 'restricciones' => ['Solo receta retenida'], 'pregnancyNote' => 'Nota original',
 			'breastfeedingLevelId' => $this->levelId('Evitar'), 'breastfeedingNote' => 'Aviso ficticio']);
-		$lactation = static fn (Medication $m): array => [$m->getBreastfeedingLevelId(), $m->getBreastfeedingNote()];
 		$before = [$this->levelId('Evitar'), 'Aviso ficticio'];
 
 		$doc = $this->stage("Código;Producto;Categoría;GES;Embarazo nota\nAR-001;Nombre cambiado;Otros;1;Nota cambiada\nAR-002;Producto nuevo;Otros;;\n", 'ar.csv');
@@ -161,7 +185,7 @@ final class ApplyRevertTest extends IntegrationTestCase {
 		$updated = Server::get(MedicationMapper::class)->findByCodigo('AR-001');
 		self::assertSame('Nombre cambiado', $updated->getProducto());
 		self::assertSame('Nota cambiada', $updated->getPregnancyNote());
-		self::assertSame($before, $lactation($updated), 'an import leaves the breastfeeding level and note alone');
+		self::assertSame($before, $this->lactation($updated), 'a Planilla without the columns leaves the breastfeeding level and note');
 
 		$revert = $this->apply->revert((int)$doc['batch']['id'], 'test');
 		$this->createdBatches[] = (int)$revert['id'];
@@ -172,7 +196,7 @@ final class ApplyRevertTest extends IntegrationTestCase {
 		$restored = Server::get(MedicationMapper::class)->find($id);
 		self::assertSame('Nombre original', $restored->getProducto(), 'the before-image overlay');
 		self::assertSame('Nota original', $restored->getPregnancyNote());
-		self::assertSame($before, $lactation($restored));
+		self::assertSame($before, $this->lactation($restored));
 		self::assertSame([17], Server::get(\OCA\Farmacia\Db\MedicationGesMapper::class)->findAllFor($id));
 		self::assertSame(['Solo receta retenida'], Server::get(\OCA\Farmacia\Db\MedicationRestrictionMapper::class)->findAllFor($id));
 
