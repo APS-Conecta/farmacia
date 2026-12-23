@@ -13,7 +13,7 @@ import VocabularyPage from './components/VocabularyPage.vue'
  * The app-root harness (#40): the real App with its real list, form and
  * sidebar, the network replaced by deferreds the test answers. Read only
  * through what a person sees — rows, the sidebar name, inputs, note cards,
- * disabled buttons. #41, #42 and #43 extend this file.
+ * disabled buttons.
  */
 
 vi.mock('@nextcloud/axios', () => ({
