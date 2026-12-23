@@ -107,6 +107,15 @@ final class MedicationControllerTest extends TestCase {
 		self::assertTrue($response->getData()['retired']);
 	}
 
+	public function testIndexListsTheActiveServicePayloads(): void {
+		$this->medications->method('listAll')->willReturn([['id' => 4, 'retired' => false]]);
+
+		$response = $this->controller->index();
+
+		self::assertSame(Http::STATUS_OK, $response->getStatus());
+		self::assertSame([['id' => 4, 'retired' => false]], $response->getData());
+	}
+
 	public function testRetiredListsTheServicePayloads(): void {
 		$this->medications->method('listRetired')->willReturn([['id' => 3, 'retired' => true]]);
 

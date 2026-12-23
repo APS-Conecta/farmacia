@@ -58,6 +58,12 @@ vi.mock('@nextcloud/initial-state', () => ({
 	},
 }))
 
+/** The server's two lists of Medicamentos: what a GET with nothing queued for it answers. */
+function serve(medications = STATE.medications, retired = STATE.retired) {
+	const lists = { '/apps/farmacia/medications': medications, '/apps/farmacia/medications/retired': retired }
+	axios.get.mockImplementation(async (url) => ({ data: JSON.parse(JSON.stringify(lists[url] ?? null)) }))
+}
+
 /** The next call of one axios verb, held open until the test answers it. */
 function hold(verb) {
 	let answer
@@ -80,6 +86,7 @@ let wrapper
 
 beforeEach(() => {
 	vi.resetAllMocks()
+	serve()
 	// safeError logs every refusal on purpose; the test reads the form instead.
 	vi.spyOn(console, 'error').mockImplementation(() => {})
 	// The Nextcloud page template's skip-links host: NcContent teleports into it.
@@ -530,7 +537,7 @@ describe('App lote undo (#43)', () => {
 		vi.unstubAllGlobals()
 	})
 
-	it('keeps the page open on the refreshed list after an undo, and reloads on Volver', async () => {
+	it('keeps the page open on the refreshed list after an undo, and never reloads', async () => {
 		await openImport()
 		axios.post.mockResolvedValueOnce({ data: REVERT })
 		axios.get.mockResolvedValueOnce({ data: [REVERT, { ...APPLIED, undone: true }] })
@@ -547,18 +554,16 @@ describe('App lote undo (#43)', () => {
 
 		await clickInDialog(BACK)
 
-		expect(window.location.reload).toHaveBeenCalledTimes(1)
+		expect(window.location.reload).not.toHaveBeenCalled()
 	})
 
-	it('leaves the «Configuración» page on opening the import, so Volver reloads after an undo', async () => {
+	it('leaves the «Configuración» page on opening the import, so Volver shows the list', async () => {
 		await menu('Categorías')
 		await openImport()
-		axios.post.mockResolvedValueOnce({ data: REVERT })
-		axios.get.mockResolvedValueOnce({ data: [REVERT, { ...APPLIED, undone: true }] })
-		await clickInDialog('Deshacer')
 		await clickInDialog(BACK)
 
-		expect(window.location.reload).toHaveBeenCalledTimes(1)
+		expect(wrapper.findComponent(VocabularyPage).exists()).toBe(false)
+		expect(wrapper.find('.medication-list').element.style.display).not.toBe('none')
 	})
 
 	it('shows a refused undo and never reloads', async () => {
@@ -575,31 +580,20 @@ describe('App lote undo (#43)', () => {
 		expect(window.location.reload).not.toHaveBeenCalled()
 	})
 
-	it('reloads when the undo lands after Volver', async () => {
+	it('replaces the list when the undo lands after Volver', async () => {
 		await openImport()
 		const request = hold('post')
 
 		await clickInDialog('Deshacer')
 		await clickInDialog(BACK)
-
-		expect(window.location.reload).not.toHaveBeenCalled()
-
+		serve([B])
 		await request.resolve(REVERT)
 
-		expect(window.location.reload).toHaveBeenCalledTimes(1)
-	})
-})
-
-describe('the undo reload waits for what the person is holding (#90)', () => {
-	beforeEach(() => {
-		vi.stubGlobal('location', { reload: vi.fn() })
+		expect(rowNames()).toEqual(['Losartán'])
+		expect(window.location.reload).not.toHaveBeenCalled()
 	})
 
-	afterEach(() => {
-		vi.unstubAllGlobals()
-	})
-
-	it('an undo that lands on an open draft keeps the typed edits, and reloads once the sidebar closes', async () => {
+	it('an undo that lands on an open draft keeps the typed edits and never reloads', async () => {
 		const undo = hold('post')
 		await openImport()
 		await clickInDialog('Deshacer')
@@ -607,54 +601,13 @@ describe('the undo reload waits for what the person is holding (#90)', () => {
 		await edit('Amoxicilina')
 		await type({ 'Producto (obligatorio)': 'Amoxicilina 500 EDITADA' })
 
+		serve([{ ...A, producto: 'Amoxicilina devuelta' }, B])
 		await undo.resolve(REVERT)
 
-		expect(window.location.reload).not.toHaveBeenCalled()
 		expect(field('Producto (obligatorio)').element.value).toBe('Amoxicilina 500 EDITADA')
-
 		await closeSidebar()
 		await click('Descartar cambios')
-
-		expect(window.location.reload).toHaveBeenCalledTimes(1)
-	})
-
-	it('an undo that lands while a Guardar flies waits for the write, then for the sidebar', async () => {
-		const undo = hold('post')
-		await openImport()
-		await clickInDialog('Deshacer')
-		await clickInDialog(BACK)
-		await edit('Amoxicilina')
-		await type({ 'Producto (obligatorio)': 'Amoxicilina 500 EDITADA' })
-		const write = hold('put')
-		await submit()
-
-		await undo.resolve(REVERT)
-
 		expect(window.location.reload).not.toHaveBeenCalled()
-		expect(guardar().attributes('disabled')).toBeDefined()
-
-		await write.resolve({ ...A, producto: 'Amoxicilina 500 EDITADA' })
-
-		expect(window.location.reload).not.toHaveBeenCalled()
-		expect(sidebarName()).toBe('Amoxicilina 500 EDITADA')
-
-		await closeSidebar()
-
-		expect(window.location.reload).toHaveBeenCalledTimes(1)
-	})
-
-	it('importing over typed edits asks first, and discarding them opens the page', async () => {
-		await click('Agregar medicamento')
-		await type({ 'Código (obligatorio)': 'F-004' })
-		await click('Importar planilla')
-
-		expect(wrapper.find('.import-page').exists()).toBe(false)
-		axios.get.mockResolvedValueOnce({ data: [APPLIED] })
-		await click('Descartar cambios')
-		await flushPromises()
-
-		expect(wrapper.find('.import-page').exists()).toBe(true)
-		expect(wrapper.find('.app-sidebar').exists()).toBe(false)
 	})
 })
 
@@ -674,6 +627,117 @@ describe('the import is a page (#213)', () => {
 
 		expect(wrapper.find('.import-page').exists()).toBe(false)
 		expect(listShown()).toBe(true)
+	})
+
+	it('importing over typed edits asks first, and discarding them opens the page', async () => {
+		await click('Agregar medicamento')
+		await type({ 'Código (obligatorio)': 'F-004' })
+		await click('Importar planilla')
+
+		expect(wrapper.find('.import-page').exists()).toBe(false)
+		axios.get.mockResolvedValueOnce({ data: [APPLIED] })
+		await click('Descartar cambios')
+		await flushPromises()
+
+		expect(wrapper.find('.import-page').exists()).toBe(true)
+		expect(wrapper.find('.app-sidebar').exists()).toBe(false)
+	})
+})
+
+describe('an apply or an undo reads both lists again (#274)', () => {
+	let reload
+
+	beforeEach(() => {
+		reload = vi.fn()
+		vi.stubGlobal('location', { reload })
+		window.sessionStorage.clear()
+	})
+
+	afterEach(() => {
+		vi.unstubAllGlobals()
+	})
+
+	it('keeps the import page busy until both lists land, then shows them', async () => {
+		await openImport()
+		axios.post.mockResolvedValueOnce({ data: REVERT })
+		axios.get.mockResolvedValueOnce({ data: [REVERT] })
+		const live = hold('get')
+		const retired = hold('get')
+		await clickInDialog('Deshacer')
+
+		expect(importPage().props('busy')).toBe(true)
+		// A page opened again meanwhile is busy too.
+		await reopenImport([REVERT])
+		expect(importPage().props('busy')).toBe(true)
+		await live.resolve([B])
+		expect(importPage().props('busy')).toBe(true)
+		await retired.resolve([C, { ...A, retired: true }])
+
+		expect(importPage().props('busy')).toBe(false)
+		await clickInDialog(BACK)
+		expect(rowNames()).toEqual(['Losartán'])
+		await type({ Buscar: 'Amoxicilina' })
+		expect(button('Ver ficha')).toBeDefined()
+		expect(reload).not.toHaveBeenCalled()
+	})
+
+	it('reloads at once when a list cannot be read, keeping the page busy', async () => {
+		await openImport()
+		axios.post.mockResolvedValueOnce({ data: REVERT })
+		axios.get.mockResolvedValueOnce({ data: [REVERT] })
+		axios.get.mockRejectedValueOnce(REFUSED)
+
+		await clickInDialog('Deshacer')
+
+		expect(reload).toHaveBeenCalledTimes(1)
+		expect(importPage().props('busy')).toBe(true)
+		expect(importPage().props('error')).toBe('')
+	})
+
+	it('drops the answer of a read a later undo has replaced', async () => {
+		await openImport([APPLIED, batch({ id: 11 })])
+		const first = hold('post')
+		await clickInDialog('Deshacer')
+		await reopenImport([batch({ id: 11 })])
+		const second = hold('post')
+		await clickInDialog('Deshacer')
+		axios.get.mockResolvedValueOnce({ data: [REVERT, batch({ id: 11 })] })
+		const stale = hold('get')
+		const staleRetired = hold('get')
+		await first.resolve(REVERT)
+		serve([B])
+		axios.get.mockResolvedValueOnce({ data: [REVERT] })
+		await second.resolve(REVERT)
+		expect(axios.post).toHaveBeenCalledTimes(2)
+
+		await stale.resolve([A, B])
+		await staleRetired.resolve([C])
+
+		await clickInDialog(BACK)
+		expect(rowNames()).toEqual(['Losartán'])
+	})
+
+	it('a Medicamento saved while both lists are being read keeps its saved value', async () => {
+		await openImport()
+		const undo = hold('post')
+		await clickInDialog('Deshacer')
+		await clickInDialog(BACK)
+		await edit('Amoxicilina')
+		await type({ 'Producto (obligatorio)': 'EDITADA' })
+		const write = hold('put')
+		await submit()
+		const live = hold('get')
+		const retired = hold('get')
+		await undo.resolve(REVERT)
+
+		serve([{ ...A, producto: 'EDITADA' }, B])
+		await write.resolve({ ...A, producto: 'EDITADA' })
+		await live.resolve([A, B])
+		await retired.resolve([C])
+
+		expect(rowNames()).toContain('EDITADA')
+		expect(rowNames()).not.toContain('Amoxicilina')
+		expect(reload).not.toHaveBeenCalled()
 	})
 })
 
@@ -891,14 +955,13 @@ describe('a late Revisar answer lands only in the page that asked (#72)', () => 
 		vi.unstubAllGlobals()
 	})
 
-	it('an undo answered after a reopen leaves the new page busy until its own flight answers, and reloads on Volver', async () => {
+	it('an undo answered after a reopen leaves the new page busy until its own flight answers', async () => {
 		vi.stubGlobal('location', { reload: vi.fn() })
 		await openImport()
 		const undo = hold('post')
 		await clickInDialog('Deshacer')
 		await reopenImport([APPLIED, STAGED])
 		await (await heldReopen(7)).resolve(APPLIABLE)
-		// A discard owes no reload, so the one asserted below is the undo's.
 		const discard = hold('post')
 		await clickInDialog('Descartar')
 
@@ -912,16 +975,12 @@ describe('a late Revisar answer lands only in the page that asked (#72)', () => 
 
 		expect(importPage().props('busy')).toBe(false)
 		expect(window.location.reload).not.toHaveBeenCalled()
-
-		await clickInDialog(BACK)
-
-		expect(window.location.reload).toHaveBeenCalledTimes(1)
 		vi.unstubAllGlobals()
 	})
 
-	it.each(['Descartar', 'Deshacer'])('a refused «%s» answered after a reopen leaves the new picker with no error', async (action) => {
+	it.each(['Aplicar', 'Descartar', 'Deshacer'])('a refused «%s» answered after a reopen leaves the new picker with no error', async (action) => {
 		await openImport()
-		if (action === 'Descartar') {
+		if (action !== 'Deshacer') {
 			await (await heldUpload()).resolve(APPLIABLE)
 		}
 		const request = hold('post')
@@ -1145,6 +1204,10 @@ describe('the import reloads keep the view (#94)', () => {
 		reload = vi.fn()
 		vi.stubGlobal('location', { reload })
 		window.sessionStorage.clear()
+		// Nothing queued for a GET answers: the lists can't be read again.
+		axios.get.mockImplementation(async () => {
+			throw REFUSED
+		})
 	})
 
 	afterEach(() => {
@@ -1158,7 +1221,8 @@ describe('the import reloads keep the view (#94)', () => {
 		await type({ Buscar: 'amoxi' })
 	}
 
-	it('keeps the page open on the applied lote after Aplicar, and reloads on Volver', async () => {
+	it('keeps the page open on the applied lote after Aplicar, and never reloads', async () => {
+		serve()
 		await openImport()
 		const upload = await heldUpload()
 		await upload.resolve(APPLIABLE)
@@ -1167,18 +1231,16 @@ describe('the import reloads keep the view (#94)', () => {
 		await clickInDialog('Aplicar')
 
 		expect(wrapper.text()).toContain('Lote aplicado.')
-		expect(reload).not.toHaveBeenCalled()
 		await clickInDialog(BACK)
-		expect(reload).toHaveBeenCalledTimes(1)
+		expect(reload).not.toHaveBeenCalled()
 	})
 
-	/** Each import reload, driven the way a person drives it. */
+	/** Each import reload, driven the way a person drives it: the lists can't be read. */
 	const importReloads = [
-		['the Volver after a Deshacer', async () => {
+		['a Deshacer', async () => {
 			axios.post.mockResolvedValueOnce({ data: REVERT })
 			axios.get.mockResolvedValueOnce({ data: [REVERT, { ...APPLIED, undone: true }] })
 			await clickInDialog('Deshacer')
-			await clickInDialog(BACK)
 		}],
 		['an undo that lands after Volver', async () => {
 			const undo = hold('post')
@@ -1191,7 +1253,6 @@ describe('the import reloads keep the view (#94)', () => {
 			await upload.resolve(APPLIABLE)
 			axios.post.mockResolvedValueOnce({ data: { batch: APPLIED, rows: [] } })
 			await clickInDialog('Aplicar')
-			await clickInDialog(BACK)
 		}],
 		['an Aplicar that lands after Volver', async () => {
 			const upload = await heldUpload()
@@ -1550,7 +1611,7 @@ describe('the focus-reload waits for a write still in flight after leaving the p
 		expect(reload).toHaveBeenCalledTimes(1)
 	})
 
-	it('an import write still unanswered after leaving the page holds the reload until the undo answer lands', async () => {
+	it('an import write still unanswered after leaving the page holds the reload until it is answered', async () => {
 		const undo = hold('post')
 		await openImport()
 		await clickInDialog('Deshacer')
@@ -1561,6 +1622,8 @@ describe('the focus-reload waits for a write still in flight after leaving the p
 
 		await undo.resolve(REVERT)
 
+		expect(reload).not.toHaveBeenCalled()
+		returnToWindow()
 		expect(reload).toHaveBeenCalledTimes(1)
 	})
 
@@ -1588,11 +1651,9 @@ describe('the focus-reload waits for a write still in flight after leaving the p
 		await word.resolve(CATEGORIES_AFTER)
 
 		expect(wrapper.vm.categories).toEqual(CATEGORIES_AFTER)
-		// The undo's owed reload ran the moment the last flight landed.
-		expect(reload).toHaveBeenCalledTimes(1)
 
 		returnToWindow()
-		expect(reload).toHaveBeenCalledTimes(2)
+		expect(reload).toHaveBeenCalledTimes(1)
 	})
 })
 
@@ -2804,6 +2865,10 @@ describe('a row of the review is corrected with the same form (#214)', () => {
 
 	async function openReview(rows) {
 		await openImport([batch({ id: 21, state: 'staged' })])
+		await reviewStaged(rows)
+	}
+
+	async function reviewStaged(rows) {
 		axios.get.mockResolvedValueOnce({ data: staged(rows) })
 		await wrapper.findAll('button').filter((b) => b.text() === 'Revisar').at(-1).trigger('click')
 		await flushPromises()
@@ -3018,6 +3083,100 @@ describe('a row of the review is corrected with the same form (#214)', () => {
 
 		expect(problems()).toContain('Elige la unidad.')
 		expect(axios.put).not.toHaveBeenCalled()
+	})
+
+	/** A row of a Planilla with no «Producto» column, for the Medicamento F-001. */
+	const NARROW = stagedRow(1, { codigo: 'F-001', categoria: 'Otros' }, { disposition: 'update', status: 'staged', changes: [] })
+	const RENAMED = [{ ...A, producto: 'Amoxicilina renombrada' }, B]
+
+	/** Corrects the narrow row's form, as opened, and answers what «Guardar fila» sent. */
+	async function sentFromTheForm() {
+		axios.put.mockResolvedValueOnce({ data: staged([NARROW]) })
+		await submit()
+		await flushPromises()
+		return cellsSent()
+	}
+
+	async function openNarrowRow() {
+		await click('Cambian (1)')
+		await click('Editar')
+	}
+
+	it.each(['Aplicar', 'Deshacer'])('after «%s», a row of the next Planilla sends what the server holds', async (action) => {
+		if (action === 'Aplicar') {
+			await openReview([NARROW])
+		} else {
+			await openImport()
+		}
+		serve(RENAMED)
+		axios.post.mockResolvedValueOnce({ data: action === 'Aplicar' ? staged([NARROW]) : REVERT })
+		await clickInDialog(action)
+
+		await reopenImport([batch({ id: 21, state: 'staged' })])
+		await reviewStaged([NARROW])
+		await openNarrowRow()
+
+		expect(await sentFromTheForm()).toMatchObject({ codigo: 'F-001', producto: 'Amoxicilina renombrada' })
+	})
+
+	it('a row form already open when the apply answers takes the values the server holds, and keeps what was typed', async () => {
+		await openReview([NARROW])
+		const apply = hold('post')
+		await clickInDialog('Aplicar')
+		await reopenImport([batch({ id: 21, state: 'staged' })])
+		await reviewStaged([NARROW])
+		await openNarrowRow()
+		await type({ Comentarios: 'escrito' })
+
+		serve(RENAMED)
+		axios.get.mockResolvedValueOnce({ data: [APPLIED] })
+		await apply.resolve(staged([NARROW]))
+		await closeSidebar()
+		expect(button('Descartar cambios')).toBeDefined()
+		await click('Seguir editando')
+
+		expect(await sentFromTheForm()).toMatchObject({ producto: 'Amoxicilina renombrada', observaciones: 'escrito' })
+	})
+
+	/** A row form opened while «Aplicar» flies, then the apply answering with both list reads held. */
+	async function rowFormOverHeldLists() {
+		await openReview([NARROW])
+		const apply = hold('post')
+		await clickInDialog('Aplicar')
+		await reopenImport([batch({ id: 21, state: 'staged' })])
+		await reviewStaged([NARROW])
+		await openNarrowRow()
+		axios.get.mockResolvedValueOnce({ data: [APPLIED] })
+		const live = hold('get')
+		const retired = hold('get')
+		await apply.resolve(staged([NARROW]))
+		return { live, retired }
+	}
+
+	it('a row form already open is not sent until both lists land', async () => {
+		const { live, retired } = await rowFormOverHeldLists()
+		await submit()
+
+		expect(guardar().attributes('disabled')).toBeDefined()
+		await live.resolve(RENAMED)
+		await submit()
+		expect(guardar().attributes('disabled')).toBeDefined()
+		expect(axios.put).not.toHaveBeenCalled()
+		await retired.resolve([C])
+
+		expect(guardar().attributes('disabled')).toBeUndefined()
+		expect(await sentFromTheForm()).toMatchObject({ producto: 'Amoxicilina renombrada' })
+	})
+
+	it('a row form nobody typed in closes without asking after the lists land', async () => {
+		const { live, retired } = await rowFormOverHeldLists()
+		await live.resolve(RENAMED)
+		await retired.resolve([C])
+
+		await closeSidebar()
+
+		expect(button('Descartar cambios')).toBeUndefined()
+		expect(sidebarName()).toBeNull()
 	})
 
 	it('asks before «Aplicar» drops a correction not yet saved', async () => {

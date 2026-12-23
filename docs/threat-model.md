@@ -30,7 +30,7 @@ work.*
 | Entry point | Who can call it | Guard |
 |---|---|---|
 | `GET /` (`PageController`) | logged-in users | `#[NoAdminRequired]`, `#[NoCSRFRequired]` (GET); the retired list only for editors |
-| Medications: `POST /medications`, `PUT/DELETE /medications/{id}`, `POST /medications/{id}/restore`, `POST/DELETE /medications/{id}/unavailable`, `GET /medications/retired` (`MedicationController`) | editors | `EditorsOnly`; CSRF on writes |
+| Medications: `GET /medications`, `POST /medications`, `PUT/DELETE /medications/{id}`, `POST /medications/{id}/restore`, `POST/DELETE /medications/{id}/unavailable`, `GET /medications/retired` (`MedicationController`) | editors | `EditorsOnly`; CSRF on writes |
 | Categories: `POST`, `PUT/DELETE /categories/{slug}`; supply channels: `POST`, `PUT/DELETE /abastece/{slug}`; breastfeeding levels: `POST`, `PUT/DELETE /levels/{id}` (`LevelController`) | editors | `EditorsOnly`; CSRF on writes |
 | Import: `POST /import` (upload), `GET /import/batches`, `GET /import/{id}`, `PUT /import/rows/{id}`, `POST /import/{id}/apply`, `/discard`, `/revert` (`ImportController`) | editors | `EditorsOnly`; an 8 MiB upload cap (`ImportController.php:38`); `lib/Service/CsvReader.php`; a corrected row judged by the upload's rules (`ImportService::correct`) |
 | Export: `GET /export` (`ExportController::plain`) | editors | `EditorsOnly`; `#[NoAdminRequired]`, `#[NoCSRFRequired]` — a GET download needs it (`ExportController.php:27`); formula cells are defused with aps-common's `Csv::text` (`lib/Service/CsvWriter.php:135`) and restored on import by `CsvGrammar::unquote` (`lib/Service/CsvGrammar.php:82`). Test the edges: the round trip, a cell that already starts with `'=`, every exported field |

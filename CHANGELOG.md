@@ -33,6 +33,9 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- After «Aplicar» or «Deshacer» the page reads the Medicamentos again without reloading, so a row of the next
+  Planilla is corrected against what the server holds (#274).
+- A refused «Aplicar» answered after the import page was left and opened again shows no sentence there (#274).
 - The left menu does not cover the «se retiró.» notice, so a mouse reaches «Deshacer» and «Cerrar» (#266).
 - A «Descartar» or a «Deshacer» answered after the import page was left and opened again no longer changes the new
   opening: it keeps its review, its busy state and no late refusal is shown (#273).
