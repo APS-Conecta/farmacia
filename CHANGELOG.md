@@ -7,6 +7,11 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- The audit line in `nextcloud.log` is tagged `FARMACIA_AUDIT` instead of `HIPAA_AUDIT` (APS-Conecta/farmacia#102):
+  a log search or alert has to look for both tags across an upgrade from 0.16.0 or earlier.
+
 ## [0.16.0] - 2026-12-23
 
 Before you update:
@@ -385,7 +390,7 @@ Before you update:
 ### Added
 
 - `docs/adr/0005`: medication changes, the OCS create, update and single-medication read, and
-  import apply/revert each leave one `FARMACIA_AUDIT` line in `nextcloud.log` at warning level,
+  import apply/revert each leave one `HIPAA_AUDIT` line in `nextcloud.log` at warning level,
   through the app logger.
 
 ### Changed
