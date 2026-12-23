@@ -453,7 +453,7 @@ final class ApplyRevertTest extends IntegrationTestCase {
 		$this->medications->retire($retired);
 		$this->medications->update($renamed, ['codigo' => 'MR-41B']);
 		$this->correct($doc['rows'][1], ['codigo' => 'MR-42']);
-		$this->medication('MR-45', ['producto' => 'Apareció después']);
+		$appeared = $this->medication('MR-45', ['producto' => 'Apareció después']);
 		$mapper = Server::get(MedicationMapper::class);
 
 		try {
@@ -477,6 +477,7 @@ final class ApplyRevertTest extends IntegrationTestCase {
 		}
 
 		self::assertFalse($mapper->find($still)->getRetired());
+		self::assertFalse($mapper->find($appeared)->getRetired());
 		self::assertSame(ImportBatch::STATE_STAGED, Server::get(ImportBatchMapper::class)->find((int)$doc['batch']['id'])->getState());
 		$this->expectException(DoesNotExistException::class);
 		$mapper->findByCodigo('MR-44');
