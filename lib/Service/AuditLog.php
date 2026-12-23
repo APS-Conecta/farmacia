@@ -13,7 +13,7 @@ use OCP\IUserSession;
 use Psr\Log\LoggerInterface;
 
 /**
- * Writes the one HIPAA_AUDIT line an audited action leaves in nextcloud.log
+ * Writes the one FARMACIA_AUDIT line an audited action leaves in nextcloud.log
  * (ADR-0005): the actor, the remote IP and the UTC time are read here, so a
  * controller only says which action happened to which Medicamento or Lote.
  */
@@ -35,7 +35,8 @@ class AuditLog {
 
 	private function write(string $action, string $entity): void {
 		$this->logger->warning(sprintf(
-			'HIPAA_AUDIT: %s by actor=%s on %s from ip=%s at %s',
+			'%s: %s by actor=%s on %s from ip=%s at %s',
+			Application::AUDIT_TAG,
 			$action,
 			$this->userSession->getUser()?->getUID() ?? 'system',
 			$entity,

@@ -15,6 +15,9 @@ use OCP\AppFramework\Bootstrap\IRegistrationContext;
 class Application extends App implements IBootstrap {
 	public const APP_ID = 'farmacia';
 
+	/** The tag every audit line in nextcloud.log starts with (ADR-0005). */
+	public const AUDIT_TAG = 'FARMACIA_AUDIT';
+
 	public function __construct(array $urlParams = []) {
 		parent::__construct(self::APP_ID, $urlParams);
 	}
