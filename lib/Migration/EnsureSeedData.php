@@ -31,7 +31,7 @@ use OCP\Migration\IRepairStep;
  * through is instance configuration (CONTEXT.md's «Canal de abastece»): URGENCIAS and CECOSF are
  * real places in some communes and meaningless in others, so the table starts
  * empty and each clinic types its own — or imports one, which lands in the
- * review step as a decision, never as a silent new row.
+ * review step as a channel the row owes, never as a silent new row.
  */
 class EnsureSeedData implements IRepairStep {
 	/**

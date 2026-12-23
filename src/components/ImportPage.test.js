@@ -194,7 +194,7 @@ async function openGroup(label) {
 
 const OWED = { categoria: 'Desconocida' }
 
-/** One row per disposition, and one that owes a decision. */
+/** One row per disposition, and one that owes a category. */
 const MIXED = [
 	row(1, OWED),
 	judged(2, 'unsupported', { status: 'invalid' }),

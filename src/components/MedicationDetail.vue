@@ -170,7 +170,7 @@
 			<NcCheckboxRadioSwitch
 				:modelValue="draft.riesgoColinergicoAm"
 				:disabled="writing"
-				@update:modelValue="draft.riesgoColinergicoAm = $event">
+				@update:modelValue="check('riesgoColinergicoAm', $event)">
 				Riesgo colinérgico en adulto mayor
 			</NcCheckboxRadioSwitch>
 			<p v-if="problems.riesgoColinergicoAm" class="medication-detail__problem">
@@ -224,7 +224,7 @@
 			<NcCheckboxRadioSwitch
 				:modelValue="draft.trazador"
 				:disabled="writing"
-				@update:modelValue="draft.trazador = $event">
+				@update:modelValue="check('trazador', $event)">
 				Trazador (uso monitorio / epidemiológico)
 			</NcCheckboxRadioSwitch>
 			<p v-if="problems.trazador" class="medication-detail__problem">
@@ -307,7 +307,7 @@ import NcTextField from '@nextcloud/vue/components/NcTextField'
 import UnitSelect from './UnitSelect.vue'
 import { fold } from '../aps/filters.js'
 import { concentration, medicationName, pregnancyLabel } from '../filters.js'
-import { FDA_OPTIONS, problemsOf, twinOf } from '../payload.js'
+import { changed, FDA_OPTIONS, problemsOf, twinOf } from '../payload.js'
 import { presentationOptions, saysTablet } from '../presentaciones.js'
 
 export default {
@@ -364,6 +364,8 @@ export default {
 			// The sentence beside each field the last Guardar could not send, or that
 			// the review found in the row being corrected.
 			problems: { ...this.draft.rowProblems },
+			// The draft as the form opened: a row's sentence stays while its field does.
+			opened: JSON.parse(JSON.stringify(this.draft)),
 			confirmingRetire: false,
 		}
 	},
@@ -399,6 +401,7 @@ export default {
 			},
 
 			set(unit) {
+				this.operate('unit')
 				this.draft.unit = unit ?? ''
 			},
 		},
@@ -423,6 +426,7 @@ export default {
 			},
 
 			set(objects) {
+				this.operate('abastece')
 				this.draft.abastece = objects.map((c) => c.id)
 			},
 		},
@@ -445,6 +449,7 @@ export default {
 			},
 
 			set(level) {
+				this.operate('breastfeedingLevelId')
 				this.draft.breastfeedingLevelId = level?.id ?? null
 			},
 		},
@@ -509,6 +514,20 @@ export default {
 		saysTablet,
 
 		/**
+		 * On a row's form, records that the person operated this control.
+		 *
+		 * @param key the draft field
+		 */
+		operate(key) {
+			this.draft.row?.operated.push(key)
+		},
+
+		check(key, value) {
+			this.operate(key)
+			this.draft[key] = value
+		},
+
+		/**
 		 * The day of a server stamp (UTC) where the person reads it.
 		 *
 		 * @param stamp
@@ -522,8 +541,11 @@ export default {
 			if (this.writing || this.asking) {
 				return
 			}
-			this.problems = problemsOf(this.draft, this.takenCodes)
-			if (Object.keys(this.problems).length === 0) {
+			const refused = problemsOf(this.draft, this.takenCodes)
+			// The review's sentences on a row's untouched fields stay; only the browser's block.
+			const kept = Object.entries(this.draft.rowProblems ?? {}).filter(([key]) => !changed(this.draft, this.opened, key))
+			this.problems = { ...Object.fromEntries(kept), ...refused }
+			if (Object.keys(refused).length === 0) {
 				this.$emit('save')
 				return
 			}

@@ -2744,6 +2744,147 @@ describe('a row of the review is corrected with the same form (#214)', () => {
 		expect(cellsSent()).toEqual({ codigo: 'F-001', producto: 'Amoxicilina nueva', categoria: 'Otros' })
 	})
 
+	/** Opens the form of one row of a Planilla, the stored Medicamentos filled in first. */
+	async function correct(payload, stored = {}, fields = { disposition: 'update', status: 'staged', changes: [] }) {
+		const row = stagedRow(1, payload, fields)
+		await openReview([row])
+		for (const [id, values] of Object.entries(stored)) {
+			Object.assign(wrapper.vm.medications[id], values)
+		}
+		if (fields.status === 'staged') {
+			await click('Cambian (1)')
+			await click('Editar')
+		} else {
+			await click('Corregir')
+		}
+		axios.put.mockResolvedValue({ data: staged([row]) })
+	}
+
+	const save = async () => {
+		await submit()
+		await flushPromises()
+	}
+	const pick = (label, value) => dropdown(label, wrapper.find('.app-sidebar')).vm.$emit('update:modelValue', value)
+	const HELD = { 0: { mg: '500', unit: 'mg' } }
+
+	it('opens the unit blank for a concentración of the Planilla that differs from the stored one', async () => {
+		await correct({ codigo: 'F-001', producto: 'PA', mg: '250' }, HELD)
+		await save()
+
+		expect(axios.put).not.toHaveBeenCalled()
+		expect(problems()).toContain('Elige la unidad.')
+
+		pick('Unidad', 'mg')
+		await save()
+
+		expect(cellsSent()).toMatchObject({ mg: '250', unit: 'mg' })
+	})
+
+	it('sends the shown unit with a concentración the person changes', async () => {
+		await correct({ codigo: 'F-001', producto: 'PA', mg: '500' }, HELD)
+		await type({ Concentración: '250' })
+		await save()
+
+		expect(cellsSent()).toMatchObject({ mg: '250', unit: 'mg' })
+	})
+
+	it('sends no unit with the stored concentración', async () => {
+		await correct({ codigo: 'F-001', producto: 'PA', mg: '500' }, HELD)
+		await save()
+
+		expect(cellsSent()).toEqual({ codigo: 'F-001', producto: 'PA', categoria: 'Otros', mg: '500' })
+	})
+
+	const UNREADABLE = {
+		codigo: 'F-009',
+		producto: 'PA',
+		mg: '500',
+		unit: 'mg',
+		categoria: 'Otros',
+		ges: ['siete'],
+		breastfeedingLevel: 'Contraindicado',
+		riesgoColinergicoAm: '?',
+		trazador: '?',
+		abastece: ['X'],
+		problems: { ges: 'problema de ges.', breastfeedingLevelId: 'problema de lactancia.', riesgoColinergicoAm: 'problema de riesgo.', trazador: 'problema de trazador.', abastece: 'problema de abastece.' },
+	}
+
+	it('sends a cell with a problem as written while its control is not operated', async () => {
+		await correct(UNREADABLE, {}, {})
+		await type({ 'Números GES, separados por coma': '7' })
+		await save()
+
+		expect(cellsSent()).toMatchObject({ ges: ['7'], breastfeedingLevel: 'Contraindicado', riesgoColinergicoAm: '?', trazador: '?', abastece: ['X'] })
+	})
+
+	it('sends what an operated control shows, even the value it opened with', async () => {
+		await correct(UNREADABLE, {}, {})
+		await type({ 'Números GES, separados por coma': '7' })
+		const trazador = wrapper.findAll('input[type="checkbox"]').at(-1)
+		await trazador.setValue(true)
+		await trazador.setValue(false)
+		await save()
+
+		expect(cellsSent()).toMatchObject({ trazador: 'No', riesgoColinergicoAm: '?' })
+	})
+
+	it('keeps the review\'s sentences when the browser refuses the row', async () => {
+		await correct({ codigo: 'F-009', producto: 'PA', categoria: 'Otros', mg: '500', trazador: '?', problems: { trazador: 'problema de trazador.' } }, {}, {})
+		await save()
+
+		expect(problems()).toContain('Elige la unidad.')
+		expect(problems()).toContain('problema de trazador.')
+		expect(axios.put).not.toHaveBeenCalled()
+	})
+
+	const TWO = { 0: { farmaco: 'Fármaco A', mg: '500', unit: 'mg' }, 1: { farmaco: 'Fármaco B', mg: '20', unit: 'mg', categoryId: 2 } }
+	const SECOND = { id: 2, slug: 'dos', label: 'Dos' }
+	const changeCode = async () => {
+		await correct({ codigo: 'F-001', producto: 'PB' }, TWO)
+		wrapper.vm.categories = [...STATE.categories, SECOND]
+		await type({ 'Código (obligatorio)': 'F-002' })
+	}
+
+	it('fills the form from the Medicamento of a changed código', async () => {
+		await changeCode()
+
+		expect(typed({ 'Fármaco (DCI)': '', Concentración: '', 'Producto (obligatorio)': '' }))
+			.toEqual({ 'Fármaco (DCI)': 'Fármaco B', Concentración: '20', 'Producto (obligatorio)': 'PB' })
+		await save()
+
+		expect(cellsSent()).toEqual({ codigo: 'F-002', producto: 'PB', categoria: 'Dos' })
+	})
+
+	it('keeps the category the person chose across a changed código', async () => {
+		await correct({ codigo: 'F-001', producto: 'PB' }, TWO)
+		wrapper.vm.categories = [...STATE.categories, SECOND]
+		pick('Categoría terapéutica (obligatoria)', SECOND)
+		await type({ 'Código (obligatorio)': 'F-009' })
+		await save()
+
+		expect(cellsSent()).toEqual({ codigo: 'F-009', producto: 'PB', categoria: 'Dos' })
+	})
+
+	it('blanks the form for a código no Medicamento has', async () => {
+		await correct({ codigo: 'F-001', producto: 'PB' }, TWO)
+		await type({ 'Código (obligatorio)': 'F-009' })
+
+		expect(typed({ 'Fármaco (DCI)': '', Concentración: '' })).toEqual({ 'Fármaco (DCI)': '', Concentración: '' })
+		await save()
+
+		expect(problems()).toContain('Elige una categoría.')
+		expect(axios.put).not.toHaveBeenCalled()
+	})
+
+	it('opens the unit blank against the Medicamento of a changed código', async () => {
+		await correct({ codigo: 'F-001', producto: 'PB', mg: '500' }, TWO)
+		await type({ 'Código (obligatorio)': 'F-002' })
+		await save()
+
+		expect(problems()).toContain('Elige la unidad.')
+		expect(axios.put).not.toHaveBeenCalled()
+	})
+
 	it('asks before «Aplicar» drops a correction not yet saved', async () => {
 		await openReview([moved(NEW, { id: 2 }), NEW])
 		await click('Corregir')

@@ -18,13 +18,13 @@ use OCP\AppFramework\Db\Entity;
  * would do, and the batch says who staged it, when, from which file.
  *
  * The lifecycle is three states: `staged` (reviewable — rows can still be
- * decided), `applied` (landed), and `discarded` (never landed). `appliedAt`
+ * corrected), `applied` (landed), and `discarded` (never landed). `appliedAt`
  * is what the revert's touched-since guard will read — “was this
  * medication hand-edited after the apply?” — and it stays null until the
  * apply stamps it.
  *
  * The counters are the stage-time plan, tallied by disposition; the
- * review's decisions change rows, not these numbers, and the apply will
+ * review's corrections change rows, not these numbers, and the apply will
  * rewrite them with what it actually did. `revertsId` stays null for an
  * ordinary import: it is the undo chain's provenance, and a revert is
  * itself a batch.

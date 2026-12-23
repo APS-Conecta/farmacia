@@ -281,7 +281,7 @@ describe('a staged row in the form (#214)', () => {
 
 		expect([draft.categoryId, draft.abastece, draft.breastfeedingLevelId, draft.trazador, draft.riesgoColinergicoAm])
 			.toEqual([1, [2], 3, true, false])
-		expect(rowCells(draft, draft, WORDS)).toEqual(cells)
+		expect(rowCells(draft, WORDS)).toEqual(cells)
 		expect(payload(draft)).not.toHaveProperty('row')
 		expect(payload(draft)).not.toHaveProperty('rowProblems')
 	})

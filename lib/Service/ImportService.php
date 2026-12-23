@@ -393,7 +393,7 @@ class ImportService {
 			}
 		}
 
-		// An empty cell is «sin dato»; a name no level answers to is a problem, not a decision.
+		// An empty cell is «sin dato»; a name no level answers to is a problem: a row never owes a level.
 		if (array_key_exists('breastfeedingLevel', $payload)) {
 			$name = trim((string)$payload['breastfeedingLevel']);
 			$payload['breastfeedingLevelId'] = $levels[VocabularyService::slugFor($name)] ?? null;
@@ -439,8 +439,8 @@ class ImportService {
 			if ($unknownChannels !== []) {
 				$pending['abastece'] = $unknownChannels;
 			}
-			// The write's own list cap on what it would keep once the decisions
-			// land: the matched ids plus one channel per distinct unknown slug,
+			// The write's own list cap on what it would keep once the owed
+			// channels exist: the matched ids plus one channel per distinct unknown slug,
 			// each counted once — a repeated label names the channel it already
 			// named.
 			$kept = count(array_unique($abasteceIds)) + count(array_unique(array_map(
@@ -572,7 +572,7 @@ class ImportService {
 	/**
 	 * The status a judged row derives from: a row the
 	 * import will not touch (skipped) is staged whatever a pending
-	 * vocabulary key still owes — it takes no decisions and no writes.
+	 * vocabulary key still owes — it takes no correction and no writes.
 	 *
 	 * @param array<string, mixed> $pending
 	 */

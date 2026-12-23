@@ -41,7 +41,7 @@ narrowed copy quietly stopped being the record of truth.
 - A round trip is a reviewable operation, not a leap of faith — a re-imported export comes back
   `unchanged`, row by row, and the round trip is pinned by test.
 - A hand-typed planilla folds the same way an exported one does: labels fold to slugs, unknown
-  words surface as review decisions instead of silently matching.
+  words surface as a category or channel the row owes instead of silently matching.
 - Retiring stays a local decision: an import cannot revive a retired record, and an export cannot
   carry one out.
 - Nothing here is an audit log: the batch record exists so a review can be reopened and undone,

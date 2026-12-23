@@ -83,7 +83,7 @@
 			<!--
 				Not an audit log — a batch staged before lunch reopens here
 				after the page closed (ImportBatchMapper::findRecent's own
-				words), with every decision already made still in it.
+				words), with every correction already saved still in it.
 			-->
 			<section v-if="batches.length > 0" class="import-page__batches">
 				<h4>Lotes recientes</h4>

@@ -198,9 +198,38 @@ function wordId(words, key, text) {
 	return words.find((word) => fold(word[key]) === fold(text))?.id ?? null
 }
 
+/** The controls a cell with a problem waits for, by draft field: the Planilla's column. */
+const AS_WRITTEN = { breastfeedingLevelId: 'breastfeedingLevel', abastece: 'abastece', trazador: 'trazador', riesgoColinergicoAm: 'riesgoColinergicoAm' }
+
+/**
+ * Whether the concentración differs from the one the Medicamento with its código holds:
+ * the unit shown beside it is then not the stored one to assume.
+ *
+ * @param draft
+ * @param words
+ */
+function mgDiffers(draft, words) {
+	const stored = words.medications.find((m) => m.codigo === draft.codigo.trim())
+
+	return draft.mg.trim() !== (stored?.mg ?? '').trim()
+}
+
+/**
+ * Whether the person changed this field of a row's form: an operated control counts
+ * even back at its first value.
+ *
+ * @param draft
+ * @param opened the draft as it was before the person touched it
+ * @param key
+ */
+export function changed(draft, opened, key) {
+	return draft.row.operated.includes(key) || JSON.stringify(draft[key]) !== JSON.stringify(opened[key])
+}
+
 /**
  * A staged row, as the form edits it: what the stored Medicamento with its código holds,
- * overlaid with the row's own cells. `row` keeps which columns the Planilla brought.
+ * overlaid with the row's own cells. `row` keeps those cells, the código the form was
+ * filled for and the fields the person operated.
  *
  * @param row ImportRow::toClient()
  * @param words { medications, categories, abastece, breastfeedingLevels }
@@ -212,7 +241,7 @@ export function draftFromRow(row, words) {
 		...(stored ? draftFrom(stored) : blankDraft()),
 		id: null,
 		key: `row-${row.id}-${++newDraftCount}`,
-		row: { id: row.id, lineNumber: row.lineNumber, columns: Object.keys(cells), category: cells.categoria ?? '' },
+		row: { id: row.id, lineNumber: row.lineNumber, cells, codigo: (cells.codigo ?? '').trim(), category: cells.categoria ?? '', operated: [] },
 		rowProblems: cells.problems ?? {},
 	}
 
@@ -240,8 +269,49 @@ export function draftFromRow(row, words) {
 	if ('breastfeedingLevel' in cells) {
 		draft.breastfeedingLevelId = cells.breastfeedingLevelId ?? wordId(words.breastfeedingLevels, 'name', cells.breastfeedingLevel)
 	}
+	if (!('unit' in cells) && mgDiffers(draft, words)) {
+		draft.unit = ''
+	}
 
 	return draft
+}
+
+/**
+ * The row's form, before the person touches it, for one código.
+ *
+ * @param draft
+ * @param codigo
+ * @param words
+ */
+function openingOf(draft, codigo, words) {
+	const { id, lineNumber, cells } = draft.row
+
+	return draftFromRow({ id, lineNumber, payload: { ...cells, codigo } }, words)
+}
+
+/**
+ * The person changed the código: every field that is neither a column of the Planilla nor
+ * changed by them takes what the Medicamento with the new código holds.
+ *
+ * @param draft mutated in place
+ * @param words
+ */
+export function refill(draft, words) {
+	const before = openingOf(draft, draft.row.codigo, words)
+	const after = openingOf(draft, draft.codigo.trim(), words)
+	const { operated } = draft.row
+
+	for (const key of Object.keys(after).filter((key) => !['id', 'key', 'row', 'rowProblems', 'codigo', 'unit'].includes(key))) {
+		if (!changed(draft, before, key)) {
+			draft[key] = after[key]
+		} else if (!operated.includes(key)) {
+			operated.push(key)
+		}
+	}
+	if (!operated.includes('unit')) {
+		draft.unit = !('unit' in draft.row.cells) && mgDiffers(draft, words) ? '' : after.unit
+	}
+	draft.row.codigo = draft.codigo.trim()
 }
 
 /**
@@ -266,19 +336,27 @@ function cellsOf(draft, words) {
 
 /**
  * What «Guardar fila» sends: the columns the Planilla brought and the ones the person changed,
- * so a column the file lacks still leaves the stored data untouched.
+ * so a column the file lacks still leaves the stored data untouched. A concentración that
+ * differs from the stored one goes with its unit, and a cell with a problem goes back as
+ * written until its control is operated.
  *
  * @param draft
- * @param opened the draft as the form opened
  * @param words
  */
-export function rowCells(draft, opened, words) {
-	const before = cellsOf(opened, words)
+export function rowCells(draft, words) {
+	const { cells, operated } = draft.row
+	const before = cellsOf(openingOf(draft, draft.codigo.trim(), words), words)
+	const newMg = mgDiffers(draft, words)
 	const sent = Object.entries(cellsOf(draft, words)).filter(([key, value]) => ALWAYS_SENT.includes(key)
-		|| draft.row.columns.includes(key)
+		|| key in cells
+		|| operated.includes(key)
+		|| (key === 'unit' && newMg)
 		|| JSON.stringify(value) !== JSON.stringify(before[key]))
+	const written = Object.entries(AS_WRITTEN)
+		.filter(([field, column]) => column in cells && field in draft.rowProblems && !operated.includes(field))
+		.map(([, column]) => [column, cells[column]])
 
-	return Object.fromEntries(sent)
+	return Object.fromEntries([...sent, ...written])
 }
 
 /**

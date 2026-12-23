@@ -23,12 +23,13 @@ use OCA\Farmacia\Service\CsvReader;
 use OCA\Farmacia\Service\ImportService;
 use OCA\Farmacia\Service\MedicationChildren;
 use OCA\Farmacia\Service\MedicationService;
+use OCP\AppFramework\Db\DoesNotExistException;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 
 /**
  * The staging's judgement: the disposition each planilla row earns, the
- * status the review triages it by, and the decisions that move a row
+ * status the review triages it by, and the corrections that move a row
  * between them. The mappers are mocked because what has to be OBSERVED
  * here is the judgement itself — which rows land as what, and which
  * refusals fire before anything is written (the VocabularyServiceTest
@@ -171,6 +172,72 @@ final class ImportServiceTest extends TestCase {
 			'abastece' => ['URGENCIAS', 'CECOSF'],
 			'fdaEmbarazo' => 'B',
 		];
+	}
+
+	/** One staged row, as the Lote holds it. */
+	private static function heldRow(int $id, array $cells, string $disposition): ImportRow {
+		$row = new ImportRow();
+		$row->setId($id);
+		$row->setBatchId(11);
+		$row->setLineNumber($id + 1);
+		$row->setCodigo($cells['codigo']);
+		$row->setPayload((string)json_encode($cells));
+		$row->setDisposition($disposition);
+		$row->setStatus(ImportRow::STATUS_STAGED);
+		return $row;
+	}
+
+	/**
+	 * The Lote correct() reads, in the given state, with no stored Medicamento.
+	 *
+	 * @param list<ImportRow> $held
+	 */
+	private function wireLote(array $held, string $state = ImportBatch::STATE_STAGED): void {
+		$this->wire();
+		$this->medications->method('findAll')->willReturn([]);
+		$this->medications->method('findRetired')->willReturn([]);
+		$this->medications->method('findByCodigo')->willThrowException(new DoesNotExistException('none'));
+		$batch = new ImportBatch();
+		$batch->setId(11);
+		$batch->setState($state);
+		$this->batches->method('find')->willReturn($batch);
+		$this->rows->method('find')->willReturn($held[0]);
+		$this->rows->method('findAllForBatch')->willReturn($held);
+	}
+
+	private const CORRECTION = ['codigo' => 'F-009', 'producto' => 'Producto de prueba', 'categoria' => 'Otros'];
+
+	public function testCorrectRefusesALoteNoLongerInReview(): void {
+		$this->wireLote([self::heldRow(1, self::CORRECTION, ImportRow::DISPOSITION_CREATE)], ImportBatch::STATE_APPLIED);
+
+		$this->expectException(InvalidImportException::class);
+		$this->expectExceptionMessage('El lote ya no está en revisión.');
+
+		$this->service->correct(1, self::CORRECTION);
+	}
+
+	/** @dataProvider judgedAgainstARecord */
+	public function testCorrectKeepsARowAnUpdateWhenItsRecordChangedCodigo(string $before): void {
+		$this->wireLote([self::heldRow(1, self::CORRECTION, $before)]);
+
+		$doc = $this->service->correct(1, self::CORRECTION);
+
+		self::assertSame(['update', 'staged'], [$doc['rows'][0]['disposition'], $doc['rows'][0]['status']]);
+	}
+
+	public static function judgedAgainstARecord(): array {
+		return ['update' => [ImportRow::DISPOSITION_UPDATE], 'unchanged' => [ImportRow::DISPOSITION_UNCHANGED]];
+	}
+
+	public function testCorrectingTheFirstCodigoMakesItsDuplicateACreate(): void {
+		$this->wireLote([
+			self::heldRow(1, self::CORRECTION, ImportRow::DISPOSITION_CREATE),
+			self::heldRow(2, self::CORRECTION, ImportRow::DISPOSITION_DUPLICATE),
+		]);
+
+		$doc = $this->service->correct(1, ['codigo' => 'F-010'] + self::CORRECTION);
+
+		self::assertSame(['create', 'create'], array_column($doc['rows'], 'disposition'));
 	}
 
 	public function testANewCodigoStagesAsACreate(): void {
@@ -554,7 +621,7 @@ final class ImportServiceTest extends TestCase {
 		$this->medications->method('findRetired')->willReturn([]);
 		$cells = self::fullCells('F-009');
 		// The kept list is 100 matched ids plus 101 unknown labels: past the cap,
-		// so the row stages invalid instead of waiting on its decisions.
+		// so the row stages invalid instead of waiting on its channels.
 		$cells['abastece'] = array_merge(
 			['URGENCIAS', 'CECOSF'],
 			array_map(static fn (int $i): string => "Canal $i", range(1, 98)),
@@ -641,7 +708,7 @@ final class ImportServiceTest extends TestCase {
 		$doc = $this->service->stage('csv', 'planilla.csv', null);
 
 		self::assertSame('create', $doc['rows'][0]['disposition']);
-		self::assertSame('unresolved-vocabulary', $doc['rows'][0]['status'], 'at the cap the row still owes its decision');
+		self::assertSame('unresolved-vocabulary', $doc['rows'][0]['status'], 'at the cap the row still owes its channels');
 		self::assertStringNotContainsString('pasa de 200', (string)$doc['rows'][0]['notes']);
 	}
 
@@ -739,7 +806,7 @@ final class ImportServiceTest extends TestCase {
 		$doc = $this->service->stage('csv', 'planilla.csv', null);
 
 		[$new, $stored, $blank] = $doc['rows'];
-		self::assertSame(['unsupported', 'invalid'], [$new['disposition'], $new['status']], 'no review decision can supply a producto');
+		self::assertSame(['unsupported', 'invalid'], [$new['disposition'], $new['status']], 'neither a category nor a channel supplies a producto');
 		self::assertStringContainsString('la fila no trae producto', (string)$new['notes']);
 		self::assertSame(['update', 'staged'], [$stored['disposition'], $stored['status']]);
 		self::assertSame('la fila no trae código', $blank['notes']);
