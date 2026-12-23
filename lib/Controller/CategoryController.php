@@ -15,7 +15,7 @@ use OCP\AppFramework\Http\JSONResponse;
 use OCP\IRequest;
 
 /**
- * Editing the therapeutic categories — one of the two vocabularies
+ * Editing the therapeutic categories — one of the vocabularies
  * VocabularyService owns.
  *
  * #[NoAdminRequired] because the people who edit are not Nextcloud

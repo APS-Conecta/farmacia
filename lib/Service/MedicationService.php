@@ -559,22 +559,12 @@ class MedicationService {
 	private function withChildren(array $medications): array {
 		$ids = array_map(static fn (Medication $m): int => (int)$m->getId(), $medications);
 		$children = $this->children->forIds($ids);
-		$levels = $this->levelNames();
+		$levels = array_column($this->vocabulary->breastfeedingLevels(), 'name', 'id');
 		return array_map(fn (Medication $m): array => $this->toPayload($m, $children[(int)$m->getId()], $levels), $medications);
 	}
 
 	private function payloadOf(Medication $medication): array {
-		return $this->toPayload($medication, $this->children->for((int)$medication->getId()), $this->levelNames());
-	}
-
-	/** @return array<int, string> breastfeeding level id → name */
-	private function levelNames(): array {
-		$names = [];
-		foreach ($this->breastfeedingLevels->findAll() as $level) {
-			$names[(int)$level->getId()] = $level->getName();
-		}
-
-		return $names;
+		return $this->toPayload($medication, $this->children->for((int)$medication->getId()), array_column($this->vocabulary->breastfeedingLevels(), 'name', 'id'));
 	}
 
 	/**

@@ -22,20 +22,20 @@ use OCP\IDBConnection;
 use Throwable;
 
 /**
- * The two vocabularies the app draws its filters and pickers from: the
- * therapeutic categories and the ABASTECE supply channels. Only editors reach
- * the write methods over the web (Access\EditorsOnly, ADR-0006); removing a
- * word in use is refused.
+ * The three vocabularies the app draws its filters and pickers from: the
+ * therapeutic categories, the ABASTECE supply channels and the breastfeeding
+ * levels. Only editors reach the write methods over the web
+ * (Access\EditorsOnly, ADR-0006); removing a word in use is refused.
  *
  * Every write method answers with the whole served list, on territorio's
  * rationale: a single row would make the client splice it in — a second
  * description of the same list that can disagree with it.
  *
- * The two vocabularies are one shape (id, slug, label) under one set of
- * rules, so each rule is stated once: `cleanLabel()` judges what a word may
+ * Categories and channels are one shape (id, slug, label) under one set of
+ * slug and label rules, so each rule is stated once: `cleanLabel()` judges what a word may
  * contain, `slugFor()` derives the address, `refuseIfNameTaken()` keeps
  * every label answering to its own word, `refuseIfInUse()` guards
- * removal. The two public method families differ only in which table a
+ * removal. Their two public method families differ only in which table a
  * rule runs over.
  */
 class VocabularyService {
@@ -63,7 +63,6 @@ class VocabularyService {
 		], $this->categories->findAll());
 	}
 
-	/** @return list<array{id: int, slug: string, label: string}> */
 	/** @return list<array{id: int, name: string, colour: string}> most risk first */
 	public function breastfeedingLevels(): array {
 		return array_map(static fn ($level) => [
@@ -73,6 +72,7 @@ class VocabularyService {
 		], $this->levels->findAll());
 	}
 
+	/** @return list<array{id: int, slug: string, label: string}> */
 	public function abastece(): array {
 		return array_map(static fn ($c) => [
 			'id' => (int)$c->getId(),

@@ -1180,7 +1180,7 @@
     "tags": [
         {
             "name": "category",
-            "description": "Editing the therapeutic categories — one of the two vocabularies VocabularyService owns. #[NoAdminRequired] because the people who edit are not Nextcloud administrators: Access\\EditorsOnly decides who passes (ADR-0006). Thin over VocabularyService, like MedicationController over MedicationService: the judgements live in the service, and the one decision here is which status code a refusal becomes. Every action answers with the whole served list, so the client replaces its copy rather than splicing — one description of the list, never two that can disagree."
+            "description": "Editing the therapeutic categories — one of the vocabularies VocabularyService owns. #[NoAdminRequired] because the people who edit are not Nextcloud administrators: Access\\EditorsOnly decides who passes (ADR-0006). Thin over VocabularyService, like MedicationController over MedicationService: the judgements live in the service, and the one decision here is which status code a refusal becomes. Every action answers with the whole served list, so the client replaces its copy rather than splicing — one description of the list, never two that can disagree."
         },
         {
             "name": "abastece",

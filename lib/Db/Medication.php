@@ -105,9 +105,10 @@ class Medication extends Entity {
 	}
 
 	/**
-	 * What the browser gets. Flat, and the Category is an id, not expanded: the
-	 * client already holds both vocabularies from the initial state, so
-	 * expanding the label here would repeat it on every row for nothing. The
+	 * What the browser gets. Flat, and the Category is an id only: the client
+	 * already holds the vocabularies from the initial state, so expanding the
+	 * label here would repeat it on every row for nothing. The breastfeeding
+	 * level's name travels beside its id for OCS consumers. The
 	 * child lists (ges, restricciones, abastece) are attached by the service
 	 * beside this array — the entity cannot reach them (territorio's doctrine).
 	 *
