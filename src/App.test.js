@@ -628,6 +628,20 @@ describe('the import is a page (#213)', () => {
 		expect(wrapper.find('.import-page').exists()).toBe(false)
 		expect(listShown()).toBe(true)
 	})
+
+	it('importing over typed edits asks first, and discarding them opens the page', async () => {
+		await click('Agregar medicamento')
+		await type({ 'Código (obligatorio)': 'F-004' })
+		await click('Importar planilla')
+
+		expect(wrapper.find('.import-page').exists()).toBe(false)
+		axios.get.mockResolvedValueOnce({ data: [APPLIED] })
+		await click('Descartar cambios')
+		await flushPromises()
+
+		expect(wrapper.find('.import-page').exists()).toBe(true)
+		expect(wrapper.find('.app-sidebar').exists()).toBe(false)
+	})
 })
 
 describe('an apply or an undo reads both lists again (#274)', () => {
@@ -682,23 +696,48 @@ describe('an apply or an undo reads both lists again (#274)', () => {
 
 	it('drops the answer of a read a later undo has replaced', async () => {
 		await openImport([APPLIED, batch({ id: 11 })])
-		axios.post.mockResolvedValueOnce({ data: REVERT })
+		const first = hold('post')
+		await clickInDialog('Deshacer')
+		await reopenImport([batch({ id: 11 })])
+		const second = hold('post')
+		await clickInDialog('Deshacer')
 		axios.get.mockResolvedValueOnce({ data: [REVERT, batch({ id: 11 })] })
 		const stale = hold('get')
 		const staleRetired = hold('get')
-		await clickInDialog('Deshacer')
-		// «Volver» and in again: the new page is busy with that read too, so the second undo is sent as the page would send it.
+		await first.resolve(REVERT)
 		serve([B])
-		axios.post.mockResolvedValueOnce({ data: REVERT })
 		axios.get.mockResolvedValueOnce({ data: [REVERT] })
-		importPage().vm.$emit('revert', 11)
-		await flushPromises()
+		await second.resolve(REVERT)
+		expect(axios.post).toHaveBeenCalledTimes(2)
 
 		await stale.resolve([A, B])
 		await staleRetired.resolve([C])
 
 		await clickInDialog(BACK)
 		expect(rowNames()).toEqual(['Losartán'])
+	})
+
+	it('a Medicamento saved while both lists are being read keeps its saved value', async () => {
+		await openImport()
+		const undo = hold('post')
+		await clickInDialog('Deshacer')
+		await clickInDialog(BACK)
+		await edit('Amoxicilina')
+		await type({ 'Producto (obligatorio)': 'EDITADA' })
+		const write = hold('put')
+		await submit()
+		const live = hold('get')
+		const retired = hold('get')
+		await undo.resolve(REVERT)
+
+		serve([{ ...A, producto: 'EDITADA' }, B])
+		await write.resolve({ ...A, producto: 'EDITADA' })
+		await live.resolve([A, B])
+		await retired.resolve([C])
+
+		expect(rowNames()).toContain('EDITADA')
+		expect(rowNames()).not.toContain('Amoxicilina')
+		expect(reload).not.toHaveBeenCalled()
 	})
 })
 
@@ -3092,8 +3131,52 @@ describe('a row of the review is corrected with the same form (#214)', () => {
 		serve(RENAMED)
 		axios.get.mockResolvedValueOnce({ data: [APPLIED] })
 		await apply.resolve(staged([NARROW]))
+		await closeSidebar()
+		expect(button('Descartar cambios')).toBeDefined()
+		await click('Seguir editando')
 
 		expect(await sentFromTheForm()).toMatchObject({ producto: 'Amoxicilina renombrada', observaciones: 'escrito' })
+	})
+
+	/** A row form opened while «Aplicar» flies, then the apply answering with both list reads held. */
+	async function rowFormOverHeldLists() {
+		await openReview([NARROW])
+		const apply = hold('post')
+		await clickInDialog('Aplicar')
+		await reopenImport([batch({ id: 21, state: 'staged' })])
+		await reviewStaged([NARROW])
+		await openNarrowRow()
+		axios.get.mockResolvedValueOnce({ data: [APPLIED] })
+		const live = hold('get')
+		const retired = hold('get')
+		await apply.resolve(staged([NARROW]))
+		return { live, retired }
+	}
+
+	it('a row form already open is not sent until both lists land', async () => {
+		const { live, retired } = await rowFormOverHeldLists()
+		await submit()
+
+		expect(guardar().attributes('disabled')).toBeDefined()
+		await live.resolve(RENAMED)
+		await submit()
+		expect(guardar().attributes('disabled')).toBeDefined()
+		expect(axios.put).not.toHaveBeenCalled()
+		await retired.resolve([C])
+
+		expect(guardar().attributes('disabled')).toBeUndefined()
+		expect(await sentFromTheForm()).toMatchObject({ producto: 'Amoxicilina renombrada' })
+	})
+
+	it('a row form nobody typed in closes without asking after the lists land', async () => {
+		const { live, retired } = await rowFormOverHeldLists()
+		await live.resolve(RENAMED)
+		await retired.resolve([C])
+
+		await closeSidebar()
+
+		expect(button('Descartar cambios')).toBeUndefined()
+		expect(sidebarName()).toBeNull()
 	})
 
 	it('asks before «Aplicar» drops a correction not yet saved', async () => {

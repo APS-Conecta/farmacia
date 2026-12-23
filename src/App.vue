@@ -178,7 +178,7 @@
 					:categories="categories"
 					:abastece="abastece"
 					:breastfeedingLevels="breastfeedingLevels"
-					:writing="writeInFlight"
+					:writing="writeInFlight || (listsStale && Boolean(draft.row))"
 					:saving="saveInFlight"
 					:error="error"
 					:editing="editing"
@@ -710,6 +710,10 @@ export default {
 			const sets = mergeMedication({ medications: this.medications, retired: this.retired }, data)
 			this.medications = sets.medications
 			this.retired = sets.retired
+			// The lists being read may have been answered before this write: read them again.
+			if (this.listsStale) {
+				this.refreshAfterLote()
+			}
 		},
 
 		/**
@@ -1201,7 +1205,12 @@ export default {
 					this.retired = data.retired
 					this.listsStale = false
 					if (this.draft?.row) {
+						// What the lists refilled is not an edit of the person's.
+						const { dirty } = this
 						refill(this.draft, this.rowWords, was)
+						if (!dirty) {
+							this.opened = JSON.stringify(this.draft)
+						}
 					}
 				}
 			}
