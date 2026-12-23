@@ -4,7 +4,7 @@
  * Everything here is what the import review screen needs to read a staged
  * document (S7's ImportService answer) without re-deriving any of its
  * judgements: the group a row reads in, the Spanish a batch state or a changed
- * field reads as, and which rows still owe a category or a channel.
+ * field reads as.
  *
  * Pure, like filters.js and payload.js: the component hands rows around
  * without worrying who else might change them, and the tests pin the
@@ -14,7 +14,7 @@
 
 /** The review's groups, in the order they are read. */
 export const GROUPS = [
-	{ id: 'problems', label: 'Con problemas', hint: 'No entran al aplicar. Las que esperan una categoría o un canal hay que corregirlas antes.' },
+	{ id: 'problems', label: 'Con problemas', hint: 'Corrige aquí mismo con la ficha. Lo que no corrijas no entra, y no impide aplicar lo demás.' },
 	{ id: 'create', label: 'Nuevos', hint: '' },
 	{ id: 'update', label: 'Cambian', hint: '' },
 	{ id: 'skipped', label: 'Están retirados', hint: 'Están retirados: la importación no los toca.' },
@@ -110,15 +110,4 @@ export function revertCounters(batch) {
 	return batch.skipped > 0
 		? `${undone} · ${batch.skipped} sin deshacer: cambiaron después del lote o su categoría o canal ya no existe`
 		: undone
-}
-
-/**
- * The rows the review still owes a category or a channel on, in Planilla order. The
- * stage's own status decides — never a re-derivation of the payload here.
- *
- * @param {Array} rows ImportRow::toClient() list
- * @return {Array}
- */
-export function pendingRows(rows) {
-	return rows.filter((row) => row.status === 'unresolved-vocabulary')
 }

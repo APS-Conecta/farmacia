@@ -125,8 +125,12 @@
 		<template v-else>
 			<p class="import-page__hint">
 				<strong>{{ review.batch.originalFilename }}</strong> · {{ review.rows.length }} filas ·
-				Lote #{{ review.batch.id }} en revisión
+				Lote #{{ review.batch.id }} {{ BATCH_STATE_LABELS[review.batch.state] }}
 			</p>
+
+			<NcNoteCard v-if="review.batch.state === 'applied'" type="success">
+				{{ leftOut > 0 ? `Lote aplicado. ${leftOut} con problemas: no entraron.` : 'Lote aplicado.' }}
+			</NcNoteCard>
 
 			<div class="import-page__groups" role="group" aria-label="Grupos">
 				<NcButton
@@ -197,15 +201,13 @@
 			<div v-if="review.batch.state === 'staged'" class="import-page__bar">
 				<p>
 					<strong>{{ summary }}</strong>
-					<span v-if="pending.length > 0">
-						{{ pending.length }} fila(s) esperan una decisión de vocabulario.
-					</span>
+					<span v-if="!appliable">No hay nada que aplicar.</span>
 					<span v-if="leftOut > 0">{{ leftOut }} con problemas: no entran.</span>
 				</p>
 				<NcButton variant="tertiary" :disabled="busy" @click="$emit('discard', review.batch.id)">
 					Descartar
 				</NcButton>
-				<NcButton variant="primary" :disabled="busy || pending.length > 0" @click="$emit('apply', review.batch.id)">
+				<NcButton variant="primary" :disabled="busy || !appliable" @click="$emit('apply', review.batch.id)">
 					Aplicar
 				</NcButton>
 			</div>
@@ -217,7 +219,7 @@
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import { medicationName } from '../filters.js'
-import { BATCH_STATE_LABELS, changeValue, FIELD_LABELS, groupOf, GROUPS, pendingRows, revertCounters } from '../import.js'
+import { BATCH_STATE_LABELS, changeValue, FIELD_LABELS, groupOf, GROUPS, revertCounters } from '../import.js'
 
 export default {
 	name: 'ImportPage',
@@ -253,11 +255,6 @@ export default {
 	},
 
 	computed: {
-		/** The rows the review owes, in planilla order. */
-		pending() {
-			return this.review === null ? [] : pendingRows(this.review.rows)
-		},
-
 		/** Every group with its rows, in planilla order. */
 		groups() {
 			const rows = this.review?.rows ?? []
@@ -273,17 +270,23 @@ export default {
 			return { problems: 'Corregir', create: 'Editar', update: 'Editar' }[this.group] ?? null
 		},
 
-		/** What applying does, in the counts of the groups. */
-		summary() {
-			const parts = this.groups
-				.filter((g) => ['create', 'update'].includes(g.id) && g.rows.length > 0)
-				.map((g) => `${g.label}: ${g.rows.length}`)
-			return parts.length > 0 ? parts.join(' · ') : 'Ningún cambio'
+		/** The groups applying writes, when they have rows. */
+		landing() {
+			return this.groups.filter((g) => ['create', 'update'].includes(g.id) && g.rows.length > 0)
 		},
 
-		/** The problem rows that owe nothing: applying leaves them out. */
+		appliable() {
+			return this.landing.length > 0
+		},
+
+		/** What applying does, in the counts of the groups. */
+		summary() {
+			return this.landing.map((g) => `${g.label}: ${g.rows.length}`).join(' · ') || 'Ningún cambio'
+		},
+
+		/** The rows with a problem: applying leaves them out. */
 		leftOut() {
-			return this.groups[0].rows.length - this.pending.length
+			return this.groups[0].rows.length
 		},
 
 		words() {

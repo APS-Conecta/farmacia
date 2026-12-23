@@ -45,7 +45,8 @@ use OCP\AppFramework\Db\DoesNotExistException;
  * local decision an import must not undo, territorio#ADR-0003's argument
  * restated), duplicate (the planilla repeats a código; the first row owns
  * it and the note names its line), unsupported (the row itself will not
- * parse as a medication).
+ * parse as a medication). A row that still owes vocabulary keeps its
+ * disposition and counts as unsupported (ImportRow::outcome()).
  *
  * Two doors, one service: the browser upload and `occ farmacia:import`
  * both end here, so the two cannot drift (territorio's ImportController
@@ -125,11 +126,10 @@ class ImportService {
 			if ($codigo !== '') {
 				$firstLine[$codigo] ??= $line;
 			}
-			$counts[$judged['disposition']]++;
-
 			$entity = new ImportRow();
 			$entity->setLineNumber($line);
 			$this->record($entity, $codigo, $judged);
+			$counts[$entity->outcome()]++;
 			$entities[] = $entity;
 		}
 

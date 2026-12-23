@@ -161,12 +161,12 @@ final class ImportControllerTest extends TestCase {
 	public function testARefusedApplyIsUnprocessableWithItsSentence(): void {
 		$request = $this->createStub(IRequest::class);
 		$this->audit->expects(self::never())->method('batch');
-		$this->apply->method('apply')->willThrowException(new InvalidImportException('2 fila(s) esperan una decisión de vocabulario antes de aplicar.'));
+		$this->apply->method('apply')->willThrowException(new InvalidImportException('No hay nada que aplicar: ninguna fila crea ni cambia un medicamento.'));
 
 		$response = (new ImportController($request, $this->import, $this->apply, $this->session, $this->audit))->apply(11);
 
 		self::assertSame(Http::STATUS_UNPROCESSABLE_ENTITY, $response->getStatus());
-		self::assertSame('2 fila(s) esperan una decisión de vocabulario antes de aplicar.', $response->getData()['message']);
+		self::assertSame('No hay nada que aplicar: ninguna fila crea ni cambia un medicamento.', $response->getData()['message']);
 	}
 
 	public function testDiscardAnswersTheDocument(): void {

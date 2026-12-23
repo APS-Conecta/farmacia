@@ -6,6 +6,7 @@ declare(strict_types=1);
 
 namespace OCA\Farmacia\Tests\Integration;
 
+use OCA\Farmacia\Command\Import;
 use OCA\Farmacia\Db\ImportBatch;
 use OCA\Farmacia\Db\ImportBatchMapper;
 use OCA\Farmacia\Db\Medication;
@@ -16,6 +17,8 @@ use OCA\Farmacia\Service\ImportService;
 use OCA\Farmacia\Service\MedicationService;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\Server;
+use Symfony\Component\Console\Input\ArrayInput;
+use Symfony\Component\Console\Output\BufferedOutput;
 
 /**
  * The second phase against the real database: the apply must really land
@@ -97,15 +100,55 @@ final class ApplyRevertTest extends IntegrationTestCase {
 		}
 	}
 
-	public function testApplyRefusesWhileADecisionIsOwed(): void {
-		$doc = $this->stage((string)file_get_contents(self::FIXTURE), 'planilla.csv');
+	public function testARowWithAnUnknownCategoryIsLeftOutAndTheUndoIgnoresIt(): void {
+		$id = $this->medication('AR-030');
+		$mapper = Server::get(MedicationMapper::class);
+		$stamp = $mapper->find($id)->getUpdatedAt()->format('c');
+		$doc = $this->stage("Código;Producto;Categoría\nAR-030;Nombre cambiado;Categoría inexistente\n"
+			. "AR-031;Producto nuevo;Categoría inexistente\nAR-032;Producto nuevo;Otros\n", 'ar.csv');
+
+		$applied = $this->apply->apply((int)$doc['batch']['id']);
+		$this->registerByCodigo('AR-032');
+
+		self::assertSame([1, 0, 2], [$applied['batch']['created'], $applied['batch']['updated'], $applied['batch']['unsupported']]);
+		$untouched = fn (): array => [$mapper->find($id)->getProducto(), $mapper->find($id)->getUpdatedAt()->format('c'), $mapper->find($id)->getRetired()];
+		self::assertSame(['Producto de prueba', $stamp, false], $untouched());
+
+		$revert = $this->apply->revert((int)$doc['batch']['id'], 'test');
+		$this->createdBatches[] = (int)$revert['id'];
+
+		self::assertSame([1, 0], [$revert['updated'], $revert['skipped']], 'only the row that entered is undone');
+		self::assertSame(['Producto de prueba', $stamp, false], $untouched());
+	}
+
+	public function testALoteWithNoRowToApplyIsRefusedAndStaysInReview(): void {
+		$doc = $this->stage("Código;Producto;Categoría\nAR-033;Producto nuevo;Categoría inexistente\n", 'ar.csv');
 
 		try {
 			$this->apply->apply((int)$doc['batch']['id']);
-			self::fail('the fixture owes four channel decisions');
+			self::fail('there is nothing to apply');
 		} catch (InvalidImportException $e) {
-			self::assertSame('4 fila(s) esperan una decisión de vocabulario antes de aplicar.', $e->getMessage());
+			self::assertSame('No hay nada que aplicar: ninguna fila crea ni cambia un medicamento.', $e->getMessage());
 		}
+		self::assertSame(ImportBatch::STATE_STAGED, Server::get(ImportBatchMapper::class)->find((int)$doc['batch']['id'])->getState());
+	}
+
+	public function testOccAppliesTheOtherRowsAndSaysHowManyWereLeftOut(): void {
+		$path = (string)tempnam(sys_get_temp_dir(), 'farmacia');
+		file_put_contents($path, "Código;Producto;Categoría\nAR-034;Producto nuevo;Categoría inexistente\nAR-035;Producto nuevo;Otros\n");
+		$output = new BufferedOutput();
+
+		$exit = Server::get(Import::class)->run(new ArrayInput(['archivo' => $path, '--apply' => true, '--actor' => 'test']), $output);
+		unlink($path);
+		$said = $output->fetch();
+		preg_match('/Lote #(\d+)/', $said, $lote);
+		$this->createdBatches[] = (int)($lote[1] ?? 0);
+
+		self::assertSame(0, $exit, $said);
+		$this->registerByCodigo('AR-035');
+		self::assertStringContainsString('1 por crear', $said);
+		self::assertStringContainsString('1 fila(s) con problemas: no entran.', $said);
+		self::assertStringContainsString('1 fila(s) con problemas no entraron.', $said);
 	}
 
 	public function testApplyRefusesARowWhoseStoredCodigoChangedBeforeItsCorrection(): void {
@@ -263,10 +306,12 @@ final class ApplyRevertTest extends IntegrationTestCase {
 		$id = $this->medication('AR-007', ['producto' => 'Producto de prueba']);
 		$before = Server::get(MedicationMapper::class)->find($id)->getUpdatedAt()->format('Y-m-d H:i:s');
 
-		$doc = $this->stage("Código;Producto;Categoría\nAR-007;Producto de prueba;Otros\n", 'igual.csv');
+		// The second row gives the lote something to apply: with none it is refused.
+		$doc = $this->stage("Código;Producto;Categoría\nAR-007;Producto de prueba;Otros\nAR-008;Producto nuevo;Otros\n", 'igual.csv');
 		self::assertSame('unchanged', $doc['rows'][0]['disposition'], 'the fixture must judge the row unchanged for this test to mean anything');
 
 		$this->apply->apply((int)$doc['batch']['id']);
+		$this->registerByCodigo('AR-008');
 
 		$after = Server::get(MedicationMapper::class)->find($id)->getUpdatedAt()->format('Y-m-d H:i:s');
 		self::assertSame($before, $after, 'a row judged unchanged must apply as a no-op: the stage\'s prediction IS the apply\'s write');

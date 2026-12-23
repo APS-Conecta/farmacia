@@ -119,18 +119,16 @@ final class ApplyServiceTest extends TestCase {
 		}
 	}
 
-	public function testApplyRefusesWhileARowStillOwesADecision(): void {
+	public function testApplyRefusesALoteWithNoRowToApply(): void {
 		$this->batches->method('find')->willReturn(self::batch());
 		$owed = self::row('create');
 		$owed->setStatus('unresolved-vocabulary');
-		$this->wireRows($owed, clone $owed);
+		$this->wireRows($owed, self::row('unchanged'));
+		$this->medicationService->expects(self::never())->method('create');
+		$this->batches->expects(self::never())->method('update');
+		$this->expectExceptionMessage('No hay nada que aplicar: ninguna fila crea ni cambia un medicamento.');
 
-		try {
-			$this->service->apply(11);
-			self::fail('an undecided row must stop the apply');
-		} catch (InvalidImportException $e) {
-			self::assertSame('2 fila(s) esperan una decisión de vocabulario antes de aplicar.', $e->getMessage());
-		}
+		$this->service->apply(11);
 	}
 
 	public function testApplyWalksCreatesThroughTheMedicationService(): void {
@@ -176,9 +174,11 @@ final class ApplyServiceTest extends TestCase {
 			self::row('skipped'),
 			self::row('duplicate'),
 			self::row('unsupported'),
+			// The one row that lands: a lote with none is refused.
+			self::row('create', 'F-009'),
 		);
 
-		$this->medicationService->expects(self::never())->method('create');
+		$this->medicationService->expects(self::once())->method('create');
 		$this->medicationService->expects(self::never())->method('update');
 		$this->rows->expects(self::never())->method('update');
 		$this->medications->expects(self::never())->method('findByCodigo');

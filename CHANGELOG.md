@@ -27,6 +27,9 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 - A row of a Lote under review is corrected with the form that adds and edits a Medicamento, each problem beside its
   field, and its missing category can be created there. The row is judged again as an upload judges it and moves to
   its group. This replaces the vocabulary decision and its route, `POST /import/rows/{id}/decision` (#214).
+- Applying a Lote leaves out every row with a problem, an unknown category or channel included, and lands the others,
+  on the page and with `occ farmacia:import --apply`. Both say how many rows did not enter, and a Lote with nothing to
+  create or change cannot be applied (#215).
 
 ### Fixed
 

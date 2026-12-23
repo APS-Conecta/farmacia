@@ -373,9 +373,9 @@ export default {
 			// after a later read started (the undo's refresh over the open-time
 			// read) is dropped, list and sentence both.
 			importBatchesRead: 0,
-			// An undo landed: the arsenal changed under the app, so a reload
+			// An apply or an undo landed: the list changed under the app, so a reload
 			// is owed — it runs once the person holds nothing (reloadIfOwed).
-			importReverted: false,
+			reloadOwed: false,
 			// The export's said-before screen: one flag, nothing to hold.
 			exporting: false,
 			// The page shown instead of the list: 'unidad' | 'trazadores' | 'categories' | 'abastece' | null.
@@ -390,7 +390,7 @@ export default {
 			vocabularyBusy: false,
 			// The requests runRequest still owes an answer to, however many
 			// left and whatever dialog they left from: Cerrar ends a dialog's
-			// opening, never its flight. The focus-reload and the undo reload
+			// opening, never its flight. The focus-reload and the owed reload
 			// wait for the last one to land (holdingSomething).
 			flights: 0,
 			// Whether the window has left since mount — the focus-reload's
@@ -499,7 +499,7 @@ export default {
 		 * Medicamento write in flight, the import page, the export dialog,
 		 * the vocabulary editor, and every request still owed an answer —
 		 * Cerrar ends a dialog's opening, and «Volver» the import's, never a flight (flights). The
-		 * focus-reload and the undo reload read this one guard.
+		 * focus-reload and the owed reload read this one guard.
 		 */
 		holdingSomething() {
 			return this.draft !== null || this.writing || this.importing
@@ -515,7 +515,7 @@ export default {
 			}
 		},
 
-		// The reload an undo owes stays owed while the person is holding
+		// The reload an apply or an undo owes stays owed while the person is holding
 		// something; it runs the moment the last hold ends.
 		holdingSomething(holding) {
 			if (!holding) {
@@ -1078,14 +1078,14 @@ export default {
 		},
 
 		/**
-		 * Land the reviewed batch. The answer is ignored on purpose: the
-		 * arsenal changed under the app, and the doctrine's own tool for
-		 * that is the reload — nothing merged, nothing diffed, the fresh
-		 * initial state IS the report of what the apply did.
+		 * Land the reviewed batch. The page stays on the answered review, which
+		 * says what did not enter; the list changed, so a reload is owed, as
+		 * after an undo.
 		 *
 		 * @param id
 		 */
 		async applyBatch(id) {
+			const opening = this.importOpening
 			this.importBusy = true
 			this.importError = ''
 
@@ -1098,7 +1098,15 @@ export default {
 				})
 
 				if (data !== null) {
-					this.reloadKeepingView()
+					this.reloadOwed = true
+					if (this.importOpening === opening) {
+						this.importDocument = data
+					}
+					if (this.importing) {
+						await this.loadBatches()
+					} else {
+						this.reloadIfOwed()
+					}
 				}
 			} finally {
 				this.importBusy = false
@@ -1155,7 +1163,7 @@ export default {
 				})
 
 				if (data !== null) {
-					this.importReverted = true
+					this.reloadOwed = true
 					if (this.importing) {
 						await this.loadBatches()
 					} else {
@@ -1177,13 +1185,13 @@ export default {
 		},
 
 		/**
-		 * The reload an undo owes: it never runs over what the person is
+		 * The reload an apply or an undo owes: it never runs over what the person is
 		 * holding, and stays owed until the last hold ends — the watcher on
-		 * holdingSomething runs it then, once (the importReverted latch).
+		 * holdingSomething runs it then, once (the reloadOwed latch).
 		 */
 		reloadIfOwed() {
-			if (this.importReverted && !this.holdingSomething) {
-				this.importReverted = false
+			if (this.reloadOwed && !this.holdingSomething) {
+				this.reloadOwed = false
 				this.reloadKeepingView()
 			}
 		},
@@ -1295,7 +1303,7 @@ export default {
 		 * when the page re-runs its initial state.
 		 *
 		 * Guarded by everything the person may be holding (holdingSomething,
-		 * the undo reload's own guard): an open draft (the research's guard —
+		 * the owed reload's own guard): an open draft (the research's guard —
 		 * a half-typed record must not be replaced from under anyone), a
 		 * Medicamento write in flight, the import review (its rows are
 		 * corrected one at a time, and the OS file picker itself blurs the

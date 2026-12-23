@@ -73,6 +73,11 @@ class ImportRow extends Entity {
 		$this->addType('lineNumber', 'integer');
 	}
 
+	/** What applying does with the row: one that still has a problem, unknown vocabulary included, is left out. */
+	public function outcome(): string {
+		return $this->getStatus() === self::STATUS_STAGED ? $this->getDisposition() : self::DISPOSITION_UNSUPPORTED;
+	}
+
 	/**
 	 * What the review shows, with the JSON decoded here rather than on the
 	 * client (Feature::toClient's doctrine: the server ships the document

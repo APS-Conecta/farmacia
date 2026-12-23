@@ -253,9 +253,9 @@ describe('ImportPage groups', () => {
 
 		const bar = document.querySelector('.import-page__bar').textContent.replace(/\s+/g, ' ')
 		expect(bar).toContain('Nuevos: 1 · Cambian: 1')
-		expect(bar).toContain('1 fila(s) esperan una decisión de vocabulario.')
-		expect(bar).toContain('2 con problemas: no entran.')
-		expect(findButton('Aplicar').disabled).toBe(true)
+		expect(bar).toContain('3 con problemas: no entran.')
+		expect(bar).not.toContain('No hay nada que aplicar.')
+		expect(findButton('Aplicar').disabled).toBe(false)
 	})
 
 	it('keeps the group when the same lote is handed over again (#107)', async () => {
@@ -298,15 +298,31 @@ describe('ImportPage groups', () => {
 		expect(said).toEqual(['Hoy no cambia nada en este medicamento.', 'Este registro ya no admite el cambio: vuelve a subir la planilla.'])
 	})
 
-	it('says nothing is left to decide or left out when nothing is', async () => {
+	it('can\'t apply a lote with no row to apply, and says so', async () => {
+		dialog([row(1, OWED), judged(2, 'unchanged'), judged(3, 'skipped')])
+		await nextTick()
+
+		const bar = document.querySelector('.import-page__bar').textContent
+		expect(bar).toContain('No hay nada que aplicar.')
+		expect(findButton('Aplicar').disabled).toBe(true)
+	})
+
+	it('says how many rows did not enter an applied lote', async () => {
+		dialog(null, { review: { batch: { id: 3, state: 'applied' }, rows: MIXED } })
+		await nextTick()
+
+		expect(document.body.textContent).toContain('Lote aplicado. 3 con problemas: no entraron.')
+		expect(document.body.textContent).toContain('Lote #3 aplicado')
+	})
+
+	it('says nothing is left out when nothing is', async () => {
 		dialog([judged(1, 'unchanged')])
 		await nextTick()
 
 		const bar = document.querySelector('.import-page__bar').textContent
 		expect(bar).toContain('Ningún cambio')
-		expect(bar).not.toContain('esperan una decisión')
 		expect(bar).not.toContain('no entran')
-		expect(findButton('Aplicar').disabled).toBe(false)
+		expect(findButton('Aplicar').disabled).toBe(true)
 	})
 
 	it('marks the step on screen, and offers nothing to apply on a lote no longer in review', async () => {
