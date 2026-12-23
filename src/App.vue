@@ -60,6 +60,11 @@
 							{{ categories.length }}
 						</template>
 					</NcAppNavigationItem>
+					<NcAppNavigationItem name="Niveles de lactancia" :active="vocabulary === 'levels'" @click="openPage('levels')">
+						<template #counter>
+							{{ breastfeedingLevels.length }}
+						</template>
+					</NcAppNavigationItem>
 					<NcAppNavigationItem name="Canales de abastece" :active="vocabulary === 'abastece'" @click="openPage('abastece')">
 						<template #counter>
 							{{ abastece.length }}
@@ -118,13 +123,13 @@
 					v-else-if="vocabulary !== null"
 					:key="vocabulary"
 					:which="vocabulary"
-					:entries="vocabulary === 'categories' ? categories : abastece"
+					:entries="vocabularyEntries"
 					:uses="vocabularyUses"
 					:error="vocabularyError"
 					:busy="vocabularyBusy"
 					@close="closeVocabulary"
 					@create="createWord"
-					@rename="renameWord"
+					@update="updateWord"
 					@remove="removeWord" />
 
 				<!-- Hidden, not removed: a visit to a page keeps the sort and the view. -->
@@ -397,12 +402,23 @@ export default {
 			return this.editing && this.draft !== null && JSON.stringify(this.draft) !== this.opened
 		},
 
+		/** The open page's words; a level answers to its id and name where a word has a slug and label. */
+		vocabularyEntries() {
+			if (this.vocabulary === 'levels') {
+				return this.breastfeedingLevels.map(({ id, name, colour }) => ({ id, slug: id, label: name, colour }))
+			}
+			return this.vocabulary === 'categories' ? this.categories : this.abastece
+		},
+
 		/** How many Medicamentos, retired ones included, use each word of the open page: the server's own count. */
 		vocabularyUses() {
 			const uses = {}
 			for (const m of [...this.medications, ...this.retired]) {
-				for (const id of this.vocabulary === 'categories' ? [m.categoryId] : m.abastece ?? []) {
-					uses[id] = (uses[id] ?? 0) + 1
+				const ids = { categories: [m.categoryId], abastece: m.abastece ?? [], levels: [m.breastfeedingLevelId] }
+				for (const id of ids[this.vocabulary] ?? []) {
+					if (id) {
+						uses[id] = (uses[id] ?? 0) + 1
+					}
 				}
 			}
 			return uses
@@ -1160,8 +1176,9 @@ export default {
 			this.writeWord(() => axios.post(generateUrl(this.wordUrl()), { label }))
 		},
 
-		renameWord({ slug, label }) {
-			this.writeWord(() => axios.put(generateUrl(`${this.wordUrl()}/${slug}`), { label }))
+		/** A rename, or a level's colour or move. */
+		updateWord({ slug, ...changes }) {
+			this.writeWord(() => axios.put(generateUrl(`${this.wordUrl()}/${slug}`), changes))
 		},
 
 		removeWord(slug) {
@@ -1169,9 +1186,7 @@ export default {
 		},
 
 		wordUrl() {
-			return this.vocabulary === 'categories'
-				? '/apps/farmacia/categories'
-				: '/apps/farmacia/abastece'
+			return `/apps/farmacia/${this.vocabulary}`
 		},
 
 		/**
@@ -1203,11 +1218,7 @@ export default {
 				})
 
 				if (data !== null) {
-					if (which === 'categories') {
-						this.categories = data
-					} else {
-						this.abastece = data
-					}
+					this[which === 'levels' ? 'breastfeedingLevels' : which] = data
 				}
 			} finally {
 				this.vocabularyBusy = false

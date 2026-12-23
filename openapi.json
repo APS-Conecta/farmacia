@@ -1187,6 +1187,10 @@
             "description": "Editing the ABASTECE supply channels — the second vocabulary, and a deliberate mirror of CategoryController: the two vocabularies are one rule over two tables, so when a judgement changes it changes in VocabularyService and the two controllers stay structurally identical. «Abastece» is the domain's own word (CONTEXT.md): there is no English name for a thing each CESFAM defines for itself."
         },
         {
+            "name": "level",
+            "description": "Editing the Niveles de lactancia, the third vocabulary. CategoryController's shape: every action answers with the whole served list, and Access\\EditorsOnly decides who passes (ADR-0006). The name travels as `label`, the key the other two vocabularies send."
+        },
+        {
             "name": "import",
             "description": "The browser's door to the staged import. #[NoAdminRequired] because the people who edit are not Nextcloud administrators: Access\\EditorsOnly decides who passes (ADR-0006). Nothing lands in the medication tables until the batch is applied from its review. The occ command runs through the same ImportService, so the two doors cannot drift (territorio's doctrine)."
         },

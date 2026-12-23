@@ -72,7 +72,7 @@ describe('VocabularyPage rename (L2-20)', () => {
 		await wrapper.vm.commitRename(ENTRIES[0])
 
 		expect(wrapper.vm.editing).toBeNull()
-		expect(wrapper.emitted('rename')).toBeUndefined()
+		expect(wrapper.emitted('update')).toBeUndefined()
 		wrapper.unmount()
 	})
 
@@ -210,7 +210,7 @@ describe('VocabularyPage busy writes (#71)', () => {
 		await nextTick()
 		expect(buttonInPage('Guardar').disabled).toBe(true)
 		await pressEnter(document.querySelector('.vocabulary-page__row input'))
-		expect(wrapper.emitted('rename')).toBeUndefined()
+		expect(wrapper.emitted('update')).toBeUndefined()
 		expect(wrapper.vm.editing).toBe('renombrable')
 		expect(wrapper.vm.draftLabel).toBe('Nuevo nombre')
 	})
@@ -229,5 +229,43 @@ describe('VocabularyPage busy writes (#71)', () => {
 
 		await pressEnter(document.querySelector('.vocabulary-page__add input'))
 		expect(wrapper.emitted('create')).toEqual([['Antibióticos']])
+	})
+})
+
+describe('VocabularyPage Niveles de lactancia (#212)', () => {
+	const LEVELS = [
+		{ id: 3, slug: 3, label: 'Evitar', colour: 'red' },
+		{ id: 2, slug: 2, label: 'Compatible', colour: 'green' },
+	]
+	const button = (label) => document.querySelector(`[aria-label="${label}"]`)
+
+	it('moves a level up or down, and not past either end', async () => {
+		wrapper = page(LEVELS, { which: 'levels' })
+
+		expect(button('Subir «Evitar»').disabled).toBe(true)
+		expect(button('Bajar «Compatible»').disabled).toBe(true)
+		button('Bajar «Evitar»').click()
+		button('Subir «Compatible»').click()
+		await nextTick()
+
+		expect(wrapper.emitted('update')).toEqual([[{ slug: 3, move: 1 }], [{ slug: 2, move: -1 }]])
+	})
+
+	it('recolours a level among the four colours, only when the colour changes', async () => {
+		wrapper = page(LEVELS, { which: 'levels' })
+		const select = wrapper.findAllComponents({ name: 'NcSelect' })[0]
+
+		expect(select.props('options').map((o) => o.label)).toEqual(['Rojo', 'Naranja', 'Verde', 'Gris'])
+		select.vm.$emit('update:modelValue', select.props('options')[0])
+		select.vm.$emit('update:modelValue', select.props('options')[3])
+
+		expect(wrapper.emitted('update')).toEqual([[{ slug: 3, colour: 'grey' }]])
+	})
+
+	it('a vocabulary of words offers neither colour nor order', () => {
+		wrapper = page()
+
+		expect(wrapper.findAllComponents({ name: 'NcSelect' })).toHaveLength(0)
+		expect(document.body.textContent).not.toContain('FDA')
 	})
 })

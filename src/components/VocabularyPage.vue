@@ -1,9 +1,9 @@
 <template>
 	<!--
-		One component, two vocabularies: `which` picks the list it edits and
-		the words it says, because the two are one shape — a slug, a label and
-		an in-use guard — over two tables. A second component would be this
-		file with strings swapped.
+		One component, three vocabularies: `which` picks the list it edits and
+		the words it says, because they are one shape — a slug, a label and
+		an in-use guard — over three tables; the levels add a colour and an
+		order. A second component would be this file with strings swapped.
 	-->
 	<div class="vocabulary-page">
 		<div class="vocabulary-page__head">
@@ -12,7 +12,7 @@
 				← Volver a medicamentos
 			</NcButton>
 		</div>
-		<p>Lo que está en uso no se puede quitar. Al renombrar, cambia en todas las fichas.</p>
+		<p>{{ word.intro }}Lo que está en uso no se puede quitar. Al renombrar, cambia en todas las fichas.</p>
 
 		<!--
 			A refusal belongs where the person typed, and the error comes
@@ -44,7 +44,7 @@
 		</div>
 
 		<ul class="vocabulary-page__list">
-			<li v-for="entry in entries" :key="entry.slug" class="vocabulary-page__row">
+			<li v-for="(entry, index) in entries" :key="entry.slug" class="vocabulary-page__row">
 				<!-- Renaming is click-to-edit: the shape renaming a file in
 				     Files already has. The server's own rules — the «|»
 				     refusal, the slug an empty label makes — are not
@@ -93,6 +93,32 @@
 					<span class="vocabulary-page__uses">
 						{{ usesOf(entry) }} {{ usesOf(entry) === 1 ? 'medicamento' : 'medicamentos' }}
 					</span>
+					<template v-if="which === 'levels'">
+						<NcSelect
+							class="vocabulary-page__colour"
+							:modelValue="colourOf(entry)"
+							:options="colours"
+							:ariaLabelCombobox="`Color de «${entry.label}»`"
+							:clearable="false"
+							:disabled="busy"
+							@update:modelValue="recolour(entry, $event)" />
+						<NcButton
+							variant="tertiary"
+							:aria-label="`Subir «${entry.label}»`"
+							:title="`Subir «${entry.label}»`"
+							:disabled="busy || index === 0"
+							@click="$emit('update', { slug: entry.slug, move: -1 })">
+							↑
+						</NcButton>
+						<NcButton
+							variant="tertiary"
+							:aria-label="`Bajar «${entry.label}»`"
+							:title="`Bajar «${entry.label}»`"
+							:disabled="busy || index === entries.length - 1"
+							@click="$emit('update', { slug: entry.slug, move: 1 })">
+							↓
+						</NcButton>
+					</template>
 					<NcButton
 						variant="tertiary"
 						:aria-label="`Quitar «${entry.label}»`"
@@ -109,12 +135,16 @@
 			{{ word.empty }}
 		</p>
 
+		<p v-if="word.footnote" class="vocabulary-page__footnote">
+			{{ word.footnote }}
+		</p>
 	</div>
 </template>
 
 <script>
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
+import NcSelect from '@nextcloud/vue/components/NcSelect'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
 
 /**
@@ -128,6 +158,14 @@ const WORDS = {
 		rename: 'Nuevo nombre de la categoría',
 		empty: 'No queda ninguna categoría terapéutica.',
 	},
+	levels: {
+		title: 'Niveles de lactancia',
+		intro: 'Son las opciones del filtro y de la ficha, de mayor a menor riesgo. ',
+		add: 'Nuevo nivel',
+		rename: 'Nuevo nombre del nivel',
+		empty: 'No queda ningún nivel de lactancia.',
+		footnote: 'El embarazo usa las categorías FDA (A, B, C, D y X). Esa clasificación es fija.',
+	},
 	abastece: {
 		title: 'Canales de abastece',
 		add: 'Nuevo canal',
@@ -136,13 +174,21 @@ const WORDS = {
 	},
 }
 
+// A level's colour as the server stores it, and as the page says it.
+const COLOURS = [
+	{ id: 'red', label: 'Rojo' },
+	{ id: 'orange', label: 'Naranja' },
+	{ id: 'green', label: 'Verde' },
+	{ id: 'grey', label: 'Gris' },
+]
+
 export default {
 	name: 'VocabularyPage',
 
-	components: { NcButton, NcNoteCard, NcTextField },
+	components: { NcButton, NcNoteCard, NcSelect, NcTextField },
 
 	props: {
-		/** Which of the two vocabularies this instance edits. */
+		/** Which of the vocabularies this instance edits. */
 		which: { type: String, required: true, validator: (value) => value in WORDS },
 		entries: { type: Array, required: true },
 		/** How many Medicamentos use each word, by its id; an unused one has no key. */
@@ -153,7 +199,7 @@ export default {
 		busy: { type: Boolean, default: false },
 	},
 
-	emits: ['close', 'create', 'rename', 'remove'],
+	emits: ['close', 'create', 'update', 'remove'],
 
 	data() {
 		return {
@@ -177,6 +223,7 @@ export default {
 			 * last write is kept, never a queue: one key, as with `editing`.
 			 */
 			lastWrite: null,
+			colours: COLOURS,
 			draftLabel: '',
 			newLabel: '',
 		}
@@ -218,6 +265,16 @@ export default {
 	},
 
 	methods: {
+		colourOf(entry) {
+			return this.colours.find((colour) => colour.id === entry.colour)
+		},
+
+		recolour(entry, colour) {
+			if (colour && colour.id !== entry.colour) {
+				this.$emit('update', { slug: entry.slug, colour: colour.id })
+			}
+		},
+
 		usesOf(entry) {
 			return this.uses[entry.id] ?? 0
 		},
@@ -243,7 +300,7 @@ export default {
 				return
 			}
 			this.lastWrite = { kind: 'rename', slug: entry.slug }
-			this.$emit('rename', { slug: entry.slug, label })
+			this.$emit('update', { slug: entry.slug, label })
 			// NOT closed here: a refusal must not cost the person their text
 			// (L2-20) — the field closes when the write lands, watched below.
 		},
@@ -318,6 +375,14 @@ export default {
 /* On a phone the count and «Quitar» drop below, so the word keeps its line. */
 .vocabulary-page__name {
 	flex: 1 1 12rem;
+}
+
+.vocabulary-page__colour {
+	width: 9em;
+}
+
+.vocabulary-page__footnote {
+	color: var(--color-text-maxcontrast);
 }
 
 .vocabulary-page__uses {

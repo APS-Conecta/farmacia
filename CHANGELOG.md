@@ -14,6 +14,8 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 - A Medicamento takes a breastfeeding level, «Evitar», «Precaución» or «Compatible», and an optional «Nota de
   lactancia»: the table, the cards and the ficha show «Lactancia», the column sorts most risk first, and
   «Seguridad» gains its filter. Every existing Medicamento starts at «Sin dato» (#210).
+- «Configuración» gains «Niveles de lactancia»: editors add, rename, reorder, recolour and remove levels. Renaming
+  one changes it in every Medicamento, and one in use cannot be removed (#212).
 - The Planilla carries «Lactancia», matched by name ignoring accents and case, and «Lactancia nota». A level that does
   not exist makes the row one with a problem; an empty cell clears the data, and a Planilla without the column leaves
   it as it is (#211).

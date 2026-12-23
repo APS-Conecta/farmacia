@@ -41,6 +41,9 @@ abstract class IntegrationTestCase extends TestCase {
 	/** @var int[] category rows this test made, to be removed afterwards */
 	protected array $createdCategories = [];
 
+	/** @var int[] breastfeeding level rows this test made, to be removed afterwards */
+	private array $createdLevels = [];
+
 	/** @var int[] import batches this test staged, to be removed afterwards */
 	protected array $createdBatches = [];
 
@@ -104,6 +107,15 @@ abstract class IntegrationTestCase extends TestCase {
 				->executeStatement();
 
 			$this->createdCategories = [];
+		}
+
+		if ($this->createdLevels !== []) {
+			$qb = $db->getQueryBuilder();
+			$qb->delete('farmacia_breastfeeding')
+				->where($qb->expr()->in('id', $qb->createNamedParameter($this->createdLevels, IQueryBuilder::PARAM_INT_ARRAY)))
+				->executeStatement();
+
+			$this->createdLevels = [];
 		}
 
 		if ($this->created !== []) {
@@ -171,6 +183,14 @@ abstract class IntegrationTestCase extends TestCase {
 	protected function addChannelTracked(string $label): int {
 		$id = $this->idOfWord(Server::get(VocabularyService::class)->addChannel($label), $label);
 		$this->createdChannels[] = $id;
+
+		return $id;
+	}
+
+	/** The level mirror of addCategoryTracked(); levels answer by name. */
+	protected function addLevelTracked(string $name): int {
+		$id = array_column(Server::get(VocabularyService::class)->addBreastfeedingLevel($name), 'id', 'name')[$name];
+		$this->createdLevels[] = $id;
 
 		return $id;
 	}
