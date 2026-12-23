@@ -22,7 +22,7 @@ final class TextColumns {
 			throw new RuntimeException('The Workbook could not be written.');
 		}
 
-		// Style 1 is the built-in «Text» number format, 49; two fills and one of the rest are Excel's minimum.
+		// Style 1 is the built-in «Text» number format, 49; two fills, one of the rest and «Normal» are Excel's minimum.
 		$zip->addFromString('xl/styles.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' . "\n"
 			. '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
 			. '<fonts count="1"><font><sz val="11"/><name val="Calibri"/></font></fonts>'
@@ -30,6 +30,7 @@ final class TextColumns {
 			. '<borders count="1"><border/></borders>'
 			. '<cellStyleXfs count="1"><xf/></cellStyleXfs>'
 			. '<cellXfs count="2"><xf xfId="0"/><xf numFmtId="49" xfId="0" applyNumberFormat="1"/></cellXfs>'
+			. '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>'
 			. '</styleSheet>');
 
 		$cols = '';
