@@ -413,6 +413,7 @@ export default {
 
 .medication-list__tag {
 	display: inline-block;
+	max-width: 100%;
 	margin-inline-end: var(--default-grid-baseline);
 	padding: 0 calc(var(--default-grid-baseline) * 2);
 	border: 1px solid var(--color-border-dark);
@@ -432,13 +433,14 @@ export default {
 	border: 2px solid var(--color-element-success);
 }
 
-.medication-list__name { width: 20%; }
+/* «Indicación y dosis» takes what the others leave; each breakpoint below is where that stops being 10em. */
+.medication-list__name { width: 16%; }
 .medication-list__pregnancy { width: 10em; }
 .medication-list__breastfeeding { width: 10em; }
-.medication-list__renal { width: 14%; }
-.medication-list__ges { width: 7%; }
+.medication-list__renal { width: 11%; }
+.medication-list__ges { width: 6%; }
 .medication-list__channels { width: 10%; }
-.medication-list__comments { width: 17%; }
+.medication-list__comments { width: 13%; }
 
 /* NcButton draws itself as a button; these two read as text, and a long name breaks inside its cell. */
 button.button-vue.medication-list__plain {
@@ -474,16 +476,26 @@ button.button-vue.medication-list__plain :deep(.button-vue__wrapper .button-vue_
 }
 
 /* Short of space, GES and Abastece hide first, then «Comentarios» and «Indicación y dosis»; cards keep them all. */
-@container (max-width: 940px) {
+@container (max-width: 1024px) {
 	.medication-list__table:not(.medication-list__table--cards) :is(.medication-list__ges, .medication-list__channels) {
 		display: none;
 	}
+
+	.medication-list__renal { width: 13%; }
+	.medication-list__comments { width: 16%; }
 }
 
-@container (max-width: 700px) {
+@container (max-width: 819px) {
 	.medication-list__table:not(.medication-list__table--cards) :is(.medication-list__use, .medication-list__comments) {
 		display: none;
 	}
+
+	/* Only the name and the safety columns are left: they share the whole width. */
+	.medication-list__name { width: 27%; }
+	.medication-list__pregnancy,
+	.medication-list__breastfeeding { width: 26%; }
+	.medication-list__renal { width: 21%; }
+	.medication-list__table:not(.medication-list__table--cards) .medication-list__tag { padding-inline: var(--default-grid-baseline); }
 }
 
 .medication-list__table--cards,
