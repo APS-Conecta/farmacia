@@ -8,6 +8,8 @@ namespace OCA\Farmacia\Tests\Integration;
 
 use OCA\Farmacia\Db\ImportBatch;
 use OCA\Farmacia\Db\ImportBatchMapper;
+use OCA\Farmacia\Db\ImportRow;
+use OCA\Farmacia\Db\ImportRowMapper;
 use OCA\Farmacia\Db\Medication;
 use OCA\Farmacia\Db\MedicationMapper;
 use OCA\Farmacia\Exception\InvalidImportException;
@@ -580,6 +582,30 @@ final class ApplyRevertTest extends IntegrationTestCase {
 		} finally {
 			self::assertTrue(Server::get(MedicationMapper::class)->find($back)->getRetired());
 		}
+	}
+
+	/** v0.15.0 stored a retired row that owes a word as skipped and staged; a stored row is never judged again. */
+	public function testATickedRowStoredOwingAWordIsRefused(): void {
+		$channel = $this->addChannelTracked('Canal de revisión');
+		$back = $this->retiredMedication('MR-96', ['abastece' => [$channel]]);
+		$children = Server::get(MedicationChildren::class);
+		$before = $children->for($back);
+		$doc = $this->stage("Código;Producto;Categoría;Abastece\nMR-96;Producto de prueba;Otros;CANAL INEXISTENTE\n", 'mr.csv');
+		$rows = Server::get(ImportRowMapper::class);
+		$row = $rows->find((int)$doc['rows'][0]['id']);
+		$row->setStatus(ImportRow::STATUS_STAGED);
+		$rows->update($row);
+
+		try {
+			$this->apply->apply((int)$doc['batch']['id'], restore: [$this->ticked($doc['rows'][0]['id'], 'MR-96')]);
+			self::fail('the ticked row still owes a word');
+		} catch (InvalidImportException $e) {
+			self::assertStringContainsString('«Producto de prueba» tiene una categoría o un canal sin declarar, importa la planilla de nuevo', $e->getMessage());
+		}
+
+		self::assertTrue(Server::get(MedicationMapper::class)->find($back)->getRetired());
+		self::assertSame($before, $children->for($back));
+		self::assertSame(ImportBatch::STATE_STAGED, Server::get(ImportBatchMapper::class)->find((int)$doc['batch']['id'])->getState());
 	}
 
 	public function testApplyingSaysWhichTickedRowMovedAndRestoresNothing(): void {

@@ -435,6 +435,11 @@ class ApplyService {
 				$moved[] = sprintf('«%s» cambió en la planilla', $name);
 				continue;
 			}
+			// A stored row is never judged again: an older one can be staged and still owe a word.
+			if (($this->payloadOf($row)['pending'] ?? []) !== []) {
+				$moved[] = sprintf('«%s» tiene una categoría o un canal sin declarar, importa la planilla de nuevo', $name);
+				continue;
+			}
 
 			$medication = $this->resolve($row);
 			if (!$medication->getRetired()) {
