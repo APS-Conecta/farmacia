@@ -7,7 +7,6 @@ declare(strict_types=1);
 
 namespace OCA\Farmacia\Tests\Integration;
 
-use OCA\Farmacia\Command\Import;
 use OCA\Farmacia\Db\MedicationMapper;
 use OCA\Farmacia\Service\ApplyService;
 use OCA\Farmacia\Service\ExportService;
@@ -15,7 +14,6 @@ use OCA\Farmacia\Service\MedicationService;
 use OCP\IUser;
 use OCP\IUserSession;
 use OCP\Server;
-use Symfony\Component\Console\Tester\CommandTester;
 
 /** Who last changed a Medicamento: the account that made the write, read back as its display name. */
 final class LastChangedByTest extends IntegrationTestCase {
@@ -95,19 +93,11 @@ final class LastChangedByTest extends IntegrationTestCase {
 		$this->signInNamed();
 		$id = $this->medication($this->codigo);
 		self::assertNotNull($this->medications->read($id)['updatedBy']);
-		$file = sys_get_temp_dir() . '/' . $this->codigo . '.csv';
-		file_put_contents($file, $this->planillaRenaming('Desde occ'));
+		$planilla = $this->planillaRenaming('Desde occ');
 
 		// occ runs with no signed-in account.
 		Server::get(IUserSession::class)->setUser(null);
-		$command = new CommandTester(Server::get(Import::class));
-		try {
-			$command->execute(['archivo' => $file, '--apply' => true]);
-		} finally {
-			unlink($file);
-		}
-		preg_match('/Lote #(\d+)/', $command->getDisplay(), $lote);
-		$this->createdBatches[] = (int)$lote[1];
+		$this->occImportApply($planilla);
 
 		self::assertSame('Desde occ', $this->medications->read($id)['producto']);
 		$this->assertLastChangedBy(null, $id);

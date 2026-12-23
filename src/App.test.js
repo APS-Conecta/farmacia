@@ -841,6 +841,30 @@ describe('a late Revisar answer lands only in the page that asked (#72)', () => 
 		expect(importPage().props('review')).toEqual(REVIEW)
 	})
 
+	it('an apply answered after a reopen leaves the new page busy until its own flight answers', async () => {
+		vi.stubGlobal('location', { reload: vi.fn() })
+		await openImport()
+		const upload = await heldUpload()
+		await upload.resolve(APPLIABLE)
+		const apply = hold('post')
+		await clickInDialog('Aplicar')
+		await reopenImport([APPLIED, STAGED])
+		const fresh = await heldReopen(7)
+
+		// The apply re-reads the list of runs.
+		axios.get.mockResolvedValueOnce({ data: [APPLIED] })
+		await apply.resolve({ batch: { ...STAGED, state: 'applied' }, rows: [] })
+
+		expect(importPage().props('review')).toBe(null)
+		expect(importPage().props('busy')).toBe(true)
+
+		await fresh.resolve(REVIEW)
+
+		expect(importPage().props('busy')).toBe(false)
+		expect(importPage().props('review')).toEqual(REVIEW)
+		vi.unstubAllGlobals()
+	})
+
 	it('an upload answered while its page is open lands its review and lists its lote', async () => {
 		await openImport()
 		const request = await heldUpload()

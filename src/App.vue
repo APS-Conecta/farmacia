@@ -1109,7 +1109,9 @@ export default {
 					}
 				}
 			} finally {
-				this.importBusy = false
+				if (this.importOpening === opening) {
+					this.importBusy = false
+				}
 			}
 		},
 

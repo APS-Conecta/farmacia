@@ -313,6 +313,15 @@ describe('ImportPage groups', () => {
 
 		expect(document.body.textContent).toContain('Lote aplicado. 3 con problemas: no entraron.')
 		expect(document.body.textContent).toContain('Lote #3 aplicado')
+		// The applied screen offers no «Corregir», so nothing tells the person to correct there.
+		expect(document.body.textContent).not.toContain('Corrige aquí mismo')
+	})
+
+	it('says to correct «Con problemas» rows while the lote is in review', async () => {
+		dialog(MIXED)
+		await nextTick()
+
+		expect(document.body.textContent).toContain('Corrige aquí mismo')
 	})
 
 	it('says nothing is left out when nothing is', async () => {

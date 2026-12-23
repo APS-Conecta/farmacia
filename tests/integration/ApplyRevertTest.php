@@ -6,7 +6,6 @@ declare(strict_types=1);
 
 namespace OCA\Farmacia\Tests\Integration;
 
-use OCA\Farmacia\Command\Import;
 use OCA\Farmacia\Db\ImportBatch;
 use OCA\Farmacia\Db\ImportBatchMapper;
 use OCA\Farmacia\Db\Medication;
@@ -17,8 +16,6 @@ use OCA\Farmacia\Service\ImportService;
 use OCA\Farmacia\Service\MedicationService;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\Server;
-use Symfony\Component\Console\Input\ArrayInput;
-use Symfony\Component\Console\Output\BufferedOutput;
 
 /**
  * The second phase against the real database: the apply must really land
@@ -60,14 +57,6 @@ final class ApplyRevertTest extends IntegrationTestCase {
 		}
 
 		return $this->import->review((int)$doc['batch']['id']);
-	}
-
-	/** Register every medication a batch landed, so tearDown removes it. */
-	private function registerByCodigo(string ...$codigos): void {
-		$mapper = Server::get(MedicationMapper::class);
-		foreach ($codigos as $codigo) {
-			$this->created[] = (int)$mapper->findByCodigo($codigo)->getId();
-		}
 	}
 
 	public function testApplyLandsTheReviewAndClosesTheBatch(): void {
@@ -134,21 +123,15 @@ final class ApplyRevertTest extends IntegrationTestCase {
 	}
 
 	public function testOccAppliesTheOtherRowsAndSaysHowManyWereLeftOut(): void {
-		$path = (string)tempnam(sys_get_temp_dir(), 'farmacia');
-		file_put_contents($path, "Código;Producto;Categoría\nAR-034;Producto nuevo;Categoría inexistente\nAR-035;Producto nuevo;Otros\n");
-		$output = new BufferedOutput();
+		$command = $this->occImportApply("Código;Producto;Categoría\nAR-034;Producto nuevo;Categoría inexistente\nAR-035;Producto nuevo;Otros\nAR-035;Producto nuevo;Otros\n", ['--actor' => 'test']);
+		$said = $command->getDisplay();
 
-		$exit = Server::get(Import::class)->run(new ArrayInput(['archivo' => $path, '--apply' => true, '--actor' => 'test']), $output);
-		unlink($path);
-		$said = $output->fetch();
-		preg_match('/Lote #(\d+)/', $said, $lote);
-		$this->createdBatches[] = (int)($lote[1] ?? 0);
-
-		self::assertSame(0, $exit, $said);
+		self::assertSame(0, $command->getStatusCode(), $said);
 		$this->registerByCodigo('AR-035');
 		self::assertStringContainsString('1 por crear', $said);
-		self::assertStringContainsString('1 fila(s) con problemas: no entran.', $said);
-		self::assertStringContainsString('1 fila(s) con problemas no entraron.', $said);
+		self::assertStringContainsString('1 duplicados, 1 con problemas', $said);
+		self::assertStringContainsString('2 fila(s) duplicadas o con problemas no entran.', $said);
+		self::assertStringContainsString('2 fila(s) duplicadas o con problemas no entraron.', $said);
 	}
 
 	public function testApplyRefusesARowWhoseStoredCodigoChangedBeforeItsCorrection(): void {

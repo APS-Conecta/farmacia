@@ -288,7 +288,7 @@ final class UnitTest extends IntegrationTestCase {
 		self::assertSame($disposition, $doc['rows'][0]['disposition']);
 
 		$apply->apply((int)$doc['batch']['id']);
-		$this->created[] = (int)Server::get(MedicationMapper::class)->findByCodigo('UN-NEW')->getId();
+		$this->registerByCodigo('UN-NEW');
 		$stored = $this->stored('UN-OVER');
 		self::assertSame([$mg, $unit], [$stored['mg'], $stored['unit']]);
 

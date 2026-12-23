@@ -143,7 +143,7 @@
 				</NcButton>
 			</div>
 
-			<p v-if="shown.hint !== ''" class="import-page__hint">
+			<p v-if="shown.hint !== '' && review.batch.state === 'staged'" class="import-page__hint">
 				{{ shown.hint }}
 			</p>
 			<p v-if="shown.rows.length === 0" class="import-page__hint">

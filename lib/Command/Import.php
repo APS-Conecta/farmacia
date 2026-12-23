@@ -79,7 +79,7 @@ class Import extends Command {
 			$batch['unsupported'],
 		));
 
-		$this->sayLeftOut($output, $batch, ': no entran');
+		$this->sayLeftOut($output, $batch, 'entran');
 
 		if (!$input->getOption('apply')) {
 			$output->writeln('Revisa el lote en Farmacia: Importar planilla.');
@@ -109,7 +109,7 @@ class Import extends Command {
 			$appliedBatch['duplicates'],
 			$appliedBatch['unsupported'],
 		));
-		$this->sayLeftOut($output, $appliedBatch, ' no entraron');
+		$this->sayLeftOut($output, $appliedBatch, 'entraron');
 
 		return Command::SUCCESS;
 	}
@@ -118,7 +118,7 @@ class Import extends Command {
 	private function sayLeftOut(OutputInterface $output, array $batch, string $verb): void {
 		$leftOut = $batch['unsupported'] + $batch['duplicates'];
 		if ($leftOut > 0) {
-			$output->writeln(sprintf('%d fila(s) con problemas%s.', $leftOut, $verb));
+			$output->writeln(sprintf('%d fila(s) duplicadas o con problemas no %s.', $leftOut, $verb));
 		}
 	}
 }
