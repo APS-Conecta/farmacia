@@ -313,7 +313,7 @@ class ApplyService {
 			return $this->medications->findByCodigo($row->getCodigo());
 		} catch (DoesNotExistException $e) {
 			throw new InvalidImportException(sprintf(
-				'La línea %d actualizaría el código «%s», que ya no está en el arsenal: importa la planilla de nuevo.',
+				'La línea %d actualizaría el código «%s», que ya no está en la lista: importa la planilla de nuevo.',
 				$row->getLineNumber(),
 				$row->getCodigo(),
 			), 0, $e);

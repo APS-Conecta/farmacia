@@ -53,6 +53,8 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
   planilla» and, under «Configuración», the «Categorías» and «Canales de abastece» pages, which replace the vocabulary
   pop-ups and say how many Medicamentos use each word. A narrow screen opens it with «Menú»; a reader has no left menu
   (#198).
+- Screens, refusals, the OpenAPI descriptions, the app's summary and the README call the catalogue «Medicamentos» or
+  «la lista»; `CONTEXT.md` names it «Lista de medicamentos» (#207).
 
 ### Fixed
 

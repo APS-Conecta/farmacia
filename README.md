@@ -1,6 +1,6 @@
 # Farmacia
 
-Vademécum y arsenal farmacológico del CESFAM con importación CSV por etapas — app Nextcloud 34.
+Vademécum de medicamentos del CESFAM con importación CSV por etapas — app Nextcloud 34.
 
 [![Estado de CI](https://github.com/APS-Conecta/farmacia/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/APS-Conecta/farmacia/actions/workflows/ci.yml)
 [![Última versión](https://img.shields.io/github/v/release/APS-Conecta/farmacia)](https://github.com/APS-Conecta/farmacia/releases/latest)
@@ -10,9 +10,9 @@ Vademécum y arsenal farmacológico del CESFAM con importación CSV por etapas �
 
 ## Qué hace
 
-- Guarda el arsenal farmacológico del CESFAM: los medicamentos con su producto comercial, fármaco (DCI), presentación, cobertura (GES, canales de abastece) e información de seguridad clínica (categoría FDA en embarazo, ajuste renal, riesgo colinérgico en adulto mayor). No guarda datos de pacientes, cantidades ni vencimientos.
-- Filtra el arsenal desde una franja superior: la búsqueda y las listas «Categoría», «Seguimiento», «Abastece», «Programa» y, bajo «Seguridad», «Embarazo», «Ajuste renal (ERC)» y «Adulto mayor». Cada opción dice cuántos medicamentos tiene.
-- Cualquier persona con sesión iniciada puede consultar el arsenal; solo la Jefatura de Farmacia, el Químico/a Farmacéutico/a y los administradores lo modifican y lo exportan. Retirar un medicamento no lo borra: quien edita lo encuentra al buscarlo y «Restaurar» lo devuelve al arsenal.
+- Guarda la lista de medicamentos del CESFAM, cada uno con su producto comercial, fármaco (DCI), presentación, cobertura (GES, canales de abastece) e información de seguridad clínica (categoría FDA en embarazo, ajuste renal, riesgo colinérgico en adulto mayor). No guarda datos de pacientes, cantidades ni vencimientos.
+- Filtra la lista desde una franja superior: la búsqueda y las listas «Categoría», «Seguimiento», «Abastece», «Programa» y, bajo «Seguridad», «Embarazo», «Ajuste renal (ERC)» y «Adulto mayor». Cada opción dice cuántos medicamentos tiene.
+- Cualquier persona con sesión iniciada puede consultar la lista; solo la Jefatura de Farmacia, el Químico/a Farmacéutico/a y los administradores la modifican y la exportan. Retirar un medicamento no lo borra: quien edita lo encuentra al buscarlo y «Restaurar» lo devuelve a la lista.
 - Importa la planilla CSV en dos fases: el lote se revisa fila por fila antes de aplicarse y se puede revertir después; el comando `occ farmacia:import` usa la misma importación. «Exportar planilla» descarga los medicamentos activos en una planilla que se puede volver a importar.
 - Publica una API OCS en `/ocs/v2.php/apps/farmacia/api/v1/medicamentos` para que otras aplicaciones consulten, agreguen y actualicen medicamentos; su contrato es `openapi.json`, generado desde el controlador.
 
@@ -104,7 +104,7 @@ La habilitación crea las tablas y siembra las 16 categorías terapéuticas; los
 ## Documentación
 
 - [Farmacia: diseño y contratos](https://aps-conecta.github.io/documentation/desarrollo/farmacia.html): la vía única de escritura, la API OCS, los estados de la importación, los errores, los invariantes y la deuda técnica.
-- [Guía de uso de Farmacia](https://aps-conecta.github.io/documentation/usuario/farmacia.html): consultar el arsenal, retirar y restaurar, importar y exportar la planilla, mantener los vocabularios y la importación por occ.
+- [Guía de uso de Farmacia](https://aps-conecta.github.io/documentation/usuario/farmacia.html): consultar la lista, retirar y restaurar, importar y exportar la planilla, mantener los vocabularios y la importación por occ.
 - [Novedades de Farmacia](https://aps-conecta.github.io/documentation/proyecto/novedades/farmacia.html): los cambios visibles, por versión.
 
 ## Licencia
