@@ -21,12 +21,12 @@ class MedicationSchemaTest extends TestCase {
 	];
 
 	/**
-	 * Column names a migration source adds to farmacia_medication: every
-	 * addColumn between a table handle on it and the next table handle.
+	 * Every addColumn the scan attributes to a table: the ones between a
+	 * `$table = $schema->getTable|createTable('...')` handle and the next one.
 	 *
-	 * @return list<string>
+	 * @return list<array{string, string}> [table, column]
 	 */
-	private function medicationColumns(string $source): array {
+	private function attributedColumns(string $source): array {
 		$parts = preg_split(
 			"/\\\$table = \\\$schema->(?:getTable|createTable)\\('(\\w+)'\\);/",
 			$source,
@@ -35,12 +35,32 @@ class MedicationSchemaTest extends TestCase {
 		);
 		$columns = [];
 		for ($i = 1; $i < count($parts); $i += 2) {
-			if ($parts[$i] === 'farmacia_medication') {
-				preg_match_all("/addColumn\\('(\\w+)'/", $parts[$i + 1], $found);
-				$columns = array_merge($columns, $found[1]);
+			preg_match_all("/addColumn\\('(\\w+)'/", $parts[$i + 1], $found);
+			foreach ($found[1] as $name) {
+				$columns[] = [$parts[$i], $name];
 			}
 		}
 		return $columns;
+	}
+
+	/**
+	 * Column names a migration source adds to farmacia_medication.
+	 *
+	 * @return list<string>
+	 */
+	private function medicationColumns(string $source): array {
+		$names = [];
+		foreach ($this->attributedColumns($source) as [$table, $name]) {
+			if ($table === 'farmacia_medication') {
+				$names[] = $name;
+			}
+		}
+		return $names;
+	}
+
+	/** addColumn calls in the source that the scan cannot attribute to a table. */
+	private function unattributedColumns(string $source): int {
+		return substr_count($source, "addColumn('") - count($this->attributedColumns($source));
 	}
 
 	/** @return list<string> */
@@ -59,6 +79,7 @@ class MedicationSchemaTest extends TestCase {
 			$columns = $this->medicationColumns((string)file_get_contents($file));
 			$read += count($columns);
 			self::assertSame([], $this->forbidden((string)file_get_contents($file)), basename($file));
+			self::assertSame(0, $this->unattributedColumns((string)file_get_contents($file)), basename($file) . ': addColumn outside a `$table = $schema->...` handle');
 		}
 		self::assertGreaterThan(0, $read, 'the scan must find farmacia_medication columns');
 	}
@@ -72,5 +93,12 @@ class MedicationSchemaTest extends TestCase {
 			. "\$table = \$schema->getTable('farmacia_category');\n"
 			. "\$table->addColumn('sort_order', Types::INTEGER);\n";
 		self::assertSame(['expiry_date', 'lot', 'quantity_on_hand', 'reorder_point'], $this->forbidden($sample));
+	}
+
+	public function testTheScanFlagsAnAddColumnOnADifferentlyNamedHandle(): void {
+		$sample = "\$medication = \$schema->getTable('farmacia_medication');\n"
+			. "\$medication->addColumn('quantity', Types::INTEGER);\n";
+		self::assertSame([], $this->forbidden($sample));
+		self::assertSame(1, $this->unattributedColumns($sample));
 	}
 }
