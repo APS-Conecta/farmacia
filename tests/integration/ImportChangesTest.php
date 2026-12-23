@@ -8,10 +8,12 @@ declare(strict_types=1);
 namespace OCA\Farmacia\Tests\Integration;
 
 use OCA\Farmacia\Db\MedicationMapper;
+use OCA\Farmacia\Exception\InvalidMedicationException;
 use OCA\Farmacia\Service\ApplyService;
 use OCA\Farmacia\Service\ImportService;
 use OCA\Farmacia\Service\MedicationChildren;
 use OCA\Farmacia\Service\MedicationService;
+use OCA\Farmacia\Service\VocabularyService;
 use OCP\Server;
 
 /** The review's before → after of a changing row is what applying it writes. */
@@ -63,6 +65,29 @@ final class ImportChangesTest extends IntegrationTestCase {
 		self::assertArrayHasKey('changes', $rows[0]);
 		self::assertNull($rows[0]['changes']);
 		self::assertArrayNotHasKey('changes', $rows[1], 'a new row has no before');
+	}
+
+	public function testARowWhoseWordWasRemovedAfterTheUploadCannotTakeTheChange(): void {
+		$id = $this->medication('IC-005');
+		$vocabulary = Server::get(VocabularyService::class);
+		$words = [
+			['Abastece', 'Canal de prueba', $this->addChannelTracked(...), $vocabulary->removeChannel(...)],
+			['Categoría', 'Categoría de prueba', $this->addCategoryTracked(...), $vocabulary->removeCategory(...)],
+		];
+
+		foreach ($words as [$column, $label, $add, $remove]) {
+			$add($label);
+			$doc = $this->stage("Código;Producto;$column\nIC-005;Producto de prueba;$label\n");
+			self::assertNotNull($doc['rows'][0]['changes']);
+
+			$remove(VocabularyService::slugFor($label));
+
+			self::assertNull(Server::get(ImportService::class)->review($doc['batch']['id'])['rows'][0]['changes'], $column);
+		}
+
+		// The app has no way to remove a nivel de lactancia, so the input names one that never existed.
+		$this->expectException(InvalidMedicationException::class);
+		Server::get(MedicationService::class)->changes($id, ['breastfeedingLevelId' => PHP_INT_MAX >> 32]);
 	}
 
 	/** @return array<string, mixed> the record as the database holds it */

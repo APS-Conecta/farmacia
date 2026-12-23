@@ -81,6 +81,12 @@ async function openEditor(wrapper, theRow) {
 	return findButton('Resolver')
 }
 
+describe('ImportPage picking step', () => {
+	it('shows no stray comment marker as text', () => {
+		expect(dialog(null).text()).not.toContain('-->')
+	})
+})
+
 describe('ImportPage decisionReady (L2-18)', () => {
 	it('is false with no row under decision', async () => {
 		const wrapper = dialog([row(1, { categoria: 'Desconocida' })])

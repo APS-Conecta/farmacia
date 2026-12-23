@@ -530,7 +530,7 @@ describe('App lote undo (#43)', () => {
 		vi.unstubAllGlobals()
 	})
 
-	it('keeps the dialog open on the refreshed list after an undo, and reloads on Cerrar', async () => {
+	it('keeps the page open on the refreshed list after an undo, and reloads on Volver', async () => {
 		await openImport()
 		axios.post.mockResolvedValueOnce({ data: REVERT })
 		axios.get.mockResolvedValueOnce({ data: [REVERT, { ...APPLIED, undone: true }] })
@@ -549,7 +549,7 @@ describe('App lote undo (#43)', () => {
 		expect(window.location.reload).toHaveBeenCalledTimes(1)
 	})
 
-	it('leaves the «Configuración» page on opening the import, so Cerrar reloads after an undo', async () => {
+	it('leaves the «Configuración» page on opening the import, so Volver reloads after an undo', async () => {
 		await menu('Categorías')
 		await openImport()
 		axios.post.mockResolvedValueOnce({ data: REVERT })
@@ -574,7 +574,7 @@ describe('App lote undo (#43)', () => {
 		expect(window.location.reload).not.toHaveBeenCalled()
 	})
 
-	it('reloads when the undo lands after Cerrar', async () => {
+	it('reloads when the undo lands after Volver', async () => {
 		await openImport()
 		const request = hold('post')
 
@@ -682,11 +682,11 @@ describe('the import is a page (#213)', () => {
 const REFRESHED = [REVERT, { ...APPLIED, undone: true }]
 const LIST_SENTENCE = 'No se pudo leer la lista de lotes. Revisa la conexión e inténtalo de nuevo.'
 
-/** Reopens the dialog on a held list read, then undoes lote 12 on it. */
+/** Reopens the page on a held list read, then undoes lote 12 on it. */
 async function undoOnAHeldListRead() {
 	await openImport()
 	await clickInDialog(BACK)
-	// The reopened dialog's own list read, held open past the undo.
+	// The reopened page's own list read, held open past the undo.
 	const stale = hold('get')
 	await click('Importar planilla')
 	axios.post.mockResolvedValueOnce({ data: REVERT })
@@ -733,8 +733,8 @@ describe('a late list read does not undo the undo (#96)', () => {
 	})
 })
 
-// #72: Cerrar is never disabled, so a Revisar request can fly while its
-// opening of the dialog ends — the answer lands only in the opening that
+// #72: «Volver» is never disabled, so a Revisar request can fly while its
+// opening of the page ends — the answer lands only in the opening that
 // asked for it.
 const STAGED = batch({ id: 7, state: 'staged', appliedAt: null, updated: 40 })
 const REVIEW = { batch: STAGED, rows: [] }
@@ -772,7 +772,7 @@ async function reopenImport(batches) {
 	await openImport(batches)
 }
 
-describe('a late Revisar answer lands only in the dialog that asked (#72)', () => {
+describe('a late Revisar answer lands only in the page that asked (#72)', () => {
 	it('an upload answered after a close and reopen stays out of the new picker', async () => {
 		await openImport()
 		const request = await heldUpload()
@@ -822,7 +822,7 @@ describe('a late Revisar answer lands only in the dialog that asked (#72)', () =
 		await request.resolve(REVIEW)
 	})
 
-	it('answering the old request leaves the reopened dialog busy until its own flight answers', async () => {
+	it('answering the old request leaves the reopened page busy until its own flight answers', async () => {
 		await openImport()
 		const request = await heldUpload()
 		await reopenImport([APPLIED, STAGED])
@@ -839,7 +839,7 @@ describe('a late Revisar answer lands only in the dialog that asked (#72)', () =
 		expect(importPage().props('review')).toEqual(REVIEW)
 	})
 
-	it('an upload answered while its dialog is open lands its review and lists its lote', async () => {
+	it('an upload answered while its page is open lands its review and lists its lote', async () => {
 		await openImport()
 		const request = await heldUpload()
 
@@ -853,7 +853,7 @@ describe('a late Revisar answer lands only in the dialog that asked (#72)', () =
 		expect(importPage().props('busy')).toBe(false)
 	})
 
-	it('a reopen answered while its dialog is open lands its review', async () => {
+	it('a reopen answered while its page is open lands its review', async () => {
 		await openImport([STAGED])
 		const request = await heldReopen(7)
 
@@ -863,7 +863,7 @@ describe('a late Revisar answer lands only in the dialog that asked (#72)', () =
 		expect(wrapper.text()).toContain('Lote #7 en revisión')
 	})
 
-	it('a refusal answered while its dialog is open shows its sentence', async () => {
+	it('a refusal answered while its page is open shows its sentence', async () => {
 		await openImport()
 		const request = await heldUpload()
 
@@ -1434,7 +1434,7 @@ describe('the focus-reload waits for a write still in flight after leaving the p
 		await openImport()
 		await clickInDialog('Deshacer')
 		await clickInDialog(BACK)
-		// A second write can still leave: Cerrar ends the import's opening,
+		// A second write can still leave: «Volver» ends the import's opening,
 		// never its flight. (Two vocabulary writes cannot fly together —
 		// writeWord refuses the second while one is pending, #71 — so the
 		// overlapping pair the product allows is an import write and a

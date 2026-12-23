@@ -676,7 +676,7 @@ export default {
 		/**
 		 * Guardar, Retirar, Restaurar, Deshacer and the «Sin disponibilidad» mark:
 		 * one write at a time. While it flies, leave() refuses, so the answer
-		 * lands on the record it was sent for. Unlike the import dialog's never-disabled Cerrar (decideRow), the
+		 * lands on the record it was sent for. Unlike the import page's never-disabled «Volver» (decideRow), the
 		 * sidebar is held: a refused Guardar must stay on the form that holds its
 		 * typed edits.
 		 *
@@ -985,7 +985,7 @@ export default {
 					fallback: 'No se pudo guardar la decisión. Revisa la conexión e inténtalo de nuevo.',
 				})
 
-				// The dialog may have closed while the request flew («Volver» is
+				// The page may have closed while the request flew («Volver» is
 				// never disabled): the decision landed, there is simply no review
 				// open to show it in.
 				if (data === null || this.importDocument === null) {
@@ -1062,7 +1062,7 @@ export default {
 		 * was), so the page stays open on the refreshed list, where the
 		 * revert's row says it. The arsenal changed, so a reload is owed —
 		 * but only once the person holds nothing: an answer that lands after
-		 * Cerrar with a Medicamento draft open (or a write in flight) stays
+		 * «Volver» with a Medicamento draft open (or a write in flight) stays
 		 * owed until that hold ends (reloadIfOwed).
 		 *
 		 * @param id

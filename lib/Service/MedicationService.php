@@ -224,6 +224,16 @@ class MedicationService {
 			}
 		}
 
+		// As update(): a row that changes nothing is not refused, and only the words it names are checked.
+		if ($changes !== []) {
+			$this->recheckWords(
+				array_key_exists('categoryId', $input) ? (int)$medication->getCategoryId() : null,
+				array_key_exists('abastece', $input) ? $after['abastece'] : [],
+				array_key_exists('breastfeedingLevelId', $input) ? $medication->getBreastfeedingLevelId() : null,
+				lock: false,
+			);
+		}
+
 		return $changes;
 	}
 
@@ -364,25 +374,28 @@ class MedicationService {
 		return $medication;
 	}
 
-	/** Re-checks that the referenced words exist under their row locks inside the write transaction, so a concurrent remove and this save never both land. */
-	private function recheckWords(?int $categoryId, array $channels, ?int $levelId): void {
+	/** Re-checks that the referenced words exist. A write takes their row locks inside its transaction, so a concurrent remove and that save never both land; a read passes $lock false. */
+	private function recheckWords(?int $categoryId, array $channels, ?int $levelId, bool $lock = true): void {
+		$word = fn (CategoryMapper|ChannelMapper|BreastfeedingLevelMapper $mapper, int $id) => $lock
+			? $this->vocabulary->lockWord($mapper, $id)
+			: $mapper->find($id);
 		if ($levelId !== null) {
 			try {
-				$this->vocabulary->lockWord($this->breastfeedingLevels, $levelId);
+				$word($this->breastfeedingLevels, $levelId);
 			} catch (DoesNotExistException $e) {
 				throw new InvalidMedicationException(sprintf('El nivel de lactancia %d no existe.', $levelId), 0, $e);
 			}
 		}
 		if ($categoryId !== null) {
 			try {
-				$this->vocabulary->lockWord($this->categories, $categoryId);
+				$word($this->categories, $categoryId);
 			} catch (DoesNotExistException $e) {
 				throw new InvalidMedicationException(sprintf('La categoría %d no existe.', $categoryId), 0, $e);
 			}
 		}
 		foreach ($channels as $channelId) {
 			try {
-				$this->vocabulary->lockWord($this->channels, $channelId);
+				$word($this->channels, $channelId);
 			} catch (DoesNotExistException $e) {
 				throw new InvalidMedicationException(sprintf('El canal de abastece %d no existe.', $channelId), 0, $e);
 			}
