@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 import NcSelect from '@nextcloud/vue/components/NcSelect'
 import App from './App.vue'
-import ImportDialog from './components/ImportDialog.vue'
+import ImportPage from './components/ImportPage.vue'
 import MedicationList from './components/MedicationList.vue'
 import VocabularyPage from './components/VocabularyPage.vue'
 
@@ -498,13 +498,14 @@ function batch(fields) {
 	}
 }
 
+const BACK = '← Volver a medicamentos'
 const APPLIED = batch({ id: 12, updated: 40 })
 const REVERT = batch({ id: 13, isRevert: true, revertsId: 12, updated: 37, skipped: 3 })
 const ALREADY_UNDONE = 'Ese lote ya está deshecho.'
 
-/** NcDialog teleports out of the wrapper's tree, so its buttons are found in the document. */
+/** The import page's buttons are in the wrapper; NcDialog teleports the export's into the document. */
 function dialogButton(text) {
-	return [...document.querySelectorAll('button')]
+	return button(text)?.element ?? [...document.querySelectorAll('button')]
 		.find((candidate) => candidate.textContent.trim() === text)
 }
 
@@ -529,7 +530,7 @@ describe('App lote undo (#43)', () => {
 		vi.unstubAllGlobals()
 	})
 
-	it('keeps the dialog open on the refreshed list after an undo, and reloads on Cerrar', async () => {
+	it('keeps the page open on the refreshed list after an undo, and reloads on Volver', async () => {
 		await openImport()
 		axios.post.mockResolvedValueOnce({ data: REVERT })
 		axios.get.mockResolvedValueOnce({ data: [REVERT, { ...APPLIED, undone: true }] })
@@ -538,23 +539,23 @@ describe('App lote undo (#43)', () => {
 
 		expect(axios.post).toHaveBeenCalledWith('/apps/farmacia/import/12/revert')
 		expect(window.location.reload).not.toHaveBeenCalled()
-		expect(document.querySelector('.import-dialog')).not.toBeNull()
-		expect(document.body.textContent).toContain('37 deshechos')
-		expect(document.body.textContent).toContain('3 sin deshacer')
+		expect(wrapper.find('.import-page').exists()).toBe(true)
+		expect(wrapper.text()).toContain('37 deshechos')
+		expect(wrapper.text()).toContain('3 sin deshacer')
 		expect(dialogButton('Deshacer')).toBeUndefined()
 
-		await clickInDialog('Cerrar')
+		await clickInDialog(BACK)
 
 		expect(window.location.reload).toHaveBeenCalledTimes(1)
 	})
 
-	it('leaves the «Configuración» page on opening the import, so Cerrar reloads after an undo', async () => {
+	it('leaves the «Configuración» page on opening the import, so Volver reloads after an undo', async () => {
 		await menu('Categorías')
 		await openImport()
 		axios.post.mockResolvedValueOnce({ data: REVERT })
 		axios.get.mockResolvedValueOnce({ data: [REVERT, { ...APPLIED, undone: true }] })
 		await clickInDialog('Deshacer')
-		await clickInDialog('Cerrar')
+		await clickInDialog(BACK)
 
 		expect(window.location.reload).toHaveBeenCalledTimes(1)
 	})
@@ -565,20 +566,20 @@ describe('App lote undo (#43)', () => {
 
 		await clickInDialog('Deshacer')
 
-		expect(document.body.textContent).toContain(ALREADY_UNDONE)
+		expect(wrapper.text()).toContain(ALREADY_UNDONE)
 		expect(window.location.reload).not.toHaveBeenCalled()
 
-		await clickInDialog('Cerrar')
+		await clickInDialog(BACK)
 
 		expect(window.location.reload).not.toHaveBeenCalled()
 	})
 
-	it('reloads when the undo lands after Cerrar', async () => {
+	it('reloads when the undo lands after Volver', async () => {
 		await openImport()
 		const request = hold('post')
 
 		await clickInDialog('Deshacer')
-		await clickInDialog('Cerrar')
+		await clickInDialog(BACK)
 
 		expect(window.location.reload).not.toHaveBeenCalled()
 
@@ -601,7 +602,7 @@ describe('the undo reload waits for what the person is holding (#90)', () => {
 		const undo = hold('post')
 		await openImport()
 		await clickInDialog('Deshacer')
-		await clickInDialog('Cerrar')
+		await clickInDialog(BACK)
 		await edit('Amoxicilina')
 		await type({ 'Producto (obligatorio)': 'Amoxicilina 500 EDITADA' })
 
@@ -620,7 +621,7 @@ describe('the undo reload waits for what the person is holding (#90)', () => {
 		const undo = hold('post')
 		await openImport()
 		await clickInDialog('Deshacer')
-		await clickInDialog('Cerrar')
+		await clickInDialog(BACK)
 		await edit('Amoxicilina')
 		await type({ 'Producto (obligatorio)': 'Amoxicilina 500 EDITADA' })
 		const write = hold('put')
@@ -641,38 +642,51 @@ describe('the undo reload waits for what the person is holding (#90)', () => {
 		expect(window.location.reload).toHaveBeenCalledTimes(1)
 	})
 
-	it('a draft behind the import dialog survives the undo and its Cerrar, and reloads once the sidebar closes', async () => {
+	it('importing over typed edits asks first, and discarding them opens the page', async () => {
 		await click('Agregar medicamento')
-		await type({ 'Código (obligatorio)': 'F-004', 'Producto (obligatorio)': 'Paracetamol' })
-		await openImport()
-		axios.post.mockResolvedValueOnce({ data: REVERT })
-		axios.get.mockResolvedValueOnce({ data: [REVERT, { ...APPLIED, undone: true }] })
+		await type({ 'Código (obligatorio)': 'F-004' })
+		await click('Importar planilla')
 
-		await clickInDialog('Deshacer')
-		await clickInDialog('Cerrar')
-
-		expect(window.location.reload).not.toHaveBeenCalled()
-		expect(sidebarName()).toBe('Agregar medicamento')
-		expect(typed({ 'Código (obligatorio)': 'F-004', 'Producto (obligatorio)': 'Paracetamol' })).toEqual({ 'Código (obligatorio)': 'F-004', 'Producto (obligatorio)': 'Paracetamol' })
-
-		await closeSidebar()
+		expect(wrapper.find('.import-page').exists()).toBe(false)
+		axios.get.mockResolvedValueOnce({ data: [APPLIED] })
 		await click('Descartar cambios')
+		await flushPromises()
 
-		expect(window.location.reload).toHaveBeenCalledTimes(1)
+		expect(wrapper.find('.import-page').exists()).toBe(true)
+		expect(wrapper.find('.app-sidebar').exists()).toBe(false)
 	})
 })
 
-// #96: the dialog reopens on the list from its last opening while its
+describe('the import is a page (#213)', () => {
+	const listShown = () => wrapper.find('.medication-list').element.style.display !== 'none'
+
+	it.each([
+		['«Medicamentos»', () => wrapper.find('.app-navigation a').trigger('click')],
+		['«Agregar medicamento»', () => click('Agregar medicamento')],
+		['«Volver a medicamentos»', () => click('← Volver a medicamentos')],
+	])('takes the place of the list, and %s leaves it', async (_, leave) => {
+		await openImport()
+		expect(listShown()).toBe(false)
+		expect(wrapper.find('.import-page').exists()).toBe(true)
+
+		await leave()
+
+		expect(wrapper.find('.import-page').exists()).toBe(false)
+		expect(listShown()).toBe(true)
+	})
+})
+
+// #96: the page reopens on the list from its last opening while its
 // own read flies — an undo in that window starts a second read, so the
 // open-time read's answer is superseded and lands nowhere.
 const REFRESHED = [REVERT, { ...APPLIED, undone: true }]
 const LIST_SENTENCE = 'No se pudo leer la lista de lotes. Revisa la conexión e inténtalo de nuevo.'
 
-/** Reopens the dialog on a held list read, then undoes lote 12 on it. */
+/** Reopens the page on a held list read, then undoes lote 12 on it. */
 async function undoOnAHeldListRead() {
 	await openImport()
-	await clickInDialog('Cerrar')
-	// The reopened dialog's own list read, held open past the undo.
+	await clickInDialog(BACK)
+	// The reopened page's own list read, held open past the undo.
 	const stale = hold('get')
 	await click('Importar planilla')
 	axios.post.mockResolvedValueOnce({ data: REVERT })
@@ -685,14 +699,14 @@ describe('a late list read does not undo the undo (#96)', () => {
 	it('keeps the undo row and its counts when the open-time read answers last', async () => {
 		const stale = await undoOnAHeldListRead()
 
-		expect(document.body.textContent).toContain('37 deshechos')
+		expect(wrapper.text()).toContain('37 deshechos')
 		expect(dialogButton('Deshacer')).toBeUndefined()
 
 		// The list from before the undo answers the open-time read.
 		await stale.resolve([APPLIED])
 
-		expect(document.body.textContent).toContain('37 deshechos')
-		expect(document.body.textContent).toContain('3 sin deshacer')
+		expect(wrapper.text()).toContain('37 deshechos')
+		expect(wrapper.text()).toContain('3 sin deshacer')
 		expect(dialogButton('Deshacer')).toBeUndefined()
 	})
 
@@ -702,9 +716,9 @@ describe('a late list read does not undo the undo (#96)', () => {
 		await stale.reject(new Error('the line went down'))
 
 		// isCurrent's own doctrine: the sentence is dropped, the log line stays.
-		expect(importDialog().props('error')).toBe('')
-		expect(document.body.textContent).not.toContain(LIST_SENTENCE)
-		expect(document.body.textContent).toContain('37 deshechos')
+		expect(importPage().props('error')).toBe('')
+		expect(wrapper.text()).not.toContain(LIST_SENTENCE)
+		expect(wrapper.text()).toContain('37 deshechos')
 		expect(console.error).toHaveBeenCalledWith('farmacia: could not read the import batches (sin respuesta)', 'the line went down')
 	})
 
@@ -714,51 +728,51 @@ describe('a late list read does not undo the undo (#96)', () => {
 
 		await read.reject(new Error('the line went down'))
 
-		expect(importDialog().props('error')).toBe(LIST_SENTENCE)
-		expect(document.body.textContent).toContain(LIST_SENTENCE)
+		expect(importPage().props('error')).toBe(LIST_SENTENCE)
+		expect(wrapper.text()).toContain(LIST_SENTENCE)
 	})
 })
 
-// #72: Cerrar is never disabled, so a Revisar request can fly while its
-// opening of the dialog ends — the answer lands only in the opening that
+// #72: «Volver» is never disabled, so a Revisar request can fly while its
+// opening of the page ends — the answer lands only in the opening that
 // asked for it.
 const STAGED = batch({ id: 7, state: 'staged', appliedAt: null, updated: 40 })
 const REVIEW = { batch: STAGED, rows: [] }
 const UPLOAD_SENTENCE = 'El archivo no tiene filas debajo del encabezado.'
 const UPLOAD_REFUSAL = { response: { status: 422, data: { message: UPLOAD_SENTENCE } } }
 
-/** The import dialog, remounted on every open (v-if). */
-function importDialog() {
-	return wrapper.findComponent(ImportDialog)
+/** The import page, remounted on every open (v-if). */
+function importPage() {
+	return wrapper.findComponent(ImportPage)
 }
 
 /** The listed runs a person sees, filtered to what one lote's row says. */
 function batchEntries(what) {
-	return [...document.querySelectorAll('.import-dialog__batch')]
+	return [...wrapper.element.querySelectorAll('.import-page__batch')]
 		.filter((entry) => entry.textContent.includes(what))
 }
 
 /** Sends the picker's Revisar and holds the upload open. */
 async function heldUpload() {
 	const request = hold('post')
-	importDialog().vm.$emit('upload', new window.File(['código,producto\n'], 'planilla.csv'))
+	importPage().vm.$emit('upload', new window.File(['código,producto\n'], 'planilla.csv'))
 	return request
 }
 
 /** Sends a listed lote's Revisar and holds the reopen open. */
 async function heldReopen(id) {
 	const request = hold('get')
-	importDialog().vm.$emit('openBatch', id)
+	importPage().vm.$emit('openBatch', id)
 	return request
 }
 
-/** Cerrar, then Importar planilla again on the list the server serves now. */
+/** Volver, then Importar planilla again on the list the server serves now. */
 async function reopenImport(batches) {
-	await clickInDialog('Cerrar')
+	await clickInDialog(BACK)
 	await openImport(batches)
 }
 
-describe('a late Revisar answer lands only in the dialog that asked (#72)', () => {
+describe('a late Revisar answer lands only in the page that asked (#72)', () => {
 	it('an upload answered after a close and reopen stays out of the new picker', async () => {
 		await openImport()
 		const request = await heldUpload()
@@ -766,10 +780,10 @@ describe('a late Revisar answer lands only in the dialog that asked (#72)', () =
 
 		await request.resolve(REVIEW)
 
-		expect(importDialog().props('review')).toBe(null)
-		expect(document.body.textContent).not.toContain('Lote #7 en revisión')
+		expect(importPage().props('review')).toBe(null)
+		expect(wrapper.text()).not.toContain('Lote #7 en revisión')
 		// The reopened list already read the lote the upload staged.
-		expect(importDialog().props('batches')).toEqual([APPLIED, STAGED])
+		expect(importPage().props('batches')).toEqual([APPLIED, STAGED])
 		expect(batchEntries('Lote #7')).toHaveLength(1)
 	})
 
@@ -780,8 +794,8 @@ describe('a late Revisar answer lands only in the dialog that asked (#72)', () =
 
 		await request.reject(UPLOAD_REFUSAL)
 
-		expect(importDialog().props('error')).toBe('')
-		expect(document.body.textContent).not.toContain(UPLOAD_SENTENCE)
+		expect(importPage().props('error')).toBe('')
+		expect(wrapper.text()).not.toContain(UPLOAD_SENTENCE)
 		// isCurrent's own doctrine: the sentence is dropped, the log line stays.
 		expect(console.error).toHaveBeenCalledWith('farmacia: could not stage the planilla (422)', expect.anything())
 	})
@@ -793,8 +807,8 @@ describe('a late Revisar answer lands only in the dialog that asked (#72)', () =
 
 		await request.resolve(REVIEW)
 
-		expect(importDialog().props('review')).toBe(null)
-		expect(document.body.textContent).not.toContain('Lote #7 en revisión')
+		expect(importPage().props('review')).toBe(null)
+		expect(wrapper.text()).not.toContain('Lote #7 en revisión')
 	})
 
 	it('the reopened picker is not busy while the old answer is still held', async () => {
@@ -803,12 +817,12 @@ describe('a late Revisar answer lands only in the dialog that asked (#72)', () =
 		await reopenImport([APPLIED, STAGED])
 
 		// The stale flight's busy never reaches the new opening's picker.
-		expect(importDialog().props('busy')).toBe(false)
+		expect(importPage().props('busy')).toBe(false)
 
 		await request.resolve(REVIEW)
 	})
 
-	it('answering the old request leaves the reopened dialog busy until its own flight answers', async () => {
+	it('answering the old request leaves the reopened page busy until its own flight answers', async () => {
 		await openImport()
 		const request = await heldUpload()
 		await reopenImport([APPLIED, STAGED])
@@ -817,46 +831,46 @@ describe('a late Revisar answer lands only in the dialog that asked (#72)', () =
 		await request.resolve(REVIEW)
 
 		// The new opening's own flight is still in the air.
-		expect(importDialog().props('busy')).toBe(true)
+		expect(importPage().props('busy')).toBe(true)
 
 		await fresh.resolve(REVIEW)
 
-		expect(importDialog().props('busy')).toBe(false)
-		expect(importDialog().props('review')).toEqual(REVIEW)
+		expect(importPage().props('busy')).toBe(false)
+		expect(importPage().props('review')).toEqual(REVIEW)
 	})
 
-	it('an upload answered while its dialog is open lands its review and lists its lote', async () => {
+	it('an upload answered while its page is open lands its review and lists its lote', async () => {
 		await openImport()
 		const request = await heldUpload()
 
 		await request.resolve(REVIEW)
 
-		expect(importDialog().props('review')).toEqual(REVIEW)
-		expect(document.body.textContent).toContain('Lote #7 en revisión')
+		expect(importPage().props('review')).toEqual(REVIEW)
+		expect(wrapper.text()).toContain('Lote #7 en revisión')
 		// The upload's own lote joins the top of the list of runs.
-		expect(importDialog().props('batches')).toEqual([STAGED, APPLIED])
+		expect(importPage().props('batches')).toEqual([STAGED, APPLIED])
 		// Its own answer still releases the busy its flight set.
-		expect(importDialog().props('busy')).toBe(false)
+		expect(importPage().props('busy')).toBe(false)
 	})
 
-	it('a reopen answered while its dialog is open lands its review', async () => {
+	it('a reopen answered while its page is open lands its review', async () => {
 		await openImport([STAGED])
 		const request = await heldReopen(7)
 
 		await request.resolve(REVIEW)
 
-		expect(importDialog().props('review')).toEqual(REVIEW)
-		expect(document.body.textContent).toContain('Lote #7 en revisión')
+		expect(importPage().props('review')).toEqual(REVIEW)
+		expect(wrapper.text()).toContain('Lote #7 en revisión')
 	})
 
-	it('a refusal answered while its dialog is open shows its sentence', async () => {
+	it('a refusal answered while its page is open shows its sentence', async () => {
 		await openImport()
 		const request = await heldUpload()
 
 		await request.reject(UPLOAD_REFUSAL)
 
-		expect(importDialog().props('error')).toBe(UPLOAD_SENTENCE)
-		expect(document.body.textContent).toContain(UPLOAD_SENTENCE)
+		expect(importPage().props('error')).toBe(UPLOAD_SENTENCE)
+		expect(wrapper.text()).toContain(UPLOAD_SENTENCE)
 	})
 })
 
@@ -1034,16 +1048,16 @@ describe('the import reloads keep the view (#94)', () => {
 
 	/** Each import reload, driven the way a person drives it. */
 	const importReloads = [
-		['the Cerrar of a Deshacer', async () => {
+		['the Volver after a Deshacer', async () => {
 			axios.post.mockResolvedValueOnce({ data: REVERT })
 			axios.get.mockResolvedValueOnce({ data: [REVERT, { ...APPLIED, undone: true }] })
 			await clickInDialog('Deshacer')
-			await clickInDialog('Cerrar')
+			await clickInDialog(BACK)
 		}],
-		['an undo that lands after Cerrar', async () => {
+		['an undo that lands after Volver', async () => {
 			const undo = hold('post')
 			await clickInDialog('Deshacer')
-			await clickInDialog('Cerrar')
+			await clickInDialog(BACK)
 			await undo.resolve(REVERT)
 		}],
 		['a successful Aplicar', async () => {
@@ -1078,10 +1092,10 @@ describe('the import reloads keep the view (#94)', () => {
 
 	/** Each import refusal, driven the way a person drives it. */
 	const refusedImports = [
-		['a refused Deshacer, also after Cerrar', async () => {
+		['a refused Deshacer, also after Volver', async () => {
 			axios.post.mockRejectedValueOnce({ response: { status: 422, data: { message: ALREADY_UNDONE } } })
 			await clickInDialog('Deshacer')
-			await clickInDialog('Cerrar')
+			await clickInDialog(BACK)
 		}],
 		['a refused Aplicar', async () => {
 			const upload = await heldUpload()
@@ -1405,7 +1419,7 @@ describe('the focus-reload waits for a write still in flight after leaving the p
 		const undo = hold('post')
 		await openImport()
 		await clickInDialog('Deshacer')
-		await clickInDialog('Cerrar')
+		await clickInDialog(BACK)
 
 		returnToWindow()
 		expect(reload).not.toHaveBeenCalled()
@@ -1419,8 +1433,8 @@ describe('the focus-reload waits for a write still in flight after leaving the p
 		const undo = hold('post')
 		await openImport()
 		await clickInDialog('Deshacer')
-		await clickInDialog('Cerrar')
-		// A second write can still leave: Cerrar ends the import's opening,
+		await clickInDialog(BACK)
+		// A second write can still leave: «Volver» ends the import's opening,
 		// never its flight. (Two vocabulary writes cannot fly together —
 		// writeWord refuses the second while one is pending, #71 — so the
 		// overlapping pair the product allows is an import write and a

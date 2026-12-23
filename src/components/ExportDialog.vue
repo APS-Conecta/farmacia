@@ -1,6 +1,6 @@
 <template>
 	<!--
-		Said before the download runs — the import dialog's own doctrine,
+		Said before the download runs — the import page's own doctrine,
 		mirrored: the person knows what the file carries before the browser
 		opens a save box. The download itself stays App.vue's (the S5
 		doctrine: App.vue owns every request), so this component only says

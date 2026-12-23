@@ -22,6 +22,7 @@ use OCA\Farmacia\Exception\InvalidImportException;
 use OCA\Farmacia\Service\CsvReader;
 use OCA\Farmacia\Service\ImportService;
 use OCA\Farmacia\Service\MedicationChildren;
+use OCA\Farmacia\Service\MedicationService;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 
@@ -287,7 +288,7 @@ final class ImportServiceTest extends TestCase {
 	private function serviceReading(CsvReader $csv): ImportService {
 		return new ImportService(
 			$csv, $this->categories, $this->channels, $this->medications,
-			$this->children, $this->batches, $this->rows, $this->levels,
+			$this->children, $this->batches, $this->rows, $this->levels, $this->createMock(MedicationService::class),
 		);
 	}
 

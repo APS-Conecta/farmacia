@@ -12,7 +12,7 @@
 		     Everyone else has no left menu, and the list takes the whole width. -->
 			<NcAppNavigation v-if="canEdit" aria-label="Farmacia">
 				<template #list>
-					<NcAppNavigationItem name="Medicamentos" :active="vocabulary === null" @click="openPage(null)">
+					<NcAppNavigationItem name="Medicamentos" :active="vocabulary === null && !importing" @click="openPage(null)">
 						<template #counter>
 							{{ medications.length }}
 						</template>
@@ -77,8 +77,28 @@
 					Menú
 				</NcButton>
 
+				<!-- The import. App.vue owns every request (the S5 doctrine): props-in,
+				     events-out. Keyed by opening: choosing it again starts over. -->
+				<ImportPage
+					v-if="importing"
+					:key="importOpening"
+					:batches="importBatches"
+					:review="importDocument"
+					:categories="categories"
+					:abastece="abastece"
+					:breastfeedingLevels="breastfeedingLevels"
+					:busy="importBusy"
+					:error="importError"
+					@close="closeImport"
+					@upload="uploadPlanilla"
+					@openBatch="reopenBatch"
+					@decide="decideRow"
+					@apply="applyBatch"
+					@discard="discardBatch"
+					@revert="revertBatch" />
+
 				<TrazadoresPage
-					v-if="vocabulary === 'trazadores'"
+					v-else-if="vocabulary === 'trazadores'"
 					:medications="medications"
 					:error="error"
 					:busy="writeInFlight"
@@ -109,7 +129,7 @@
 
 				<!-- Hidden, not removed: a visit to a page keeps the sort and the view. -->
 				<MedicationList
-					v-show="vocabulary === null"
+					v-show="vocabulary === null && !importing"
 					ref="list"
 					:medications="medications"
 					:retiredMedications="retired"
@@ -173,26 +193,8 @@
 					@keep="pending = null" />
 			</NcAppSidebar>
 
-			<!-- The import review. App.vue owns every request (the S5 doctrine):
-		     props-in, events-out. -->
-			<ImportDialog
-				v-if="importing"
-				:batches="importBatches"
-				:review="importDocument"
-				:categories="categories"
-				:abastece="abastece"
-				:busy="importBusy"
-				:error="importError"
-				@close="closeImport"
-				@upload="uploadPlanilla"
-				@openBatch="reopenBatch"
-				@decide="decideRow"
-				@apply="applyBatch"
-				@discard="discardBatch"
-				@revert="revertBatch" />
-
 			<!-- The export's said-before screen (S10): what the file carries,
-		     said before the browser opens a save box — the import dialog's
+		     said before the browser opens a save box — the import page's
 		     own doctrine, mirrored. App.vue owns the download too (the S5
 		     doctrine: every request is App.vue's; the navigation included). -->
 			<ExportDialog
@@ -221,7 +223,7 @@ import DownloadIcon from 'vue-material-design-icons/Download.vue'
 import PlusIcon from 'vue-material-design-icons/Plus.vue'
 import UploadIcon from 'vue-material-design-icons/Upload.vue'
 import ExportDialog from './components/ExportDialog.vue'
-import ImportDialog from './components/ImportDialog.vue'
+import ImportPage from './components/ImportPage.vue'
 import MedicationDetail from './components/MedicationDetail.vue'
 import MedicationList from './components/MedicationList.vue'
 import TrazadoresPage from './components/TrazadoresPage.vue'
@@ -292,7 +294,7 @@ export default {
 
 	components: {
 		ExportDialog,
-		ImportDialog,
+		ImportPage,
 		MedicationDetail,
 		MedicationList,
 		TrazadoresPage,
@@ -345,15 +347,15 @@ export default {
 			// 'availability', 'trazador' or 'unit'), null when none is (#97).
 			writing: null,
 			error: '',
-			// The import review: one flag for the dialog, one document for
-			// the review half of it (null while picking), one list for the
+			// The import: one flag for the page, one document for
+			// the review step (null while picking), one list for the
 			// recent runs the picker reopens.
 			importing: false,
 			importDocument: null,
 			importBatches: [],
 			importBusy: false,
 			importError: '',
-			// The live opening of the dialog: openImport and closeImport each
+			// The live opening of the page: openImport and closeImport each
 			// end the previous one, and a Revisar request captures the opening
 			// it flies for, so an answer that lands after that opening ended
 			// (closed, or closed and reopened) is dropped.
@@ -455,9 +457,9 @@ export default {
 
 		/**
 		 * Everything a reload would eat: an open Medicamento draft, a
-		 * Medicamento write in flight, the import review, the export dialog,
+		 * Medicamento write in flight, the import page, the export dialog,
 		 * the vocabulary editor, and every request still owed an answer —
-		 * Cerrar ends a dialog's opening, never its flight (flights). The
+		 * Cerrar ends a dialog's opening, and «Volver» the import's, never a flight (flights). The
 		 * focus-reload and the undo reload read this one guard.
 		 */
 		holdingSomething() {
@@ -600,6 +602,7 @@ export default {
 			this.choose(() => this.leave(() => {
 				this.retiredNotice = null
 				this.show(null)
+				this.closeImport()
 				if (which === null) {
 					this.closeVocabulary()
 				} else if (which !== this.vocabulary) {
@@ -610,6 +613,7 @@ export default {
 
 		newDraft() {
 			this.leave(() => {
+				this.closeImport()
 				this.closeVocabulary()
 				this.retiredNotice = null
 				this.show(blankDraft())
@@ -672,7 +676,7 @@ export default {
 		/**
 		 * Guardar, Retirar, Restaurar, Deshacer and the «Sin disponibilidad» mark:
 		 * one write at a time. While it flies, leave() refuses, so the answer
-		 * lands on the record it was sent for. Unlike the import dialog's never-disabled Cerrar (decideRow), the
+		 * lands on the record it was sent for. Unlike the import page's never-disabled «Volver» (decideRow), the
 		 * sidebar is held: a refused Guardar must stay on the form that holds its
 		 * typed edits.
 		 *
@@ -833,14 +837,18 @@ export default {
 		},
 
 		openImport() {
-			this.closeVocabulary()
-			this.importOpening += 1
-			this.importing = true
-			this.importError = ''
-			this.importDocument = null
-			// A stale flight's busy never reaches the new opening.
-			this.importBusy = false
-			this.loadBatches()
+			this.leave(() => {
+				this.retiredNotice = null
+				this.show(null)
+				this.closeVocabulary()
+				this.importOpening += 1
+				this.importing = true
+				this.importError = ''
+				this.importDocument = null
+				// A stale flight's busy never reaches the new opening.
+				this.importBusy = false
+				this.loadBatches()
+			})
 		},
 
 		closeImport() {
@@ -875,8 +883,8 @@ export default {
 
 		/**
 		 * Stage the picked planilla. The answer IS the review document — the
-		 * batch with its counters and every judged row — so the dialog
-		 * switches to its review half on the same request.
+		 * batch with its counters and every judged row — so the page
+		 * switches to its review step on the same request.
 		 *
 		 * @param file
 		 */
@@ -977,7 +985,7 @@ export default {
 					fallback: 'No se pudo guardar la decisión. Revisa la conexión e inténtalo de nuevo.',
 				})
 
-				// The dialog may have closed while the request flew (Cerrar is
+				// The page may have closed while the request flew («Volver» is
 				// never disabled): the decision landed, there is simply no review
 				// open to show it in.
 				if (data === null || this.importDocument === null) {
@@ -1051,10 +1059,10 @@ export default {
 
 		/**
 		 * The undo's answer is a report (what it put back, what it left as it
-		 * was), so the dialog stays open on the refreshed list, where the
+		 * was), so the page stays open on the refreshed list, where the
 		 * revert's row says it. The arsenal changed, so a reload is owed —
 		 * but only once the person holds nothing: an answer that lands after
-		 * Cerrar with a Medicamento draft open (or a write in flight) stays
+		 * «Volver» with a Medicamento draft open (or a write in flight) stays
 		 * owed until that hold ends (reloadIfOwed).
 		 *
 		 * @param id

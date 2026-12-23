@@ -3,9 +3,9 @@
  *
  * Everything here is what the import review screen needs to read a staged
  * document (S7's ImportService answer) without re-deriving any of its
- * judgements: the Spanish a disposition or a batch state reads as, the
- * counters line in the occ sentence's own words, which rows still owe a
- * decision, and exactly which keys one row's decision sends.
+ * judgements: the group a row reads in, the Spanish a batch state or a changed
+ * field reads as, which rows still owe a decision, and exactly which keys one
+ * row's decision sends.
  *
  * Pure, like filters.js and payload.js: the component hands rows around
  * without worrying who else might change them, and the tests pin the
@@ -13,14 +13,80 @@
  * cover fails the suite, not the screen.
  */
 
-/** What the apply would do today, in the words the occ command prints. */
-export const DISPOSITION_LABELS = {
-	create: 'crear',
-	update: 'actualizar',
-	unchanged: 'sin cambios',
-	skipped: 'omitido',
-	duplicate: 'duplicado',
-	unsupported: 'con problemas',
+/** The review's groups, in the order they are read. */
+export const GROUPS = [
+	{ id: 'problems', label: 'Con problemas', hint: 'No entran al aplicar. Las que esperan una decisión hay que resolverlas antes.' },
+	{ id: 'create', label: 'Nuevos', hint: '' },
+	{ id: 'update', label: 'Cambian', hint: '' },
+	{ id: 'skipped', label: 'Están retirados', hint: 'Están retirados: la importación no los toca.' },
+	{ id: 'unchanged', label: 'Sin cambios', hint: '' },
+]
+
+/**
+ * The group a staged row reads in: a row that owes a decision, will not parse or repeats a código
+ * has a problem; every other one is its disposition.
+ *
+ * @param {object} row ImportRow::toClient()
+ * @return {string} a GROUPS id
+ */
+export function groupOf(row) {
+	return row.status === 'unresolved-vocabulary' || ['unsupported', 'duplicate'].includes(row.disposition)
+		? 'problems'
+		: row.disposition
+}
+
+/** A field of a changing row, as the form names it. */
+export const FIELD_LABELS = {
+	codigo: 'Código',
+	producto: 'Producto',
+	farmaco: 'Fármaco (DCI)',
+	mg: 'Concentración',
+	unit: 'Unidad',
+	presentacion: 'Presentación',
+	programa: 'Programa',
+	trazador: 'Trazador',
+	indicacion: 'Indicación',
+	dosificacion: 'Dosificación',
+	precauciones: 'Precauciones',
+	observaciones: 'Comentarios',
+	riesgoColinergicoAm: 'Riesgo colinérgico AM',
+	fdaEmbarazo: 'Categoría de embarazo',
+	pregnancyNote: 'Nota de embarazo',
+	breastfeedingLevelId: 'Lactancia',
+	breastfeedingNote: 'Nota de lactancia',
+	ajusteRenal: 'Ajuste renal (ERC)',
+	categoryId: 'Categoría',
+	ges: 'GES',
+	restricciones: 'Restricciones',
+	abastece: 'Abastece',
+}
+
+/**
+ * One side of a before → after, in the words the list shows: ids read by their name.
+ *
+ * @param {string} field a FIELD_LABELS key
+ * @param {*} value what ImportRow's `changes` carries
+ * @param {object} words { categories, abastece, breastfeedingLevels }
+ * @param words.categories
+ * @param words.abastece
+ * @param words.breastfeedingLevels
+ * @return {string}
+ */
+export function changeValue(field, value, { categories, abastece, breastfeedingLevels }) {
+	const names = {
+		categoryId: (id) => categories.find((c) => c.id === id)?.label,
+		abastece: (id) => abastece.find((c) => c.id === id)?.label,
+		breastfeedingLevelId: (id) => breastfeedingLevels.find((l) => l.id === id)?.name,
+	}
+	const one = (item) => names[field]?.(item) ?? String(item)
+
+	if (typeof value === 'boolean') {
+		return value ? 'Sí' : 'No'
+	}
+	if (Array.isArray(value)) {
+		return value.length === 0 ? 'vacío' : value.map(one).join(field === 'restricciones' ? ' · ' : ', ')
+	}
+	return value === null || value === '' ? 'vacío' : one(value)
 }
 
 /** A batch's lifecycle, for the recent-runs list. */
@@ -28,31 +94,6 @@ export const BATCH_STATE_LABELS = {
 	staged: 'en revisión',
 	applied: 'aplicado',
 	discarded: 'descartado',
-}
-
-/**
- * The batch's counters as one line, zero counts dropped — a 400-row
- * all-create planilla reads «400 por crear», not five zeroes beside it.
- * The words are the occ sentence's own, so the two doors of one
- * ImportService say the same thing.
- *
- * @param {object} batch ImportBatch::toClient()
- * @return {string}
- */
-export function counters(batch) {
-	const parts = [
-		[batch.created, 'por crear'],
-		[batch.updated, 'por actualizar'],
-		[batch.unchanged, 'sin cambios'],
-		[batch.skipped, 'omitidos por retirados'],
-		[batch.duplicates, 'duplicados'],
-		[batch.unsupported, 'con problemas'],
-	]
-
-	return parts
-		.filter(([count]) => count > 0)
-		.map(([count, words]) => `${count} ${words}`)
-		.join(' · ')
 }
 
 /**
@@ -109,7 +150,7 @@ export function decisionFor(row, choice) {
 }
 
 /**
- * Whether a row's decision can be committed (L2-18 — ImportDialog's
+ * Whether a row's decision can be committed (L2-18 — ImportPage's
  * computed, moved so the server semantics it embeds are testable):
  * a category decision is only ready when a category is picked — the
  * server refuses an unpicked one («La categoría tiene que ser un número.»,
