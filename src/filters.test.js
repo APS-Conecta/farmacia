@@ -74,7 +74,7 @@ const CHANNELS = [{ id: 1, label: 'CESFAM' }, { id: 2, label: 'URGENCIAS' }]
 const ROWS = [
 	{ codigo: 'a', producto: 'Uno', categoryId: 1, fdaEmbarazo: 'X', ajusteRenal: 'Reducir', riesgoColinergicoAm: true, ges: [7], trazador: false, abastece: [1], programa: 'Cardio' },
 	{ codigo: 'b', producto: 'Dos', categoryId: 1, fdaEmbarazo: 'B', ajusteRenal: null, riesgoColinergicoAm: false, ges: [], trazador: true, abastece: [1, 2], programa: null },
-	{ codigo: 'c', producto: 'Tres', categoryId: 3, fdaEmbarazo: null, ajusteRenal: '', riesgoColinergicoAm: false, ges: [], trazador: false, abastece: [], programa: 'Salud mental', unavailableSince: '2026-12-20 12:00:00' },
+	{ codigo: 'c', producto: 'Tres', categoryId: 3, fdaEmbarazo: null, pregnancyNote: 'Nota ficticia', ajusteRenal: '', riesgoColinergicoAm: false, ges: [], trazador: false, abastece: [], programa: 'Salud mental', unavailableSince: '2026-12-20 12:00:00' },
 ]
 
 const chosen = (choices) => ({ ...emptyFilter(), ...choices })

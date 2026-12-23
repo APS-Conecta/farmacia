@@ -148,14 +148,15 @@ final class ApplyRevertTest extends IntegrationTestCase {
 	}
 
 	public function testApplyThenRevertRestoresTheArsenal(): void {
-		$id = $this->medication('AR-001', ['producto' => 'Nombre original', 'ges' => [17], 'restricciones' => ['Solo receta retenida']]);
+		$id = $this->medication('AR-001', ['producto' => 'Nombre original', 'ges' => [17], 'restricciones' => ['Solo receta retenida'], 'pregnancyNote' => 'Nota original']);
 
-		$doc = $this->stage("Código;Producto;Categoría;GES\nAR-001;Nombre cambiado;Otros;1\nAR-002;Producto nuevo;Otros;\n", 'ar.csv');
+		$doc = $this->stage("Código;Producto;Categoría;GES;Embarazo nota\nAR-001;Nombre cambiado;Otros;1;Nota cambiada\nAR-002;Producto nuevo;Otros;;\n", 'ar.csv');
 		$applied = $this->apply->apply((int)$doc['batch']['id']);
 		$this->registerByCodigo('AR-002');
 
 		$updated = Server::get(MedicationMapper::class)->findByCodigo('AR-001');
 		self::assertSame('Nombre cambiado', $updated->getProducto());
+		self::assertSame('Nota cambiada', $updated->getPregnancyNote());
 
 		$revert = $this->apply->revert((int)$doc['batch']['id'], 'test');
 		$this->createdBatches[] = (int)$revert['id'];
@@ -165,6 +166,7 @@ final class ApplyRevertTest extends IntegrationTestCase {
 
 		$restored = Server::get(MedicationMapper::class)->find($id);
 		self::assertSame('Nombre original', $restored->getProducto(), 'the before-image overlay');
+		self::assertSame('Nota original', $restored->getPregnancyNote());
 		self::assertSame([17], Server::get(\OCA\Farmacia\Db\MedicationGesMapper::class)->findAllFor($id));
 		self::assertSame(['Solo receta retenida'], Server::get(\OCA\Farmacia\Db\MedicationRestrictionMapper::class)->findAllFor($id));
 
@@ -254,7 +256,7 @@ final class ApplyRevertTest extends IntegrationTestCase {
 	}
 
 	public function testANarrowPlanillaAppliesItsUpdatesAndNeverCreatesTheNewCodigo(): void {
-		$this->medication('AR-009');
+		$this->medication('AR-009', ['pregnancyNote' => 'Nota que se queda']);
 
 		$doc = $this->stage("Código;FDA embarazo\nAR-009;C\nAR-010;C\n", 'estrecha.csv');
 		$rows = array_column($doc['rows'], null, 'codigo');
@@ -267,6 +269,7 @@ final class ApplyRevertTest extends IntegrationTestCase {
 		self::assertSame([1, 0, 1], [$applied['batch']['updated'], $applied['batch']['created'], $applied['batch']['unsupported']]);
 		$mapper = Server::get(MedicationMapper::class);
 		self::assertSame('C', $mapper->findByCodigo('AR-009')->getFdaEmbarazo());
+		self::assertSame('Nota que se queda', $mapper->findByCodigo('AR-009')->getPregnancyNote(), 'a Planilla without the column leaves the note');
 		$this->expectException(DoesNotExistException::class);
 		$mapper->findByCodigo('AR-010');
 	}

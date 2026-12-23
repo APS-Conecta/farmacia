@@ -49,11 +49,13 @@ final class RoundTripTest extends IntegrationTestCase {
 			'restricciones' => ['Solo receta retenida'],
 			'abastece' => [$channel],
 			'fdaEmbarazo' => 'B',
+			'pregnancyNote' => 'Nota ficticia junto a la letra',
 			'trazador' => true,
 		]);
 		$this->medication('RT-002', [
 			'producto' => 'Enalapril 10 mg comprimidos',
 			'ajusteRenal' => 'Reducir dosis en insuficiencia renal',
+			'pregnancyNote' => 'Nota ficticia sin letra',
 		]);
 		// A value without its unit, as an import leaves one.
 		$this->created[] = (int)Server::get(MedicationService::class)->create([

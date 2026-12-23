@@ -33,7 +33,7 @@
 					Las columnas que se leen son: Código, Producto, Fármaco (DCI), Mg, Unidad,
 					Presentación, Categoría, Trazador, GES, Restricciones, Abastece,
 					Programa, Indicación, Dosificación, Precauciones, Observaciones,
-					Riesgo colinérgico AM, FDA embarazo y Ajuste renal. Las demás se
+					Riesgo colinérgico AM, FDA embarazo, Embarazo nota y Ajuste renal. Las demás se
 					ignoran.
 				</p>
 

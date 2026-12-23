@@ -712,7 +712,7 @@ class ImportService {
 			$input['producto'] = trim((string)$payload['producto']);
 		}
 
-		foreach (['farmaco', 'mg', 'unit', 'presentacion', 'programa', 'indicacion', 'dosificacion', 'precauciones', 'observaciones', 'ajusteRenal'] as $key) {
+		foreach (['farmaco', 'mg', 'unit', 'presentacion', 'programa', 'indicacion', 'dosificacion', 'precauciones', 'observaciones', 'ajusteRenal', 'pregnancyNote'] as $key) {
 			if (array_key_exists($key, $payload)) {
 				$value = trim((string)$payload[$key]);
 				$input[$key] = $value === '' ? null : $value;

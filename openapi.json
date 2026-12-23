@@ -117,7 +117,7 @@
                 ],
                 "responses": {
                     "200": {
-                        "description": "The list — every medication's full payload, children attached (the served 24 keys: Medication::toClient()'s 21 + ges/restricciones/abastece)",
+                        "description": "The list — every medication's full payload, children attached (the served 25 keys: Medication::toClient()'s 22 + ges/restricciones/abastece)",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -156,6 +156,7 @@
                                                             "observaciones",
                                                             "riesgoColinergicoAm",
                                                             "fdaEmbarazo",
+                                                            "pregnancyNote",
                                                             "ajusteRenal",
                                                             "categoryId",
                                                             "retired",
@@ -220,6 +221,10 @@
                                                                 "type": "boolean"
                                                             },
                                                             "fdaEmbarazo": {
+                                                                "type": "string",
+                                                                "nullable": true
+                                                            },
+                                                            "pregnancyNote": {
                                                                 "type": "string",
                                                                 "nullable": true
                                                             },
@@ -314,6 +319,7 @@
                                                             "observaciones",
                                                             "riesgoColinergicoAm",
                                                             "fdaEmbarazo",
+                                                            "pregnancyNote",
                                                             "ajusteRenal",
                                                             "categoryId",
                                                             "retired",
@@ -378,6 +384,10 @@
                                                                 "type": "boolean"
                                                             },
                                                             "fdaEmbarazo": {
+                                                                "type": "string",
+                                                                "nullable": true
+                                                            },
+                                                            "pregnancyNote": {
                                                                 "type": "string",
                                                                 "nullable": true
                                                             },
@@ -472,6 +482,7 @@
                                                             "observaciones",
                                                             "riesgoColinergicoAm",
                                                             "fdaEmbarazo",
+                                                            "pregnancyNote",
                                                             "ajusteRenal",
                                                             "categoryId",
                                                             "retired",
@@ -536,6 +547,10 @@
                                                                 "type": "boolean"
                                                             },
                                                             "fdaEmbarazo": {
+                                                                "type": "string",
+                                                                "nullable": true
+                                                            },
+                                                            "pregnancyNote": {
                                                                 "type": "string",
                                                                 "nullable": true
                                                             },

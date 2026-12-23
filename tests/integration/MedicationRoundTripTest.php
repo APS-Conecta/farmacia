@@ -489,4 +489,11 @@ final class MedicationRoundTripTest extends IntegrationTestCase {
 		$stored = $this->service->read($this->medication('F-117', ['ges' => '', 'restricciones' => '', 'abastece' => '']));
 		self::assertSame([[], [], []], [$stored['ges'], $stored['restricciones'], $stored['abastece']]);
 	}
+
+	public function testTheMigrationAddsThePregnancyNoteColumn(): void {
+		$this->upgradeColumn('pregnancy_note', '001600Date20261223000000');
+
+		$id = $this->medication('PN-MIG', ['pregnancyNote' => 'Nota ficticia']);
+		self::assertSame('Nota ficticia', $this->service->read($id)['pregnancyNote']);
+	}
 }

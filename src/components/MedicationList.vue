@@ -128,12 +128,15 @@
 									{{ restriction }}
 								</div>
 							</template>
-							<span
-								v-else-if="column.id === 'pregnancy' && m.fdaEmbarazo"
-								class="medication-list__tag"
-								:class="FDA_TAGS[m.fdaEmbarazo]">
-								Categoría {{ m.fdaEmbarazo }}
-							</span>
+							<template v-else-if="column.id === 'pregnancy'">
+								<span v-if="m.fdaEmbarazo" class="medication-list__tag" :class="FDA_TAGS[m.fdaEmbarazo]">
+									Categoría {{ m.fdaEmbarazo }}
+								</span>
+								<template v-else>
+									{{ cellText(m, column.id) + ' ' }}
+								</template>
+								<small v-if="m.pregnancyNote">{{ m.pregnancyNote }}</small>
+							</template>
 							<template v-else>
 								{{ cellText(m, column.id) }}
 							</template>

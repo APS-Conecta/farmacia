@@ -45,6 +45,8 @@ use OCP\AppFramework\Db\Entity;
  * @method void setRiesgoColinergicoAm(bool $riesgoColinergicoAm)
  * @method ?string getFdaEmbarazo()
  * @method void setFdaEmbarazo(?string $fdaEmbarazo)
+ * @method ?string getPregnancyNote()
+ * @method void setPregnancyNote(?string $pregnancyNote)
  * @method ?string getAjusteRenal()
  * @method void setAjusteRenal(?string $ajusteRenal)
  * @method int getCategoryId()
@@ -73,6 +75,7 @@ class Medication extends Entity {
 	protected $observaciones = null;
 	protected $riesgoColinergicoAm = false;
 	protected $fdaEmbarazo = null;
+	protected $pregnancyNote = null;
 	protected $ajusteRenal = null;
 	protected $categoryId = 0;
 	protected $retired = false;
@@ -121,6 +124,7 @@ class Medication extends Entity {
 			'observaciones' => $this->getObservaciones(),
 			'riesgoColinergicoAm' => (bool)$this->getRiesgoColinergicoAm(),
 			'fdaEmbarazo' => $this->getFdaEmbarazo(),
+			'pregnancyNote' => $this->getPregnancyNote(),
 			'ajusteRenal' => $this->getAjusteRenal(),
 			'categoryId' => $this->getCategoryId(),
 			'retired' => (bool)$this->getRetired(),
@@ -146,6 +150,7 @@ class Medication extends Entity {
 			'observaciones' => $this->getObservaciones(),
 			'riesgoColinergicoAm' => $this->getRiesgoColinergicoAm(),
 			'fdaEmbarazo' => $this->getFdaEmbarazo(),
+			'pregnancyNote' => $this->getPregnancyNote(),
 			'ajusteRenal' => $this->getAjusteRenal(),
 			'categoryId' => $this->getCategoryId(),
 		];

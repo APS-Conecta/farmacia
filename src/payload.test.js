@@ -92,6 +92,7 @@ describe('draftFrom', () => {
 			categoryId: 3,
 			trazador: 1,
 			fdaEmbarazo: 'B',
+			pregnancyNote: null,
 			ges: [1, 17],
 			restricciones: ['Solo receta retenida'],
 			abastece: [2],
@@ -101,6 +102,7 @@ describe('draftFrom', () => {
 		expect(draft.farmaco).toBe('')
 		expect(draft.trazador).toBe(true)
 		expect(draft.fdaEmbarazo).toBe('B')
+		expect(draft.pregnancyNote).toBe('')
 		expect(draft.ges).toBe('1, 17')
 	})
 

@@ -5,7 +5,7 @@ work.*
 
 ## Data this repository holds
 
-- **The CESFAM's medication formulary** and its clinical-safety information: FDA pregnancy category,
+- **The CESFAM's medication formulary** and its clinical-safety information: FDA pregnancy category and note,
   renal adjustment, anticholinergic risk in older adults, GES numbers, restrictions, supply channels
   (`abastece`), plus staged CSV imports. Tables: `farmacia_medication`, `farmacia_category`,
   `farmacia_abastece`, `farmacia_medication_abastece`, `farmacia_medication_ges`,

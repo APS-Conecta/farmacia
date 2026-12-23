@@ -7,6 +7,11 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- A Medicamento takes an optional «Nota de embarazo», shown under the letter in the table, the cards and the ficha.
+  The Planilla carries it as «Embarazo nota»; a Planilla without that column leaves the notes as they are (#209).
+
 ## [0.15.0] - 2026-12-23
 
 Before you update:

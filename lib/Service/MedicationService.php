@@ -53,6 +53,7 @@ class MedicationService {
 		'precauciones' => ['setPrecauciones', 'Las precauciones', null],
 		'observaciones' => ['setObservaciones', 'Las observaciones', null],
 		'ajusteRenal' => ['setAjusteRenal', 'El ajuste renal', null],
+		'pregnancyNote' => ['setPregnancyNote', 'La nota de embarazo', null],
 	];
 
 	/**
