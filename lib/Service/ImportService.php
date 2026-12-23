@@ -79,7 +79,7 @@ class ImportService {
 	 * shape `review()` serves, so the review screen opens a fresh upload
 	 * and a reopened batch through one document.
 	 *
-	 * @return array{batch: array<string, mixed>, rows: list<array<string, mixed>>}
+	 * @return array{batch: array<string, mixed>, rows: list<array<string, mixed>>, missing: list<array<string, mixed>>}
 	 * @throws InvalidImportException when the actor is blank, not valid UTF-8, or longer than the lote records, or the file itself cannot be read
 	 */
 	public function stage(string $contents, string $filename, ?string $actor): array {
@@ -160,6 +160,7 @@ class ImportService {
 			return [
 				'batch' => $batch->toClient(),
 				'rows' => array_map(fn (ImportRow $r): array => $this->present($r, $batch), $entities),
+				'missing' => $this->missing($entities),
 			];
 		});
 	}
@@ -169,16 +170,49 @@ class ImportService {
 	 * rows in planilla order. A batch staged before a page reload reopens
 	 * through here exactly as the upload answered it.
 	 *
-	 * @return array{batch: array<string, mixed>, rows: list<array<string, mixed>>}
+	 * @return array{batch: array<string, mixed>, rows: list<array<string, mixed>>, missing: list<array<string, mixed>>}
 	 * @throws DoesNotExistException when there is no such batch
 	 */
 	public function review(int $batchId): array {
 		$batch = $this->batches->find($batchId);
+		$rows = $this->rows->findAllForBatch($batchId);
 
 		return [
 			'batch' => $batch->toClient(),
-			'rows' => array_map(fn (ImportRow $r): array => $this->present($r, $batch), $this->rows->findAllForBatch($batchId)),
+			'rows' => array_map(fn (ImportRow $r): array => $this->present($r, $batch), $rows),
+			'missing' => $batch->getState() === ImportBatch::STATE_STAGED ? $this->missing($rows) : [],
 		];
+	}
+
+	/**
+	 * The active Medicamentos whose código no row of the Planilla carries; a row with a problem
+	 * carries its own too.
+	 *
+	 * @param ImportRow[] $rows
+	 * @return list<array{id: int, codigo: string, producto: string, farmaco: ?string, mg: ?string, unit: ?string, presentacion: ?string}>
+	 */
+	public function missing(array $rows): array {
+		$brought = [];
+		foreach ($rows as $row) {
+			$brought[$row->getCodigo()] = true;
+		}
+
+		$missing = [];
+		foreach ($this->medications->findAll() as $medication) {
+			if (!isset($brought[$medication->getCodigo()])) {
+				$missing[] = [
+					'id' => (int)$medication->getId(),
+					'codigo' => $medication->getCodigo(),
+					'producto' => $medication->getProducto(),
+					'farmaco' => $medication->getFarmaco(),
+					'mg' => $medication->getMg(),
+					'unit' => $medication->getUnit(),
+					'presentacion' => $medication->getPresentacion(),
+				];
+			}
+		}
+
+		return $missing;
 	}
 
 	/**

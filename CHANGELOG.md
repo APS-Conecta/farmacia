@@ -9,6 +9,8 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- The review of a Planilla gains «No vienen en la planilla»: the active Medicamentos it does not bring, all
+  unticked. «Aplicar» retires the ticked ones and «Deshacer» restores them; `occ` never retires (#216).
 - A Medicamento takes an optional «Nota de embarazo», shown under the letter in the table, the cards and the ficha.
   The Planilla carries it as «Embarazo nota»; a Planilla without that column leaves the notes as they are (#209).
 - A Medicamento takes a breastfeeding level, «Evitar», «Precaución» or «Compatible», and an optional «Nota de

@@ -150,7 +150,25 @@
 				Nada en este grupo.
 			</p>
 
-			<ul class="import-page__rows">
+			<!-- No line of the file names these: the review's `missing`, or what the apply retired. -->
+			<ul v-if="group === 'missing'" class="import-page__rows">
+				<li v-for="m in shown.rows" :key="m.id" class="import-page__row">
+					<p class="import-page__row-head">
+						<strong>{{ medicationName(m) }}</strong>
+						<span class="import-page__hint">{{ [m.codigo, m.presentacion].filter(Boolean).join(' · ') }}</span>
+					</p>
+					<NcCheckboxRadioSwitch
+						v-if="review.batch.state === 'staged'"
+						v-model="ticked"
+						name="import-retire"
+						:value="tickKey(m)"
+						:disabled="busy">
+						Retirar
+					</NcCheckboxRadioSwitch>
+				</li>
+			</ul>
+
+			<ul v-else class="import-page__rows">
 				<li
 					v-for="row in shown.rows"
 					:key="row.id"
@@ -207,7 +225,7 @@
 				<NcButton variant="tertiary" :disabled="busy" @click="$emit('discard', review.batch.id)">
 					Descartar
 				</NcButton>
-				<NcButton variant="primary" :disabled="busy || !appliable" @click="$emit('apply', review.batch.id)">
+				<NcButton variant="primary" :disabled="busy || !appliable" @click="$emit('apply', review.batch.id, retiring)">
 					Aplicar
 				</NcButton>
 			</div>
@@ -217,6 +235,7 @@
 
 <script>
 import NcButton from '@nextcloud/vue/components/NcButton'
+import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import { medicationName } from '../filters.js'
 import { BATCH_STATE_LABELS, changeValue, FIELD_LABELS, groupOf, GROUPS, revertCounters } from '../import.js'
@@ -224,7 +243,7 @@ import { BATCH_STATE_LABELS, changeValue, FIELD_LABELS, groupOf, GROUPS, revertC
 export default {
 	name: 'ImportPage',
 
-	components: { NcButton, NcNoteCard },
+	components: { NcButton, NcCheckboxRadioSwitch, NcNoteCard },
 
 	props: {
 		/** The recent runs, as `import#batches` served them. */
@@ -251,6 +270,8 @@ export default {
 			file: null,
 			/** The GROUPS id on screen. */
 			group: 'problems',
+			/** The tickKey()s of the Medicamentos to retire: none until a person ticks. */
+			ticked: [],
 		}
 	},
 
@@ -258,7 +279,8 @@ export default {
 		/** Every group with its rows, in planilla order. */
 		groups() {
 			const rows = this.review?.rows ?? []
-			return GROUPS.map((g) => ({ ...g, rows: rows.filter((row) => groupOf(row) === g.id) }))
+			const missing = (this.review?.batch.state === 'staged' ? this.review.missing : this.review?.batch.retirements) ?? []
+			return GROUPS.map((g) => ({ ...g, rows: g.id === 'missing' ? missing : rows.filter((row) => groupOf(row) === g.id) }))
 		},
 
 		shown() {
@@ -275,13 +297,24 @@ export default {
 			return this.groups.filter((g) => ['create', 'update'].includes(g.id) && g.rows.length > 0)
 		},
 
+		/** The ticked ones still listed: one that left the list or changed código is unticked. */
+		retiring() {
+			return (this.review?.missing ?? [])
+				.filter((m) => this.ticked.includes(this.tickKey(m)))
+				.map(({ id, codigo }) => ({ id, codigo }))
+		},
+
 		appliable() {
-			return this.landing.length > 0
+			return this.landing.length > 0 || this.retiring.length > 0
 		},
 
 		/** What applying does, in the counts of the groups. */
 		summary() {
-			return this.landing.map((g) => `${g.label}: ${g.rows.length}`).join(' · ') || 'Ningún cambio'
+			const counts = this.landing.map((g) => `${g.label}: ${g.rows.length}`)
+			if (this.retiring.length > 0) {
+				counts.push(`Se retiran: ${this.retiring.length}`)
+			}
+			return counts.join(' · ') || 'Ningún cambio'
 		},
 
 		/** The rows with a problem: applying leaves them out. */
@@ -302,6 +335,7 @@ export default {
 			handler() {
 				this.group = this.groups.find((g) => g.rows.length > 0)?.id ?? 'problems'
 				this.file = null
+				this.ticked = []
 			},
 		},
 	},
@@ -310,6 +344,10 @@ export default {
 		changeValue,
 		medicationName,
 		revertCounters,
+
+		tickKey(medication) {
+			return `${medication.id}:${medication.codigo}`
+		},
 
 		pick(event) {
 			this.file = event.target.files?.[0] ?? null

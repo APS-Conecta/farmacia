@@ -34,6 +34,9 @@ narrowed copy quietly stopped being the record of truth.
   medication tables move, in one transaction over the whole walk: a batch that fails at row 300
   rolls back to the review the person approved. `revert()` walks the same rows back, using the
   before-images captured at apply time, and is itself a batch (`reverts_id`).
+- An import may retire, only what a person ticked. The review lists the active Medicamentos whose
+  código no row carries (`ImportService::missing()`), all unticked; `apply()` retires the ticked
+  ones, records them on the batch, and `revert()` restores them. `occ farmacia:import` ticks none.
 
 ## Consequences
 

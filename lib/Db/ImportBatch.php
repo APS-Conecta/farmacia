@@ -55,6 +55,8 @@ use OCP\AppFramework\Db\Entity;
  * @method void setUnchanged(int $unchanged)
  * @method ?int getRevertsId()
  * @method void setRevertsId(?int $revertsId)
+ * @method ?string getRetirements()
+ * @method void setRetirements(?string $retirements)
  */
 class ImportBatch extends Entity {
 	public const STATE_STAGED = 'staged';
@@ -76,6 +78,8 @@ class ImportBatch extends Entity {
 	protected $unsupported = 0;
 	protected $unchanged = 0;
 	protected $revertsId = null;
+	/** JSON list of the Medicamentos the apply retired; no row of the Planilla names them. */
+	protected $retirements = null;
 
 	public function __construct() {
 		$this->addType('startedAt', 'datetime');
@@ -87,6 +91,11 @@ class ImportBatch extends Entity {
 		$this->addType('unsupported', 'integer');
 		$this->addType('unchanged', 'integer');
 		$this->addType('revertsId', 'integer');
+	}
+
+	/** @return list<array<string, mixed>> the Medicamentos the apply retired, as the review listed them */
+	public function retired(): array {
+		return json_decode($this->getRetirements() ?? '[]', true) ?? [];
 	}
 
 	/**
@@ -113,6 +122,7 @@ class ImportBatch extends Entity {
 			'unchanged' => $this->getUnchanged(),
 			'revertsId' => $this->getRevertsId(),
 			'isRevert' => $this->getRevertsId() !== null,
+			'retirements' => $this->retired(),
 		];
 	}
 }

@@ -249,9 +249,9 @@ abstract class IntegrationTestCase extends TestCase {
 	}
 
 	/** An upgrade runs the step alone, on a table that lacks the column; a second run finds it and changes nothing. */
-	protected function upgradeColumn(string $column, string $step): void {
+	protected function upgradeColumn(string $column, string $step, string $on = 'farmacia_medication'): void {
 		$connection = Server::get(Connection::class);
-		$table = $connection->getPrefix() . 'farmacia_medication';
+		$table = $connection->getPrefix() . $on;
 		$connection->executeStatement("ALTER TABLE $table DROP COLUMN IF EXISTS $column");
 
 		$migrations = new MigrationService('farmacia', $connection);

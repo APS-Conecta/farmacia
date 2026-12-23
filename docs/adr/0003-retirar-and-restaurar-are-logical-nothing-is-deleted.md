@@ -33,6 +33,8 @@ naturally with it.
   local retirement. And the revert of an applied batch retires what that batch created, never
   deletes it, so the search offers everything back
   (the `ApplyService` docblock, `farmacia/lib/Service/ApplyService.php`).
+- An import may retire, only what a person ticked among the Medicamentos the planilla does not
+  bring (`ApplyService::apply()`, ADR-0001); `occ` never retires. «Deshacer» restores them.
 
 ## Consequences
 

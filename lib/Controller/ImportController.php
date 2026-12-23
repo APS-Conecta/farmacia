@@ -110,12 +110,12 @@ class ImportController extends Controller {
 	/**
 	 * Land the reviewed batch. The answer is the review document, re-served:
 	 * the batch applied, its rows now carrying the before-images the revert
-	 * will read.
+	 * will read. `retire` is the ticked Medicamentos the Planilla does not bring.
 	 */
 	#[NoAdminRequired]
 	public function apply(int $id): JSONResponse {
 		return $this->attempt(function () use ($id): array {
-			$res = $this->apply->apply($id);
+			$res = $this->apply->apply($id, $this->request->getParam('retire', []));
 			$this->audit->batch('APPLY_IMPORT_BATCH', $id);
 			return $res;
 		});

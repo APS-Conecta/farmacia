@@ -98,7 +98,7 @@
 					@upload="uploadPlanilla"
 					@openBatch="reopenBatch"
 					@correct="openRow"
-					@apply="closingPanel(() => applyBatch($event))"
+					@apply="(id, retire) => closingPanel(() => applyBatch(id, retire))"
 					@discard="closingPanel(() => discardBatch($event))"
 					@revert="revertBatch" />
 
@@ -1077,18 +1077,20 @@ export default {
 		/**
 		 * Land the reviewed batch. The page stays on the answered review, which
 		 * says what did not enter; the list changed, so it is read again, as
-		 * after an undo.
+		 * after an undo. A refused apply reads the review again: what it offers to
+		 * retire may have moved.
 		 *
 		 * @param id
+		 * @param retire the ticked Medicamentos, as `[{ id, codigo }]`
 		 */
-		async applyBatch(id) {
+		async applyBatch(id, retire) {
 			const opening = this.importOpening
 			this.importBusy = true
 			this.importError = ''
 
 			try {
 				const data = await this.runRequest({
-					request: () => axios.post(generateUrl(`/apps/farmacia/import/${id}/apply`)),
+					request: () => axios.post(generateUrl(`/apps/farmacia/import/${id}/apply`), { retire }),
 					label: 'could not apply the import batch',
 					onError: 'importError',
 					fallback: 'No se pudo aplicar. Revisa la conexión e inténtalo de nuevo.',
@@ -1100,6 +1102,16 @@ export default {
 						this.importDocument = data
 					}
 					await this.refreshAfterLote()
+				} else if (this.importOpening === opening) {
+					const review = await this.runRequest({
+						request: () => axios.get(generateUrl(`/apps/farmacia/import/${id}`)),
+						label: 'could not reopen the import batch',
+						// The apply's own sentence stays: a failed read says nothing over it.
+						isCurrent: () => false,
+					})
+					if (review !== null && this.importOpening === opening) {
+						this.importDocument = review
+					}
 				}
 			} finally {
 				if (this.importOpening === opening) {
