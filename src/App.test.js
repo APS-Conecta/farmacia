@@ -1750,6 +1750,7 @@ describe('the Medicamentos table (#194)', () => {
 	afterEach(() => {
 		STATE.medications = medications
 		window.innerWidth = width
+		vi.unstubAllGlobals()
 	})
 
 	const cells = (row) => wrapper.findAll('tbody tr')[row].findAll('td').map((cell) => cell.text())
@@ -1878,6 +1879,45 @@ describe('the Medicamentos table (#194)', () => {
 		await nextTick()
 
 		expect(wrapper.find('table').classes()).toContain('medication-list__table--cards')
+	})
+
+	it('shows cards, offering no view, while the list is too narrow for the table (#288)', async () => {
+		let resize
+		let observed
+		const disconnect = vi.fn()
+		vi.stubGlobal('ResizeObserver', class {
+			constructor(callback) {
+				resize = async (width) => {
+					callback([{ contentRect: { width } }])
+					await nextTick()
+				}
+			}
+
+			observe(element) {
+				observed = element
+			}
+
+			disconnect = disconnect
+		})
+		show(1024)
+		const cards = () => wrapper.find('table').classes().includes('medication-list__table--cards')
+		expect(observed.classList.contains('medication-list')).toBe(true)
+
+		await resize(440)
+		expect(cards()).toBe(true)
+		expect([button('Tabla'), button('Tarjetas')]).toEqual([undefined, undefined])
+
+		await resize(441)
+		expect(cards()).toBe(false)
+		expect(button('Tabla').attributes('aria-pressed')).toBe('true')
+
+		await click('Tarjetas')
+		await resize(440)
+		await resize(441)
+		expect(cards()).toBe(true)
+
+		show(1024)
+		expect(disconnect).toHaveBeenCalledOnce()
 	})
 
 	it('marks X apart from D and leaves the other categories unmarked', async () => {
