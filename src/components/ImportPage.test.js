@@ -3,6 +3,7 @@ import { enableAutoUnmount, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { nextTick, reactive } from 'vue'
 import ImportPage from './ImportPage.vue'
+import { findButtonIn } from '../test-support.js'
 
 enableAutoUnmount(afterEach)
 
@@ -42,12 +43,6 @@ function dialog(rows, props = {}) {
 		// The assertions that read the DOM go through the document below.
 		attachTo: document.body,
 	})
-}
-
-/** The button labelled `label`, or undefined. */
-function findButton(label) {
-	return [...document.querySelectorAll('button')]
-		.find((button) => button.textContent.trim() === label)
 }
 
 /** A planilla of `bytes` bytes; every pick shares one name, as a same-path re-pick does. */
@@ -104,7 +99,7 @@ describe('ImportPage picked file', () => {
 		const edited = planilla(3)
 		await choose(planilla(1))
 		await choose(edited, 'cancel')
-		findButton('Revisar').click()
+		findButtonIn('Revisar').click()
 
 		expect(wrapper.emitted('upload')[0][0]).toBe(edited)
 		expect(fileHint()).toBe('planilla.csv · 3 KB')
@@ -128,7 +123,7 @@ describe('ImportPage picked file', () => {
 		await wrapper.setProps({ review: null })
 
 		expect(fileHint()).toBeUndefined()
-		expect(findButton('Revisar').disabled).toBe(true)
+		expect(findButtonIn('Revisar').disabled).toBe(true)
 	})
 
 	it('keeps the pick through a refusal, and a new pick replaces it', async () => {
@@ -137,9 +132,9 @@ describe('ImportPage picked file', () => {
 		await choose(first)
 		await wrapper.setProps({ error: 'El archivo no tiene filas debajo del encabezado.' })
 		expect(fileHint()).toBe('planilla.csv · 1 KB')
-		findButton('Revisar').click()
+		findButtonIn('Revisar').click()
 		await choose(second)
-		findButton('Revisar').click()
+		findButtonIn('Revisar').click()
 
 		const [[sentFirst], [sentSecond]] = wrapper.emitted('upload')
 		expect(sentFirst).toBe(first)
@@ -202,7 +197,7 @@ function groups() {
 }
 
 async function openGroup(label) {
-	findButton(label).click()
+	findButtonIn(label).click()
 	await nextTick()
 }
 
@@ -269,7 +264,7 @@ describe('ImportPage groups', () => {
 		expect(bar).toContain('Nuevos: 1 · Cambian: 1')
 		expect(bar).toContain('3 con problemas: no entran.')
 		expect(bar).not.toContain('No hay nada que aplicar.')
-		expect(findButton('Aplicar').disabled).toBe(false)
+		expect(findButtonIn('Aplicar').disabled).toBe(false)
 	})
 
 	it('keeps the group when the same lote is handed over again (#107)', async () => {
@@ -318,7 +313,7 @@ describe('ImportPage groups', () => {
 
 		const bar = document.querySelector('.import-page__bar').textContent
 		expect(bar).toContain('No hay nada que aplicar.')
-		expect(findButton('Aplicar').disabled).toBe(true)
+		expect(findButtonIn('Aplicar').disabled).toBe(true)
 	})
 
 	it('says how many rows did not enter an applied lote', async () => {
@@ -345,7 +340,7 @@ describe('ImportPage groups', () => {
 		const bar = document.querySelector('.import-page__bar').textContent
 		expect(bar).toContain('Ningún cambio')
 		expect(bar).not.toContain('no entran')
-		expect(findButton('Aplicar').disabled).toBe(true)
+		expect(findButtonIn('Aplicar').disabled).toBe(true)
 	})
 
 	it('marks the step on screen, and offers nothing to apply on a lote no longer in review', async () => {
@@ -357,8 +352,8 @@ describe('ImportPage groups', () => {
 
 		expect(current()).toBe('2. Revisar')
 		expect(document.querySelector('[aria-pressed="true"]').textContent.trim()).toBe('Con problemas (0)')
-		expect(findButton('Aplicar')).toBeUndefined()
-		expect(findButton('Descartar')).toBeUndefined()
+		expect(findButtonIn('Aplicar')).toBeUndefined()
+		expect(findButtonIn('Descartar')).toBeUndefined()
 	})
 
 	it.each([
@@ -412,7 +407,7 @@ describe('ImportPage and what the Planilla no longer brings', () => {
 		expect(groups().slice(-2)).toEqual(['No vienen en la planilla (2)', 'Sin cambios (1)'])
 		expect([...document.querySelectorAll('.import-page__row')].map((li) => [...li.querySelectorAll('strong, .import-page__hint')].map((part) => part.textContent.trim()))).toEqual([['Ficticio siete', 'F-007'], ['Ficticio ocho', 'F-008']])
 		expect([...document.querySelectorAll('.import-page__row input')].map((box) => box.checked)).toEqual([false, false])
-		expect(findButton('Aplicar').disabled).toBe(true)
+		expect(findButtonIn('Aplicar').disabled).toBe(true)
 	})
 
 	it('applies a Lote with nothing to create or change and one ticked', async () => {
@@ -421,7 +416,7 @@ describe('ImportPage and what the Planilla no longer brings', () => {
 		await tick('Ficticio ocho')
 
 		expect(document.querySelector('.import-page__bar strong').textContent).toBe('Se retiran: 1')
-		findButton('Aplicar').click()
+		findButtonIn('Aplicar').click()
 		expect(wrapper.emitted('apply')).toEqual([[11, [{ id: 8, codigo: 'F-008' }], [7, 8], []]])
 	})
 
@@ -434,7 +429,7 @@ describe('ImportPage and what the Planilla no longer brings', () => {
 		await wrapper.setProps({ review: withMissing([absent(8, 'F-008B', 'Ficticio ocho')]) })
 
 		expect(document.querySelector('.import-page__row input').checked).toBe(false)
-		expect(findButton('Aplicar').disabled).toBe(true)
+		expect(findButtonIn('Aplicar').disabled).toBe(true)
 	})
 
 	it('says which ones an applied Lote retired, with nothing to tick', async () => {
@@ -459,12 +454,12 @@ describe('ImportPage and the retired Medicamentos the Planilla brings back', () 
 		await openGroup('Están retirados (2)')
 
 		expect([...document.querySelectorAll('.import-page__row input')].map((box) => box.checked)).toEqual([false, false])
-		expect(findButton('Aplicar').disabled).toBe(true)
+		expect(findButtonIn('Aplicar').disabled).toBe(true)
 
 		await tick('línea 5')
 
 		expect(document.querySelector('.import-page__bar strong').textContent).toBe('Se restauran: 1')
-		findButton('Aplicar').click()
+		findButtonIn('Aplicar').click()
 		expect(wrapper.emitted('apply')).toEqual([[12, [], [], [{ id: 5, codigo: 'F-005' }]]])
 	})
 
