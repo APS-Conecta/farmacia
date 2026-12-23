@@ -98,7 +98,7 @@
 					@upload="uploadPlanilla"
 					@openBatch="reopenBatch"
 					@correct="openRow"
-					@apply="(id, retire) => closingPanel(() => applyBatch(id, retire))"
+					@apply="(id, retire, shown) => closingPanel(() => applyBatch(id, retire, shown))"
 					@discard="closingPanel(() => discardBatch($event))"
 					@revert="revertBatch" />
 
@@ -1082,15 +1082,16 @@ export default {
 		 *
 		 * @param id
 		 * @param retire the ticked Medicamentos, as `[{ id, codigo }]`
+		 * @param shown the ids of all the review listed as missing
 		 */
-		async applyBatch(id, retire) {
+		async applyBatch(id, retire, shown) {
 			const opening = this.importOpening
 			this.importBusy = true
 			this.importError = ''
 
 			try {
 				const data = await this.runRequest({
-					request: () => axios.post(generateUrl(`/apps/farmacia/import/${id}/apply`), { retire }),
+					request: () => axios.post(generateUrl(`/apps/farmacia/import/${id}/apply`), { retire, shown }),
 					label: 'could not apply the import batch',
 					onError: 'importError',
 					fallback: 'No se pudo aplicar. Revisa la conexión e inténtalo de nuevo.',

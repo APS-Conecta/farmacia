@@ -377,20 +377,15 @@ final class ApplyRevertTest extends IntegrationTestCase {
 		$before = array_map($state, [$changed, $gone]);
 
 		$doc = $this->stage("Código;Producto;Categoría\nMR-10;Nombre cambiado;Otros\nMR-14;Producto nuevo;Otros\n", 'mr.csv');
-		$appeared = $this->medication('MR-15');
-		$applied = $this->apply->apply((int)$doc['batch']['id'], [$this->ticked($gone, 'MR-11'), $this->ticked($touched, 'MR-12'), $this->ticked($gone, 'MR-11')]);
+		$applied = $this->apply->apply((int)$doc['batch']['id'], [$this->ticked($gone, 'MR-11'), $this->ticked($touched, 'MR-12'), $this->ticked($gone, 'MR-11')], $this->missingIds($doc));
 		$this->registerByCodigo('MR-14');
 
-		self::assertSame([false, true, true, false, false], array_map(static fn (int $id): bool => $mapper->find($id)->getRetired(), [$changed, $gone, $touched, $unticked, $appeared]));
+		self::assertSame([false, true, true, false], array_map(static fn (int $id): bool => $mapper->find($id)->getRetired(), [$changed, $gone, $touched, $unticked]));
 		self::assertSame(['MR-11', 'MR-12'], array_column($applied['batch']['retirements'], 'codigo'));
 		self::assertSame([], $applied['missing'], 'an applied Lote offers nothing to tick');
 
 		// Touched after the Lote: its stamp moves past the apply's.
-		$qb = $this->db()->getQueryBuilder();
-		$qb->update('farmacia_medication')
-			->set('updated_at', $qb->createNamedParameter(new \DateTime('+1 minute'), \OCP\DB\QueryBuilder\IQueryBuilder::PARAM_DATE))
-			->where($qb->expr()->eq('id', $qb->createNamedParameter($touched, \OCP\DB\QueryBuilder\IQueryBuilder::PARAM_INT)))
-			->executeStatement();
+		$this->stampUpdatedAt($touched, new \DateTime('+1 minute'));
 
 		$revert = $this->apply->revert((int)$doc['batch']['id'], 'test');
 		$this->createdBatches[] = (int)$revert['id'];
@@ -401,12 +396,39 @@ final class ApplyRevertTest extends IntegrationTestCase {
 		self::assertTrue($mapper->findByCodigo('MR-14')->getRetired());
 	}
 
+	public function testAnUndoCountsARetirementItCannotRestoreAndUndoesTheRest(): void {
+		$changed = $this->medication('MR-70', ['producto' => 'Nombre original']);
+		$gone = $this->medication('MR-71');
+		$doc = $this->stage("Código;Producto;Categoría\nMR-70;Nombre cambiado;Otros\n", 'mr.csv');
+		$this->apply->apply((int)$doc['batch']['id'], [$this->ticked($gone, 'MR-71')], $this->missingIds($doc));
+
+		// Restored by hand, stamped as the apply itself: the touched-since guard lets it through.
+		$this->medications->restore($gone);
+		$this->stampUpdatedAt($gone, Server::get(ImportBatchMapper::class)->find((int)$doc['batch']['id'])->getAppliedAt());
+
+		$revert = $this->apply->revert((int)$doc['batch']['id'], 'test');
+		$this->createdBatches[] = (int)$revert['id'];
+
+		self::assertSame([1, 1], [$revert['updated'], $revert['skipped']]);
+		$mapper = Server::get(MedicationMapper::class);
+		self::assertSame('Nombre original', $mapper->find($changed)->getProducto());
+		self::assertFalse($mapper->find($gone)->getRetired());
+	}
+
+	private function stampUpdatedAt(int $id, \DateTime $at): void {
+		$qb = $this->db()->getQueryBuilder();
+		$qb->update('farmacia_medication')
+			->set('updated_at', $qb->createNamedParameter($at, \OCP\DB\QueryBuilder\IQueryBuilder::PARAM_DATE))
+			->where($qb->expr()->eq('id', $qb->createNamedParameter($id, \OCP\DB\QueryBuilder\IQueryBuilder::PARAM_INT)))
+			->executeStatement();
+	}
+
 	public function testALoteWithNoRowToCreateOrChangeAppliesItsTickedRetirement(): void {
 		$kept = $this->medication('MR-20');
 		$gone = $this->medication('MR-21');
 		$doc = $this->stage("Código;Producto;Categoría\nMR-20;Producto de prueba;Otros\n", 'mr.csv');
 
-		$applied = $this->apply->apply((int)$doc['batch']['id'], [$this->ticked($gone, 'MR-21')]);
+		$applied = $this->apply->apply((int)$doc['batch']['id'], [$this->ticked($gone, 'MR-21')], $this->missingIds($doc));
 
 		self::assertSame('applied', $applied['batch']['state']);
 		self::assertTrue(Server::get(MedicationMapper::class)->find($gone)->getRetired());
@@ -431,16 +453,26 @@ final class ApplyRevertTest extends IntegrationTestCase {
 		$this->medications->retire($retired);
 		$this->medications->update($renamed, ['codigo' => 'MR-41B']);
 		$this->correct($doc['rows'][1], ['codigo' => 'MR-42']);
+		$this->medication('MR-45', ['producto' => 'Apareció después']);
 		$mapper = Server::get(MedicationMapper::class);
 
 		try {
 			$this->apply->apply((int)$doc['batch']['id'], [
 				$this->ticked($still, 'MR-43'), $this->ticked($retired, 'MR-40'), $this->ticked($renamed, 'MR-41'), $this->ticked($brought, 'MR-42'),
-			]);
+			], $this->missingIds($doc));
 			self::fail('the lists moved under the review');
 		} catch (InvalidImportException $e) {
 			self::assertSame('No se aplicó nada, porque la lista cambió desde la revisión: «Retirado después» ya está retirado; '
-				. '«Recodificado» cambió de código, de MR-41 a MR-41B; «Ahora viene» ahora viene en la planilla. '
+				. '«Recodificado» cambió de código, de MR-41 a MR-41B; «Ahora viene» ahora viene en la planilla; «Apareció después» ahora no viene en la planilla. '
+				. 'Revisa los marcados y vuelve a aplicar.', $e->getMessage());
+		}
+
+		// The only thing that moved now is the one that appeared.
+		try {
+			$this->apply->apply((int)$doc['batch']['id'], [$this->ticked($still, 'MR-43')], $this->missingIds($doc));
+			self::fail('one appeared under the review');
+		} catch (InvalidImportException $e) {
+			self::assertSame('No se aplicó nada, porque la lista cambió desde la revisión: «Apareció después» ahora no viene en la planilla. '
 				. 'Revisa los marcados y vuelve a aplicar.', $e->getMessage());
 		}
 
@@ -457,6 +489,15 @@ final class ApplyRevertTest extends IntegrationTestCase {
 			try {
 				$this->apply->apply((int)$doc['batch']['id'], $retire);
 				self::fail('no list of Medicamentos: ' . json_encode($retire));
+			} catch (InvalidImportException $e) {
+				self::assertSame('La lista de medicamentos por retirar no es válida.', $e->getMessage());
+			}
+		}
+		$tick = [$this->ticked($this->medication('MR-51'), 'MR-51')];
+		foreach (['1', ['1'], ['a' => 1]] as $shown) {
+			try {
+				$this->apply->apply((int)$doc['batch']['id'], $tick, $shown);
+				self::fail('no list of ids: ' . json_encode($shown));
 			} catch (InvalidImportException $e) {
 				self::assertSame('La lista de medicamentos por retirar no es válida.', $e->getMessage());
 			}

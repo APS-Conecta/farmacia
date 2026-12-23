@@ -3191,7 +3191,7 @@ describe('a row of the review is corrected with the same form (#214)', () => {
 		await click('Descartar cambios')
 		await flushPromises()
 
-		expect(axios.post).toHaveBeenCalledWith('/apps/farmacia/import/21/apply', { retire: [] })
+		expect(axios.post).toHaveBeenCalledWith('/apps/farmacia/import/21/apply', { retire: [], shown: [] })
 		expect(sidebarName()).toBeNull()
 	})
 
@@ -3209,7 +3209,7 @@ describe('a row of the review is corrected with the same form (#214)', () => {
 		await click('Aplicar')
 		await flushPromises()
 
-		expect(axios.post).toHaveBeenCalledWith('/apps/farmacia/import/21/apply', { retire: [{ id: 7, codigo: 'F-007' }] })
+		expect(axios.post).toHaveBeenCalledWith('/apps/farmacia/import/21/apply', { retire: [{ id: 7, codigo: 'F-007' }], shown: [7] })
 		expect(wrapper.text()).toContain(moved)
 		expect(wrapper.text()).toContain('No vienen en la planilla (0)')
 	})

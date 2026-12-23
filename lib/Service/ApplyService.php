@@ -87,11 +87,12 @@ class ApplyService {
 	 * unsupported, so the counters and the revert take it for what it was.
 	 *
 	 * @param mixed $retire the ticked Medicamentos, as `[{id, codigo}]` with the código the review showed
+	 * @param mixed $shown the ids of every Medicamento the review listed as missing
 	 * @return array{batch: array<string, mixed>, rows: list<array<string, mixed>>} the review document, re-served: the batch applied, its rows with their before-images
 	 * @throws DoesNotExistException when there is no such batch
 	 * @throws InvalidImportException when the batch is not staged, there is nothing to apply, or the world moved under a row or a ticked Medicamento
 	 */
-	public function apply(int $batchId, mixed $retire = []): array {
+	public function apply(int $batchId, mixed $retire = [], mixed $shown = []): array {
 		$batch = $this->batches->find($batchId);
 
 		if ($batch->getState() !== ImportBatch::STATE_STAGED) {
@@ -105,13 +106,16 @@ class ApplyService {
 			static fn (ImportRow $row): bool => in_array($row->outcome(), [ImportRow::DISPOSITION_CREATE, ImportRow::DISPOSITION_UPDATE], true),
 		);
 		$ticked = $this->ticked($retire);
+		if (!is_array($shown) || !array_is_list($shown) || array_filter($shown, 'is_int') !== $shown) {
+			throw new InvalidImportException(self::BAD_RETIREMENTS);
+		}
 		if ($landing === [] && $ticked === []) {
 			throw new InvalidImportException('No hay nada que aplicar: ninguna fila crea ni cambia un medicamento.');
 		}
 
-		return $this->batches->transactionally(function () use ($batch, $rows, $batchId, $ticked): array {
+		return $this->batches->transactionally(function () use ($batch, $rows, $batchId, $ticked, $shown): array {
 			// Read before the rows are written, against the lists as they are.
-			$retiring = $this->retiring($rows, $ticked);
+			$retiring = $this->retiring($rows, $ticked, $shown);
 			$counts = array_fill_keys(ImportRow::DISPOSITIONS, 0);
 
 			foreach ($rows as $row) {
@@ -246,7 +250,13 @@ class ApplyService {
 			}
 
 			foreach ($original->retired() as $retired) {
-				$this->restoreRetired($original, $retired['id']) ? $updated++ : $skipped++;
+				try {
+					$restored = $this->restoreRetired($original, $retired['id']);
+				} catch (DoesNotExistException|InvalidMedicationException) {
+					$restored = false;
+				}
+
+				$restored ? $updated++ : $skipped++;
 			}
 
 			$revert->setUpdated($updated);
@@ -335,14 +345,15 @@ class ApplyService {
 
 	/**
 	 * The ticked Medicamentos, still as the person saw them: each active, under the same código,
-	 * and missing from the Planilla.
+	 * and missing from the Planilla; and none listed as missing that the review did not show.
 	 *
 	 * @param ImportRow[] $rows
 	 * @param array<int, string> $ticked
+	 * @param list<int> $shown
 	 * @return list<array<string, mixed>> ImportService::missing()'s entries for them
 	 * @throws InvalidImportException saying which moved
 	 */
-	private function retiring(array $rows, array $ticked): array {
+	private function retiring(array $rows, array $ticked, array $shown): array {
 		if ($ticked === []) {
 			return [];
 		}
@@ -366,6 +377,10 @@ class ApplyService {
 			} else {
 				$retiring[] = $missing[$id];
 			}
+		}
+
+		foreach (array_diff_key($missing, array_flip($shown)) as $appeared) {
+			$moved[] = sprintf('«%s» ahora no viene en la planilla', $appeared['producto']);
 		}
 
 		if ($moved !== []) {

@@ -408,7 +408,7 @@ describe('ImportPage and what the Planilla no longer brings', () => {
 
 		expect(document.querySelector('.import-page__bar strong').textContent).toBe('Se retiran: 1')
 		findButton('Aplicar').click()
-		expect(wrapper.emitted('apply')).toEqual([[11, [{ id: 8, codigo: 'F-008' }]]])
+		expect(wrapper.emitted('apply')).toEqual([[11, [{ id: 8, codigo: 'F-008' }], [7, 8]]])
 	})
 
 	it('unticks one whose código changed or that left the list', async () => {

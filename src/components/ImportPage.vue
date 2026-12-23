@@ -225,7 +225,7 @@
 				<NcButton variant="tertiary" :disabled="busy" @click="$emit('discard', review.batch.id)">
 					Descartar
 				</NcButton>
-				<NcButton variant="primary" :disabled="busy || !appliable" @click="$emit('apply', review.batch.id, retiring)">
+				<NcButton variant="primary" :disabled="busy || !appliable" @click="$emit('apply', review.batch.id, retiring, (review.missing ?? []).map((m) => m.id))">
 					Aplicar
 				</NcButton>
 			</div>
