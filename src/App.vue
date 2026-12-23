@@ -1122,6 +1122,7 @@ export default {
 		 * @param id
 		 */
 		async discardBatch(id) {
+			const opening = this.importOpening
 			this.importBusy = true
 			this.importError = ''
 
@@ -1131,14 +1132,19 @@ export default {
 					label: 'could not discard the import batch',
 					onError: 'importError',
 					fallback: 'No se pudo descartar. Revisa la conexión e inténtalo de nuevo.',
+					isCurrent: () => this.importOpening === opening,
 				})
 
 				if (data !== null) {
-					this.importDocument = null
+					if (this.importOpening === opening) {
+						this.importDocument = null
+					}
 					await this.loadBatches()
 				}
 			} finally {
-				this.importBusy = false
+				if (this.importOpening === opening) {
+					this.importBusy = false
+				}
 			}
 		},
 
@@ -1153,6 +1159,7 @@ export default {
 		 * @param id
 		 */
 		async revertBatch(id) {
+			const opening = this.importOpening
 			this.importBusy = true
 			this.importError = ''
 
@@ -1162,6 +1169,7 @@ export default {
 					label: 'could not revert the import batch',
 					onError: 'importError',
 					fallback: 'No se pudo deshacer. Revisa la conexión e inténtalo de nuevo.',
+					isCurrent: () => this.importOpening === opening,
 				})
 
 				if (data !== null) {
@@ -1173,7 +1181,9 @@ export default {
 					}
 				}
 			} finally {
-				this.importBusy = false
+				if (this.importOpening === opening) {
+					this.importBusy = false
+				}
 			}
 		},
 

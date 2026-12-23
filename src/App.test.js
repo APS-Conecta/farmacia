@@ -543,6 +543,7 @@ describe('App lote undo (#43)', () => {
 		expect(wrapper.text()).toContain('37 deshechos')
 		expect(wrapper.text()).toContain('3 sin deshacer')
 		expect(dialogButton('Deshacer')).toBeUndefined()
+		expect(wrapper.findComponent(ImportPage).props('busy')).toBe(false)
 
 		await clickInDialog(BACK)
 
@@ -865,6 +866,73 @@ describe('a late Revisar answer lands only in the page that asked (#72)', () => 
 		vi.unstubAllGlobals()
 	})
 
+	it('a discard answered after a reopen leaves the second review open and busy until its own flight answers', async () => {
+		vi.stubGlobal('location', { reload: vi.fn() })
+		await openImport()
+		await (await heldUpload()).resolve(APPLIABLE)
+		const discard = hold('post')
+		await clickInDialog('Descartar')
+		await reopenImport([APPLIED, STAGED])
+		await (await heldReopen(7)).resolve(APPLIABLE)
+		const apply = hold('post')
+		await clickInDialog('Aplicar')
+
+		// The discard re-reads the list of runs.
+		axios.get.mockResolvedValueOnce({ data: [APPLIED] })
+		await discard.resolve({})
+
+		expect(importPage().props('review')).toEqual(APPLIABLE)
+		expect(importPage().props('busy')).toBe(true)
+
+		axios.get.mockResolvedValueOnce({ data: [APPLIED] })
+		await apply.resolve({ batch: { ...STAGED, state: 'applied' }, rows: [] })
+
+		expect(importPage().props('busy')).toBe(false)
+		vi.unstubAllGlobals()
+	})
+
+	it('an undo answered after a reopen leaves the new page busy until its own flight answers, and reloads on Volver', async () => {
+		vi.stubGlobal('location', { reload: vi.fn() })
+		await openImport()
+		const undo = hold('post')
+		await clickInDialog('Deshacer')
+		await reopenImport([APPLIED, STAGED])
+		await (await heldReopen(7)).resolve(APPLIABLE)
+		// A discard owes no reload, so the one asserted below is the undo's.
+		const discard = hold('post')
+		await clickInDialog('Descartar')
+
+		axios.get.mockResolvedValueOnce({ data: [REVERT, APPLIED] })
+		await undo.resolve(REVERT)
+
+		expect(importPage().props('busy')).toBe(true)
+
+		axios.get.mockResolvedValueOnce({ data: [REVERT, APPLIED] })
+		await discard.resolve({})
+
+		expect(importPage().props('busy')).toBe(false)
+		expect(window.location.reload).not.toHaveBeenCalled()
+
+		await clickInDialog(BACK)
+
+		expect(window.location.reload).toHaveBeenCalledTimes(1)
+		vi.unstubAllGlobals()
+	})
+
+	it.each(['Descartar', 'Deshacer'])('a refused «%s» answered after a reopen leaves the new picker with no error', async (action) => {
+		await openImport()
+		if (action === 'Descartar') {
+			await (await heldUpload()).resolve(APPLIABLE)
+		}
+		const request = hold('post')
+		await clickInDialog(action)
+		await reopenImport([APPLIED, STAGED])
+
+		await request.reject(UPLOAD_REFUSAL)
+
+		expect(importPage().props('error')).toBe('')
+	})
+
 	it('an upload answered while its page is open lands its review and lists its lote', async () => {
 		await openImport()
 		const request = await heldUpload()
@@ -876,6 +944,24 @@ describe('a late Revisar answer lands only in the page that asked (#72)', () => 
 		// The upload's own lote joins the top of the list of runs.
 		expect(importPage().props('batches')).toEqual([STAGED, APPLIED])
 		// Its own answer still releases the busy its flight set.
+		expect(importPage().props('busy')).toBe(false)
+	})
+
+	it('a discard answered while its page is open shows its refusal, then closes its review', async () => {
+		await openImport()
+		await (await heldUpload()).resolve(APPLIABLE)
+		const refused = hold('post')
+		await clickInDialog('Descartar')
+		await refused.reject(UPLOAD_REFUSAL)
+
+		expect(importPage().props('error')).toBe(UPLOAD_SENTENCE)
+		expect(importPage().props('busy')).toBe(false)
+
+		axios.post.mockResolvedValueOnce({ data: {} })
+		axios.get.mockResolvedValueOnce({ data: [APPLIED] })
+		await clickInDialog('Descartar')
+
+		expect(importPage().props('review')).toBe(null)
 		expect(importPage().props('busy')).toBe(false)
 	})
 
