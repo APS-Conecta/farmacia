@@ -6,8 +6,11 @@ declare(strict_types=1);
 
 namespace OCA\Farmacia\Tests\Unit\Service;
 
+use APS\Common\Csv;
+use APS\Common\XlsxWriter;
 use OCA\Farmacia\Exception\InvalidImportException;
 use OCA\Farmacia\Service\CsvReader;
+use OCA\Farmacia\Service\MedicationService;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -216,5 +219,127 @@ final class CsvReaderTest extends TestCase {
 		$this->expectException(InvalidImportException::class);
 
 		$this->reader->read('');
+	}
+
+	public function testAWorkbookReadsAsTheSamePlanillaAsItsCsvLineNumbersIncluded(): void {
+		$csv = "Código;Producto;Mg;Observaciones\n007;Uno;1:1.000;nota\n;;;\n008;Dos;;\n";
+
+		$rows = $this->reader->read(self::workbook(Csv::rows($csv)), 'Planilla.XLSX');
+
+		self::assertSame($this->reader->read($csv), $rows);
+		self::assertSame('0.5', $this->reader->read("Código;Mg\nF-1;0.5\n")[0]['cells']['mg'], 'a CSV cell stays as typed');
+		self::assertSame([2, 4], array_column($rows, 'line'));
+		self::assertSame('007', $rows[0]['cells']['codigo'], 'a código typed as text keeps its zeros');
+		self::assertSame(['', ''], [$rows[1]['cells']['mg'], $rows[1]['cells']['observaciones']], 'the blank cells a workbook does not store clear, as «;;» does');
+	}
+
+	public function testRowsThatLeaveBlankAFarHeadingDoNotPadTheSheet(): void {
+		$head = '';
+		foreach (['A1' => 'Código', 'B1' => 'Observaciones', 'XFD1' => 'x'] as $reference => $heading) {
+			$head .= "<c r=\"$reference\" t=\"inlineStr\"><is><t>$heading</t></is></c>";
+		}
+		$sheet = "<row r=\"1\">$head</row>";
+		for ($row = 2; $row <= 501; $row++) {
+			$sheet .= "<row r=\"$row\"><c r=\"A$row\"><v>$row</v></c></row>";
+		}
+		$file = self::sheetOf($sheet);
+		memory_reset_peak_usage();
+		$before = memory_get_usage();
+
+		$rows = $this->reader->read($file, 'planilla.xlsx');
+
+		self::assertLessThan(32 * 1024 * 1024, memory_get_peak_usage() - $before);
+		self::assertCount(500, $rows);
+		self::assertSame('', $rows[499]['cells']['observaciones']);
+	}
+
+	/** @return iterable<string, array{string, string}> the cell's XML and what a person reads */
+	public static function storedCells(): iterable {
+		yield 'whole number' => ['<v>500</v>', '500'];
+		yield 'decimal' => ['<v>0.5</v>', '0,5'];
+		yield 'decimal under one thousandth' => ['<v>0.125</v>', '0,125'];
+		yield 'the 17 digits Excel stores' => ['<v>2.2000000000000002</v>', '2,2'];
+		yield 'text with thousands' => ['<is><t>1.000</t></is>', '1.000'];
+		yield 'text with two thousands' => ['<is><t>1.000.000</t></is>', '1.000.000'];
+		yield 'text ratio' => ['<is><t>1:1.000</t></is>', '1:1.000'];
+		yield 'text with three decimals' => ['<is><t>1.125</t></is>', '1.125'];
+		yield 'exponent form' => ['<v>2.5000000000000001E-2</v>', '0,025'];
+		yield 'exponent form of 17 digits' => ['<v>7.4999999999999997E-2</v>', '0,075'];
+		yield 'short exponent form' => ['<v>1E-3</v>', '0,001'];
+		yield 'small enough that PHP prints an exponent' => ['<v>1.0000000000000001E-5</v>', '0,00001'];
+	}
+
+	/** @dataProvider storedCells */
+	public function testAMgCellReadsAsAPersonSeesIt(string $stored, string $shown): void {
+		$type = str_starts_with($stored, '<is>') ? ' t="inlineStr"' : '';
+
+		$rows = $this->reader->read(self::sheetOf('<row r="1"><c r="A1" t="inlineStr"><is><t>Código</t></is></c><c r="B1" t="inlineStr"><is><t>Mg</t></is></c></row>'
+			. "<row r=\"2\"><c r=\"A2\"><v>12</v></c><c r=\"B2\"$type>$stored</c></row>"), 'planilla.xlsx');
+
+		self::assertSame(['codigo' => '12', 'mg' => $shown], $rows[0]['cells']);
+	}
+
+	public function testASiNoCellStoredAsABooleanReadsAsItsFlag(): void {
+		$rows = $this->reader->read(self::sheetOf('<row r="1"><c r="A1" t="inlineStr"><is><t>Código</t></is></c><c r="B1" t="inlineStr"><is><t>Trazador</t></is></c></row>'
+			. '<row r="2"><c r="A2"><v>12</v></c><c r="B2" t="b"><v>1</v></c></row>'), 'planilla.xlsx');
+
+		self::assertTrue(MedicationService::flag($rows[0]['cells']['trazador']));
+	}
+
+	/** @return iterable<string, array{string, string}> */
+	public static function refusedWorkbooks(): iterable {
+		$notOne = 'El archivo no es una planilla Excel (.xlsx).';
+		yield 'a CSV renamed' => ["Código;Producto\nF-001;Paracetamol\n", $notOne];
+		yield 'cut short' => [substr(self::workbook([['Código']]), 0, 200), $notOne];
+		yield 'a zip that is no workbook' => [self::zip(['hola.txt' => 'hola']), $notOne];
+		yield 'inflating past 20 MB' => [self::zip(['xl/a.xml' => str_repeat(' ', 20 * 1024 * 1024 + 1)]), 'La planilla es demasiado grande para leerla (más de 20 MB descomprimida).'];
+	}
+
+	/** @dataProvider refusedWorkbooks */
+	public function testAFileThatCannotBeReadAsAWorkbookIsRefusedWithASentence(string $contents, string $sentence): void {
+		$this->expectException(InvalidImportException::class);
+		$this->expectExceptionMessage($sentence);
+
+		$this->reader->read($contents, 'planilla.xlsx');
+	}
+
+	/** @param list<list<?string>> $rows */
+	private static function workbook(array $rows): string {
+		$path = (string)tempnam(sys_get_temp_dir(), 'farmacia');
+		XlsxWriter::write($path, $rows);
+
+		return self::contentsOf($path);
+	}
+
+	/** A workbook whose sheet is given as XML, for the cell types XlsxWriter does not write. */
+	private static function sheetOf(string $rows): string {
+		$path = (string)tempnam(sys_get_temp_dir(), 'farmacia');
+		XlsxWriter::write($path, []);
+		$zip = new \ZipArchive();
+		$zip->open($path);
+		$zip->addFromString('xl/worksheets/sheet1.xml', '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>' . $rows . '</sheetData></worksheet>');
+		$zip->close();
+
+		return self::contentsOf($path);
+	}
+
+	/** @param array<string, string> $parts */
+	private static function zip(array $parts): string {
+		$path = (string)tempnam(sys_get_temp_dir(), 'farmacia');
+		$zip = new \ZipArchive();
+		$zip->open($path, \ZipArchive::OVERWRITE);
+		foreach ($parts as $name => $part) {
+			$zip->addFromString($name, $part);
+		}
+		$zip->close();
+
+		return self::contentsOf($path);
+	}
+
+	private static function contentsOf(string $path): string {
+		$contents = (string)file_get_contents($path);
+		unlink($path);
+
+		return $contents;
 	}
 }

@@ -9,6 +9,8 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- The import reads an Excel workbook (.xlsx, its first sheet) as well as a CSV, in the page and in `occ`, with the
+  same columns and rules (#220).
 - «Imprimir», for every account, previews the real sheets, says how many come out and prints what is filtered as
   «Tabla completa», by category, on Carta or Oficio (#223).
 - The preview also offers «Tarjetas» (the essentials in two columns) and «Fichas completas» (every filled-in

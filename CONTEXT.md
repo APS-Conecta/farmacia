@@ -51,8 +51,8 @@ No level is «sin dato», not the same as compatible. The app ships no breastfee
 **Ficha**: the read-only view of one Medicamento in the right-hand panel, safety first. An editor's
 «Editar» turns it into the form.
 
-**Planilla**: the CSV that goes into and out of the app. The database is the source of truth;
-the CSV is a projection.
+**Planilla**: the spreadsheet that goes into the app (Excel or CSV) and out of it (CSV). The database
+is the source of truth; the Planilla is a projection.
 
 **Lote**: a reviewable and revertible import run, with its author and time.
 

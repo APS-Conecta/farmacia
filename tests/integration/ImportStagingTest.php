@@ -6,6 +6,8 @@ declare(strict_types=1);
 
 namespace OCA\Farmacia\Tests\Integration;
 
+use APS\Common\Csv;
+use APS\Common\XlsxWriter;
 use OCA\Farmacia\Db\Channel;
 use OCA\Farmacia\Db\ChannelMapper;
 use OCA\Farmacia\Db\MedicationMapper;
@@ -65,6 +67,28 @@ final class ImportStagingTest extends IntegrationTestCase {
 		self::assertNull($first['beforeValues'], 'before-images are captured at apply time, never at stage');
 
 		self::assertSame($before, count(Server::get(MedicationService::class)->listAll()), 'staging is the whole point: no medication row was written');
+	}
+
+	public function testTheSamePlanillaAsAWorkbookStagesTheSameRowsFromOccToo(): void {
+		$csv = $this->fixtureContents() . "\nF-006;Sexto;;;;Otros;;;;;;;;;;;;\n";
+		$path = sys_get_temp_dir() . '/farmacia-' . bin2hex(random_bytes(6)) . '.xlsx';
+		XlsxWriter::write($path, Csv::rows($csv));
+		$staged = fn (array $doc): array => array_map(
+			static fn (array $row): array => array_diff_key($row, ['id' => 0, 'batchId' => 0]),
+			$doc['rows'],
+		);
+
+		try {
+			$fromCsv = $this->stage($csv);
+			$command = $this->occImport($path, ['--actor' => 'test']);
+		} finally {
+			unlink($path);
+		}
+
+		self::assertSame(0, $command->getStatusCode(), $command->getDisplay());
+		$xlsx = Server::get(ImportService::class)->review((int)end($this->createdBatches));
+		self::assertSame(basename($path), $xlsx['batch']['originalFilename']);
+		self::assertSame($staged($fromCsv), $staged($xlsx));
 	}
 
 	public function testACorrectionMovesAResolvedRowToStaged(): void {

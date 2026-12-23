@@ -44,9 +44,9 @@
 				still choose a different file.
 			-->
 			<p class="import-page__hint">
-				Un CSV con encabezado. Cada fila se revisa por separado y nada se
-				escribe hasta que el lote se aplique: una fila con problemas no cuesta
-				las demás.
+				Un Excel (.xlsx, se lee la primera hoja) o un CSV, con encabezado.
+				Cada fila se revisa por separado y nada se escribe hasta que el lote se
+				aplique: una fila con problemas no cuesta las demás.
 			</p>
 			<p class="import-page__hint">
 				Las columnas que se leen son: Código, Producto, Fármaco (DCI), Mg, Unidad,
@@ -61,7 +61,7 @@
 				<!-- pick() also runs on cancel: Chromium reports a re-pick of the same path as cancel. -->
 				<input
 					type="file"
-					accept=".csv,text/csv"
+					accept=".xlsx,.csv,text/csv"
 					:disabled="busy"
 					@change="pick"
 					@cancel="pick">

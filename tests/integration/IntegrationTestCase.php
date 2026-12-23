@@ -236,12 +236,21 @@ abstract class IntegrationTestCase extends TestCase {
 	protected function occImportApply(string $planilla, array $options = []): CommandTester {
 		$path = (string)tempnam(sys_get_temp_dir(), 'farmacia');
 		file_put_contents($path, $planilla);
-		$command = new CommandTester(Server::get(Import::class));
 		try {
-			$command->execute(['archivo' => $path, '--apply' => true] + $options);
+			return $this->occImport($path, ['--apply' => true] + $options);
 		} finally {
 			unlink($path);
 		}
+	}
+
+	/**
+	 * `occ farmacia:import` over a file, its Lote registered for cleanup.
+	 *
+	 * @param array<string, string|bool> $options
+	 */
+	protected function occImport(string $path, array $options = []): CommandTester {
+		$command = new CommandTester(Server::get(Import::class));
+		$command->execute(['archivo' => $path] + $options);
 		preg_match('/Lote #(\d+)/', $command->getDisplay(), $lote);
 		$this->createdBatches[] = (int)($lote[1] ?? 0);
 

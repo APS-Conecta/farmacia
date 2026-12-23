@@ -75,6 +75,12 @@ function fileHint() {
 }
 
 describe('ImportPage picking step', () => {
+	it('offers Excel beside CSV', () => {
+		dialog(null)
+		expect(document.querySelector('input[type="file"]').accept).toContain('.xlsx')
+		expect(document.body.textContent).toContain('Un Excel (.xlsx, se lee la primera hoja) o un CSV')
+	})
+
 	it('shows no stray comment marker as text', () => {
 		expect(dialog(null).text()).not.toContain('-->')
 	})
