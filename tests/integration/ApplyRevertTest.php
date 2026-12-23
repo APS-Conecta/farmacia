@@ -8,6 +8,8 @@ namespace OCA\Farmacia\Tests\Integration;
 
 use OCA\Farmacia\Db\ImportBatch;
 use OCA\Farmacia\Db\ImportBatchMapper;
+use OCA\Farmacia\Db\ImportRow;
+use OCA\Farmacia\Db\ImportRowMapper;
 use OCA\Farmacia\Db\Medication;
 use OCA\Farmacia\Db\MedicationMapper;
 use OCA\Farmacia\Exception\InvalidImportException;
@@ -501,6 +503,143 @@ final class ApplyRevertTest extends IntegrationTestCase {
 				self::fail('no list of ids: ' . json_encode($shown));
 			} catch (InvalidImportException $e) {
 				self::assertSame('La lista de medicamentos por retirar no es válida.', $e->getMessage());
+			}
+		}
+		self::assertSame(ImportBatch::STATE_STAGED, Server::get(ImportBatchMapper::class)->find((int)$doc['batch']['id'])->getState());
+	}
+
+	/** @return array<string, int> código → staged row id */
+	private function rowIds(array $doc): array {
+		return array_column($doc['rows'], 'id', 'codigo');
+	}
+
+	/** A Medicamento already retired, as a Planilla can bring it back. */
+	private function retiredMedication(string $codigo, array $extra = []): int {
+		$id = $this->medication($codigo, $extra);
+		$this->medications->retire($id);
+
+		return $id;
+	}
+
+	public function testApplyRestoresTheTickedRowsWithThePlanillasValuesAndTheUndoRetiresThemAgain(): void {
+		$ticked = $this->retiredMedication('MR-80', ['producto' => 'Nombre original', 'ges' => [17], 'restricciones' => ['Solo receta retenida']]);
+		$touched = $this->retiredMedication('MR-81');
+		$unticked = $this->retiredMedication('MR-82');
+		$mapper = Server::get(MedicationMapper::class);
+		$state = fn (int $id): array => [$mapper->find($id)->comparable(), $mapper->find($id)->getRetired(), Server::get(MedicationChildren::class)->for($id)];
+		$before = $state($ticked);
+
+		$doc = $this->stage("Código;Producto;Categoría;GES\nMR-80;Nombre de la planilla;Otros;3\nMR-81;Producto de prueba;Otros;\nMR-82;Nombre de la planilla;Otros;\n", 'mr.csv');
+		$rows = $this->rowIds($doc);
+		$applied = $this->apply->apply((int)$doc['batch']['id'], restore: [$this->ticked($rows['MR-80'], 'MR-80'), $this->ticked($rows['MR-81'], 'MR-81')]);
+
+		self::assertSame([false, false, true], array_map(static fn (int $id): bool => $mapper->find($id)->getRetired(), [$ticked, $touched, $unticked]));
+		self::assertSame('Nombre de la planilla', $mapper->find($ticked)->getProducto());
+		self::assertSame([3], Server::get(MedicationChildren::class)->for($ticked)['ges']);
+		self::assertSame('Producto de prueba', $mapper->find($unticked)->getProducto());
+		self::assertSame(['restore', 'restore', 'skipped'], array_column($applied['rows'], 'disposition'), 'the Lote records what it restored');
+		self::assertSame([2, 1], [$applied['batch']['updated'], $applied['batch']['skipped']]);
+
+		// Touched after the Lote: its stamp moves past the apply's.
+		$this->stampUpdatedAt($touched, new \DateTime('+1 minute'));
+
+		$revert = $this->apply->revert((int)$doc['batch']['id'], 'test');
+		$this->createdBatches[] = (int)$revert['id'];
+
+		self::assertSame([1, 1], [$revert['updated'], $revert['skipped']]);
+		self::assertSame($before, $state($ticked));
+		self::assertFalse($mapper->find($touched)->getRetired());
+		self::assertTrue($mapper->find($unticked)->getRetired());
+	}
+
+	public function testALoteWithNoRowToCreateOrChangeAppliesItsTickedRestoration(): void {
+		$back = $this->retiredMedication('MR-85');
+		$doc = $this->stage("Código;Producto;Categoría\nMR-85;Producto de prueba;Otros\n", 'mr.csv');
+
+		$applied = $this->apply->apply((int)$doc['batch']['id'], restore: [$this->ticked($this->rowIds($doc)['MR-85'], 'MR-85')]);
+
+		self::assertSame('applied', $applied['batch']['state']);
+		self::assertFalse(Server::get(MedicationMapper::class)->find($back)->getRetired());
+	}
+
+	public function testOccNeverRestoresARetiredMedicamento(): void {
+		$back = $this->retiredMedication('MR-86');
+		$command = $this->occImportApply("Código;Producto;Categoría\nMR-86;Producto de prueba;Otros\nMR-87;Producto nuevo;Otros\n", ['--actor' => 'test']);
+		$this->registerByCodigo('MR-87');
+
+		self::assertSame(0, $command->getStatusCode(), $command->getDisplay());
+		self::assertTrue(Server::get(MedicationMapper::class)->find($back)->getRetired());
+	}
+
+	public function testARetiredRowWithAnUnknownWordIsAProblemAndCannotBeRestored(): void {
+		$back = $this->retiredMedication('MR-88');
+		$doc = $this->stage("Código;Producto;Categoría;Abastece\nMR-88;Producto de prueba;Otros;CANAL INEXISTENTE\n", 'mr.csv');
+
+		self::assertSame(['skipped', 'unresolved-vocabulary'], [$doc['rows'][0]['disposition'], $doc['rows'][0]['status']]);
+		$this->expectException(InvalidImportException::class);
+		try {
+			$this->apply->apply((int)$doc['batch']['id'], restore: [$this->ticked($doc['rows'][0]['id'], 'MR-88')]);
+		} finally {
+			self::assertTrue(Server::get(MedicationMapper::class)->find($back)->getRetired());
+		}
+	}
+
+	/** v0.15.0 stored a retired row that owes a word as skipped and staged; a stored row is never judged again. */
+	public function testATickedRowStoredOwingAWordIsRefused(): void {
+		$channel = $this->addChannelTracked('Canal de revisión');
+		$back = $this->retiredMedication('MR-96', ['abastece' => [$channel]]);
+		$children = Server::get(MedicationChildren::class);
+		$before = $children->for($back);
+		$doc = $this->stage("Código;Producto;Categoría;Abastece\nMR-96;Producto de prueba;Otros;CANAL INEXISTENTE\n", 'mr.csv');
+		$rows = Server::get(ImportRowMapper::class);
+		$row = $rows->find((int)$doc['rows'][0]['id']);
+		$row->setStatus(ImportRow::STATUS_STAGED);
+		$rows->update($row);
+
+		try {
+			$this->apply->apply((int)$doc['batch']['id'], restore: [$this->ticked($doc['rows'][0]['id'], 'MR-96')]);
+			self::fail('the ticked row still owes a word');
+		} catch (InvalidImportException $e) {
+			self::assertStringContainsString('«Producto de prueba» tiene una categoría o un canal sin declarar, importa la planilla de nuevo', $e->getMessage());
+		}
+
+		self::assertTrue(Server::get(MedicationMapper::class)->find($back)->getRetired());
+		self::assertSame($before, $children->for($back));
+		self::assertSame(ImportBatch::STATE_STAGED, Server::get(ImportBatchMapper::class)->find((int)$doc['batch']['id'])->getState());
+	}
+
+	public function testApplyingSaysWhichTickedRowMovedAndRestoresNothing(): void {
+		$restored = $this->retiredMedication('MR-90', ['producto' => 'Restaurado después']);
+		$recoded = $this->retiredMedication('MR-91', ['producto' => 'Corregido']);
+		$still = $this->retiredMedication('MR-92');
+		$doc = $this->stage("Código;Producto;Categoría\nMR-90;Restaurado después;Otros\nMR-91;Corregido;Otros\nMR-92;Producto de prueba;Otros\n", 'mr.csv');
+		$rows = $this->rowIds($doc);
+		$this->medications->restore($restored);
+		$this->correct($doc['rows'][1], ['codigo' => 'MR-93']);
+
+		try {
+			$this->apply->apply((int)$doc['batch']['id'], restore: [
+				$this->ticked($rows['MR-92'], 'MR-92'), $this->ticked($rows['MR-90'], 'MR-90'), $this->ticked($rows['MR-91'], 'MR-91'),
+			]);
+			self::fail('the rows moved under the review');
+		} catch (InvalidImportException $e) {
+			self::assertSame('No se aplicó nada, porque la lista cambió desde la revisión: «Restaurado después» ya no está retirado; '
+				. '«Corregido» cambió en la planilla. Revisa los marcados y vuelve a aplicar.', $e->getMessage());
+		}
+
+		self::assertTrue(Server::get(MedicationMapper::class)->find($still)->getRetired());
+		self::assertSame(ImportBatch::STATE_STAGED, Server::get(ImportBatchMapper::class)->find((int)$doc['batch']['id'])->getState());
+	}
+
+	public function testAMalformedListOfRestorationsIsRefused(): void {
+		$doc = $this->stage("Código;Producto;Categoría\nMR-95;Producto nuevo;Otros\n", 'mr.csv');
+
+		foreach (['1', [['id' => '1', 'codigo' => 'MR-95']], [['id' => 0, 'codigo' => 'MR-95']]] as $restore) {
+			try {
+				$this->apply->apply((int)$doc['batch']['id'], restore: $restore);
+				self::fail('no list of rows: ' . json_encode($restore));
+			} catch (InvalidImportException $e) {
+				self::assertSame('La lista de medicamentos por restaurar no es válida.', $e->getMessage());
 			}
 		}
 		self::assertSame(ImportBatch::STATE_STAGED, Server::get(ImportBatchMapper::class)->find((int)$doc['batch']['id'])->getState());

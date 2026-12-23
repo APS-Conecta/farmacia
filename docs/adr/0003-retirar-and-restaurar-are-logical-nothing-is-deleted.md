@@ -29,12 +29,13 @@ naturally with it.
   `farmacia/lib/Service/MedicationService.php`) clears the flag; the record returns
   with everything it had.
 - The import honours it: a planilla row for a retired record is judged `skipped` with the
-  sentence «el registro está retirado: la importación no lo toca» — an import must not undo a
-  local retirement. And the revert of an applied batch retires what that batch created, never
+  sentence «el registro está retirado: la importación solo lo restaura si lo marcas» — an import
+  must not undo a local retirement by itself. And the revert of an applied batch retires what that batch created, never
   deletes it, so the search offers everything back
   (the `ApplyService` docblock, `farmacia/lib/Service/ApplyService.php`).
-- An import may retire, only what a person ticked among the Medicamentos the planilla does not
-  bring (`ApplyService::apply()`, ADR-0001); `occ` never retires. «Deshacer» restores them.
+- An import may retire or restore, only what a person ticked: it retires among the Medicamentos the
+  planilla does not bring and restores among the rows of retired ones (`ApplyService::apply()`,
+  ADR-0001); `occ` never retires nor restores. «Deshacer» takes both back.
 
 ## Consequences
 

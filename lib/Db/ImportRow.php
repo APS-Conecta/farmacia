@@ -19,7 +19,8 @@ use OCP\AppFramework\Db\Entity;
  * the same deterministic rules that validated them here.
  *
  * `disposition` is what the apply would do today (create | update |
- * unchanged | skipped | duplicate | unsupported), `status` is the review's
+ * unchanged | skipped | duplicate | unsupported), or `restore` once the apply
+ * restored its retired Medicamento, `status` is the review's
  * triage (staged | unresolved-vocabulary | invalid), and `notes` is the
  * sentence saying why — which vocabulary value did not match, which cell
  * would not parse, why a row will not be touched.
@@ -53,7 +54,9 @@ class ImportRow extends Entity {
 	public const DISPOSITION_SKIPPED = 'skipped';
 	public const DISPOSITION_DUPLICATE = 'duplicate';
 	public const DISPOSITION_UNSUPPORTED = 'unsupported';
-	public const DISPOSITIONS = [self::DISPOSITION_CREATE, self::DISPOSITION_UPDATE, self::DISPOSITION_UNCHANGED, self::DISPOSITION_SKIPPED, self::DISPOSITION_DUPLICATE, self::DISPOSITION_UNSUPPORTED];
+	/** A retired Medicamento's row the apply restored; only an applied Lote carries it. */
+	public const DISPOSITION_RESTORE = 'restore';
+	public const DISPOSITIONS = [self::DISPOSITION_CREATE, self::DISPOSITION_UPDATE, self::DISPOSITION_UNCHANGED, self::DISPOSITION_SKIPPED, self::DISPOSITION_DUPLICATE, self::DISPOSITION_UNSUPPORTED, self::DISPOSITION_RESTORE];
 
 	public const STATUS_STAGED = 'staged';
 	public const STATUS_UNRESOLVED_VOCABULARY = 'unresolved-vocabulary';

@@ -150,9 +150,9 @@ final class ImportControllerTest extends TestCase {
 
 	public function testApplyAnswersTheDocument(): void {
 		$request = $this->createStub(IRequest::class);
-		$params = ['retire' => [['id' => 7, 'codigo' => 'F-007']], 'shown' => [7, 8]];
+		$params = ['retire' => [['id' => 7, 'codigo' => 'F-007']], 'shown' => [7, 8], 'restore' => [['id' => 3, 'codigo' => 'F-003']]];
 		$request->method('getParam')->willReturnCallback(static fn (string $key, $default = null) => $params[$key] ?? $default);
-		$this->apply->expects(self::once())->method('apply')->with(11, $params['retire'], $params['shown'])
+		$this->apply->expects(self::once())->method('apply')->with(11, $params['retire'], $params['shown'], $params['restore'])
 			->willReturn(['batch' => ['id' => 11, 'state' => 'applied'], 'rows' => []]);
 
 		$response = (new ImportController($request, $this->import, $this->apply, $this->session, $this->audit))->apply(11);

@@ -98,7 +98,8 @@ final class ImportStagingTest extends IntegrationTestCase {
 		// The medication retires while the lote sits in review.
 		Server::get(MedicationService::class)->retire($retired);
 
-		$skipped = $this->correct($rows['IM-006'], ['categoria' => 'Otros']);
+		// A retired row can be restored, so it owes its words like any other.
+		$skipped = $this->correct($rows['IM-006'], ['categoria' => 'Otros', 'abastece' => []]);
 		self::assertSame(['skipped', 'staged'], [$skipped['disposition'], $skipped['status']]);
 
 		// A partial correction of the live row still owes its other word.

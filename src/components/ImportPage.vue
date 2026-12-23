@@ -190,6 +190,15 @@
 						{{ row.notes }}
 					</p>
 
+					<NcCheckboxRadioSwitch
+						v-if="group === 'skipped' && review.batch.state === 'staged'"
+						v-model="restoreTicked"
+						name="import-restore"
+						:value="tickKey(row)"
+						:disabled="busy">
+						Restaurar
+					</NcCheckboxRadioSwitch>
+
 					<dl v-if="row.changes?.length > 0" class="import-page__changes">
 						<template v-for="change in row.changes" :key="change.field">
 							<dt>{{ FIELD_LABELS[change.field] }}</dt>
@@ -225,7 +234,7 @@
 				<NcButton variant="tertiary" :disabled="busy" @click="$emit('discard', review.batch.id)">
 					Descartar
 				</NcButton>
-				<NcButton variant="primary" :disabled="busy || !appliable" @click="$emit('apply', review.batch.id, retiring, (review.missing ?? []).map((m) => m.id))">
+				<NcButton variant="primary" :disabled="busy || !appliable" @click="$emit('apply', review.batch.id, retiring, (review.missing ?? []).map((m) => m.id), restoring)">
 					Aplicar
 				</NcButton>
 			</div>
@@ -272,6 +281,8 @@ export default {
 			group: 'problems',
 			/** The tickKey()s of the Medicamentos to retire: none until a person ticks. */
 			ticked: [],
+			/** The tickKey()s of the retired rows to restore: none until a person ticks. */
+			restoreTicked: [],
 		}
 	},
 
@@ -304,13 +315,23 @@ export default {
 				.map(({ id, codigo }) => ({ id, codigo }))
 		},
 
+		/** The ticked retired rows still on offer: one corrected since is unticked. */
+		restoring() {
+			return this.groups.find((g) => g.id === 'skipped').rows
+				.filter((row) => this.restoreTicked.includes(this.tickKey(row)))
+				.map(({ id, codigo }) => ({ id, codigo }))
+		},
+
 		appliable() {
-			return this.landing.length > 0 || this.retiring.length > 0
+			return this.landing.length > 0 || this.restoring.length > 0 || this.retiring.length > 0
 		},
 
 		/** What applying does, in the counts of the groups. */
 		summary() {
 			const counts = this.landing.map((g) => `${g.label}: ${g.rows.length}`)
+			if (this.restoring.length > 0) {
+				counts.push(`Se restauran: ${this.restoring.length}`)
+			}
 			if (this.retiring.length > 0) {
 				counts.push(`Se retiran: ${this.retiring.length}`)
 			}
@@ -336,6 +357,7 @@ export default {
 				this.group = this.groups.find((g) => g.rows.length > 0)?.id ?? 'problems'
 				this.file = null
 				this.ticked = []
+				this.restoreTicked = []
 			},
 		},
 	},
@@ -345,8 +367,8 @@ export default {
 		medicationName,
 		revertCounters,
 
-		tickKey(medication) {
-			return `${medication.id}:${medication.codigo}`
+		tickKey({ id, codigo }) {
+			return `${id}:${codigo}`
 		},
 
 		pick(event) {

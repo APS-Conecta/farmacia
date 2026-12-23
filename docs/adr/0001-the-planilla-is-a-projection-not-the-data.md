@@ -24,8 +24,8 @@ narrowed copy quietly stopped being the record of truth.
 - `ExportService::export()` (`farmacia/lib/Service/ExportService.php`) writes the whole live
   arsenal through the one definition every consumer reads (`MedicationService::listAll`), the
   vocabulary labels the planilla speaks, and the writer's dialect. Nothing is filtered, because a
-  narrowed copy would quietly stop being the vademécum. Retired records are deliberately absent —
-  a re-import would only skip them anyway.
+  narrowed copy would quietly stop being the vademécum. Retired records are deliberately absent, so
+  importing the export back restores nothing.
 - `ImportService::stage()` writes no medication: it reads the file, resolves its words and judges
   every row (`create`, `update`, `unchanged`, `skipped`, `duplicate`, `unsupported`), storing the
   judgement in `farmacia_import` / `farmacia_import_row` with the file's hash, its actor and its
@@ -34,9 +34,11 @@ narrowed copy quietly stopped being the record of truth.
   medication tables move, in one transaction over the whole walk: a batch that fails at row 300
   rolls back to the review the person approved. `revert()` walks the same rows back, using the
   before-images captured at apply time, and is itself a batch (`reverts_id`).
-- An import may retire, only what a person ticked. The review lists the active Medicamentos whose
-  código no row carries (`ImportService::missing()`), all unticked; `apply()` retires the ticked
-  ones, records them on the batch, and `revert()` restores them. `occ farmacia:import` ticks none.
+- An import may retire or restore, only what a person ticked. The review lists the active
+  Medicamentos whose código no row carries (`ImportService::missing()`) and, as `skipped`, the rows
+  of retired ones, all unticked. `apply()` retires or restores the ticked ones, a restored one
+  taking its row's values, and records them on the batch (a restored row reads `restore`);
+  `revert()` takes them back. `occ farmacia:import` ticks none.
 
 ## Consequences
 
@@ -45,8 +47,8 @@ narrowed copy quietly stopped being the record of truth.
   `unchanged`, row by row, and the round trip is pinned by test.
 - A hand-typed planilla folds the same way an exported one does: labels fold to slugs, unknown
   words surface as a category or channel the row owes instead of silently matching.
-- Retiring stays a local decision: an import cannot revive a retired record, and an export cannot
-  carry one out.
+- Retiring stays a person's decision: an import revives a retired record only where its row was
+  ticked, and an export cannot carry one out.
 - Nothing here is an audit log: the batch record exists so a review can be reopened and undone,
   not to answer "who changed what when" — `updated_at`, `updated_by` and the retired flag are the
   record's own trace, and they hold only the last change; the trail of who changed what is the log

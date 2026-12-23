@@ -22,7 +22,7 @@ describe('revertCounters', () => {
 
 describe('the labels the backend owns', () => {
 	it('puts every disposition the backend owns in a group', () => {
-		for (const disposition of ['create', 'update', 'unchanged', 'skipped', 'duplicate', 'unsupported']) {
+		for (const disposition of ['create', 'update', 'unchanged', 'skipped', 'duplicate', 'unsupported', 'restore']) {
 			expect(GROUPS.map((g) => g.id)).toContain(groupOf({ status: 'staged', disposition }))
 		}
 		expect(groupOf({ status: 'unresolved-vocabulary', disposition: 'update' })).toBe('problems')
