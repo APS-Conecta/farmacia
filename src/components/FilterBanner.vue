@@ -22,6 +22,12 @@
 				@click="open = !open">
 				{{ activeCount(filter) ? `Filtros (${activeCount(filter)})` : 'Filtros' }}
 			</NcButton>
+			<NcButton variant="secondary" @click="$emit('print')">
+				<template #icon>
+					<PrinterIcon />
+				</template>
+				Imprimir
+			</NcButton>
 		</div>
 
 		<div v-show="!phone || open">
@@ -59,13 +65,14 @@
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcSelect from '@nextcloud/vue/components/NcSelect'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
+import PrinterIcon from 'vue-material-design-icons/Printer.vue'
 import { compareText } from '../aps/filters.js'
 import { activeCount, FDA_WORST_FIRST, NO_DATA, optionCounts, pregnancyLabel, SEGMENTS } from '../filters.js'
 
 export default {
 	name: 'FilterBanner',
 
-	components: { NcButton, NcSelect, NcTextField },
+	components: { NcButton, NcSelect, NcTextField, PrinterIcon },
 
 	props: {
 		/** The active Medicamentos, which the options count. */
@@ -78,7 +85,7 @@ export default {
 		phone: { type: Boolean, required: true },
 	},
 
-	emits: ['update:filter'],
+	emits: ['update:filter', 'print'],
 
 	data() {
 		return { open: false }
