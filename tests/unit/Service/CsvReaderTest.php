@@ -233,6 +233,26 @@ final class CsvReaderTest extends TestCase {
 		self::assertSame(['', ''], [$rows[1]['cells']['mg'], $rows[1]['cells']['observaciones']], 'the blank cells a workbook does not store clear, as «;;» does');
 	}
 
+	public function testRowsThatLeaveBlankAFarHeadingDoNotPadTheSheet(): void {
+		$head = '';
+		foreach (['A1' => 'Código', 'B1' => 'Observaciones', 'XFD1' => 'x'] as $reference => $heading) {
+			$head .= "<c r=\"$reference\" t=\"inlineStr\"><is><t>$heading</t></is></c>";
+		}
+		$sheet = "<row r=\"1\">$head</row>";
+		for ($row = 2; $row <= 501; $row++) {
+			$sheet .= "<row r=\"$row\"><c r=\"A$row\"><v>$row</v></c></row>";
+		}
+		$file = self::sheetOf($sheet);
+		memory_reset_peak_usage();
+		$before = memory_get_usage();
+
+		$rows = $this->reader->read($file, 'planilla.xlsx');
+
+		self::assertLessThan(32 * 1024 * 1024, memory_get_peak_usage() - $before);
+		self::assertCount(500, $rows);
+		self::assertSame('', $rows[499]['cells']['observaciones']);
+	}
+
 	/** @return iterable<string, array{string, string}> the cell's XML and what a person reads */
 	public static function storedCells(): iterable {
 		yield 'whole number' => ['<v>500</v>', '500'];
@@ -242,6 +262,11 @@ final class CsvReaderTest extends TestCase {
 		yield 'text with thousands' => ['<is><t>1.000</t></is>', '1.000'];
 		yield 'text with two thousands' => ['<is><t>1.000.000</t></is>', '1.000.000'];
 		yield 'text ratio' => ['<is><t>1:1.000</t></is>', '1:1.000'];
+		yield 'text with three decimals' => ['<is><t>1.125</t></is>', '1.125'];
+		yield 'exponent form' => ['<v>2.5000000000000001E-2</v>', '0,025'];
+		yield 'exponent form of 17 digits' => ['<v>7.4999999999999997E-2</v>', '0,075'];
+		yield 'short exponent form' => ['<v>1E-3</v>', '0,001'];
+		yield 'small enough that PHP prints an exponent' => ['<v>1.0000000000000001E-5</v>', '0,00001'];
 	}
 
 	/** @dataProvider storedCells */

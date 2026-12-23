@@ -8,7 +8,6 @@ namespace OCA\Farmacia\Tests\Integration;
 
 use APS\Common\Csv;
 use APS\Common\XlsxWriter;
-use OCA\Farmacia\Command\Import;
 use OCA\Farmacia\Db\Channel;
 use OCA\Farmacia\Db\ChannelMapper;
 use OCA\Farmacia\Db\MedicationMapper;
@@ -16,8 +15,6 @@ use OCA\Farmacia\Service\ApplyService;
 use OCA\Farmacia\Service\ImportService;
 use OCA\Farmacia\Service\MedicationService;
 use OCP\Server;
-use Symfony\Component\Console\Input\ArrayInput;
-use Symfony\Component\Console\Output\BufferedOutput;
 
 /**
  * Staging against the real database: the entities' camelCase properties
@@ -83,17 +80,15 @@ final class ImportStagingTest extends IntegrationTestCase {
 
 		try {
 			$fromCsv = $this->stage($csv);
-			$output = new BufferedOutput();
-			$exit = Server::get(Import::class)->run(new ArrayInput(['archivo' => $path, '--actor' => 'test']), $output);
+			$command = $this->occImport($path, ['--actor' => 'test']);
 		} finally {
 			unlink($path);
 		}
 
-		self::assertSame(0, $exit, $output->fetch());
-		$batch = Server::get(ImportService::class)->batches()[0];
-		$this->createdBatches[] = (int)$batch['id'];
-		self::assertSame(basename($path), $batch['originalFilename']);
-		self::assertSame($staged($fromCsv), $staged(Server::get(ImportService::class)->review((int)$batch['id'])));
+		self::assertSame(0, $command->getStatusCode(), $command->getDisplay());
+		$xlsx = Server::get(ImportService::class)->review((int)end($this->createdBatches));
+		self::assertSame(basename($path), $xlsx['batch']['originalFilename']);
+		self::assertSame($staged($fromCsv), $staged($xlsx));
 	}
 
 	public function testACorrectionMovesAResolvedRowToStaged(): void {

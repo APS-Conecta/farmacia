@@ -8,7 +8,7 @@ work.*
 - **The CESFAM's medication formulary** and its clinical-safety information: FDA pregnancy category and note,
   breastfeeding level and note,
   renal adjustment, anticholinergic risk in older adults, GES numbers, restrictions, supply channels
-  (`abastece`), plus staged CSV imports. Tables: `farmacia_medication`, `farmacia_category`,
+  (`abastece`), plus staged Planilla imports. Tables: `farmacia_medication`, `farmacia_category`,
   `farmacia_breastfeeding`, `farmacia_abastece`, `farmacia_medication_abastece`, `farmacia_medication_ges`,
   `farmacia_medication_restriction`, `farmacia_import`, `farmacia_import_row` (`lib/Migration/`).
 - **Who last changed each Medicamento.** `farmacia_medication.updated_by` holds the account's uid.

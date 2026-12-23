@@ -38,11 +38,13 @@ use OCA\Farmacia\Exception\InvalidImportException;
  * wipe the other fifteen. The export always carries every column, which is
  * what keeps the round-trip whole.
  *
- * A cell a record ends before is the same absent key: only an empty cell
- * the record carries («;;») clears a field, so a line cut short keeps the
+ * In a CSV, a cell a record ends before is the same absent key: only an empty
+ * cell the record carries («;;») clears a field, so a line cut short keeps the
  * stored clinical-safety fields instead of erasing them. The cost: a
  * spreadsheet that drops empty trailing delimiters loses those clears too —
- * the app's export, which writes every column, or the sidebar makes them.
+ * the app's export, which writes every column, or the sidebar makes them. A
+ * workbook does not store the blank cells that end a row, so there they count
+ * as empty and clear their fields.
  *
  * Depends on no OCP class, so it tests in bare PHP.
  */
@@ -137,7 +139,7 @@ class CsvReader {
 
 		$rows = [];
 		foreach ($parsed as $index => $cells) {
-			$row = self::row($columns, $cells, $index + 2);
+			$row = self::row($columns, $cells, $index + 2, $workbook);
 			if ($row !== null) {
 				if ($workbook && isset($row['cells']['mg'])) {
 					$row['cells']['mg'] = self::asShown($row['cells']['mg']);
@@ -150,8 +152,8 @@ class CsvReader {
 	}
 
 	/**
-	 * The first sheet as `parsed()` gives a CSV. A workbook does not store the blank cells that
-	 * end a row: under a heading they are empty cells, not a record cut short.
+	 * The first sheet as `parsed()` gives a CSV, except that a row ends at its last stored cell:
+	 * `row()` reads the columns past it as empty, and no row is padded to the heading's width.
 	 *
 	 * @return list<list<?string>>
 	 * @throws InvalidImportException
@@ -160,15 +162,12 @@ class CsvReader {
 		$path = (string)tempnam(sys_get_temp_dir(), 'farmacia');
 		try {
 			file_put_contents($path, $contents);
-			$rows = XlsxReader::rows($path);
+			return XlsxReader::rows($path);
 		} catch (InvalidXlsxException $e) {
 			throw new InvalidImportException($e->getMessage());
 		} finally {
 			unlink($path);
 		}
-		$width = count($rows[0] ?? []);
-
-		return array_map(static fn (array $cells): array => array_pad($cells, $width, ''), $rows);
 	}
 
 	/**
@@ -176,16 +175,23 @@ class CsvReader {
 	 * digits. Text with thousands («1.000») is left as typed.
 	 *
 	 * shortcut: XlsxReader does not say whether a cell is a number, so a text cell «2.5» also
-	 * reads «2,5»; when aps-common's reader tells the cell type, decide by it.
+	 * reads «2,5», and a number with a non-zero integer part and three decimals (1.125) keeps its
+	 * dot, as text with thousands does; when aps-common's reader tells the cell type, decide by it.
 	 */
 	private static function asShown(string $cell): string {
 		$number = (float)$cell;
-		$stored = $cell === (string)$number || $cell === sprintf('%.17G', $number);
+		$stored = $cell === (string)$number || $cell === sprintf('%.17G', $number)
+			|| (is_numeric($cell) && stripos($cell, 'e') !== false);
 		if (!$stored || preg_match('/^[1-9]\d{0,2}(\.\d{3})+$/', $cell) === 1) {
 			return $cell;
 		}
 
-		return str_replace('.', ',', (string)$number);
+		$plain = (string)$number;
+		if (str_contains($plain, 'E')) {
+			$plain = rtrim(rtrim(sprintf('%.14F', $number), '0'), '.');
+		}
+
+		return str_replace('.', ',', $plain);
 	}
 
 	/** @return list<string> the payload keys a Planilla's columns fill */
@@ -287,20 +293,21 @@ class CsvReader {
 	 * apostrophe taken back off (CsvGrammar::unquote), the multi-value cells
 	 * split — and nothing else. Sí/no stays «Sí», the FDA letter stays as
 	 * typed, and the vocabulary cells keep their labels, which is what the
-	 * review shows the person. A column the record ends before is left out.
+	 * review shows the person. A column the record ends before is left out of a CSV row and is
+	 * empty in a workbook row.
 	 *
 	 * @param array<int, string> $columns
 	 * @param list<?string> $cells
 	 * @return ?array{line: int, cells: array<string, mixed>}
 	 */
-	private static function row(array $columns, array $cells, int $line): ?array {
+	private static function row(array $columns, array $cells, int $line, bool $workbook): ?array {
 		$values = [];
 		$empty = true;
 		foreach ($columns as $index => $key) {
-			if (!array_key_exists($index, $cells)) {
+			if (!$workbook && !array_key_exists($index, $cells)) {
 				continue;
 			}
-			$cell = CsvGrammar::unquote(trim((string)$cells[$index]));
+			$cell = CsvGrammar::unquote(trim((string)($cells[$index] ?? '')));
 			if ($cell !== '') {
 				$empty = false;
 			}
