@@ -43,6 +43,7 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- With the panel open on a narrow window, the table's «Medicamento» title stays whole (#286).
 - After «Aplicar» or «Deshacer» the page reads the Medicamentos again without reloading, so a row of the next
   Planilla is corrected against what the server holds (#274).
 - A refused «Aplicar» answered after the import page was left and opened again shows no sentence there (#274).
