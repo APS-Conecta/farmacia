@@ -13,6 +13,7 @@ use OCA\Farmacia\Db\MedicationMapper;
 use OCA\Farmacia\Exception\InvalidImportException;
 use OCA\Farmacia\Service\ApplyService;
 use OCA\Farmacia\Service\ImportService;
+use OCA\Farmacia\Service\MedicationChildren;
 use OCA\Farmacia\Service\MedicationService;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\Server;
@@ -337,5 +338,179 @@ final class ApplyRevertTest extends IntegrationTestCase {
 		self::assertTrue($byId[(int)$revert['id']]['isRevert']);
 		self::assertSame((int)$doc['batch']['id'], $byId[(int)$revert['id']]['revertsId']);
 		self::assertTrue($byId[(int)$doc['batch']['id']]['undone'], 'the list stops offering Deshacer on the original');
+	}
+
+	/** @return list<int> the ids the review lists as not in the Planilla */
+	private function missingIds(array $doc): array {
+		return array_column($doc['missing'], 'id');
+	}
+
+	/** @return array{id: int, codigo: string} what the review page sends for a ticked Medicamento */
+	private function ticked(int $id, string $codigo): array {
+		return ['id' => $id, 'codigo' => $codigo];
+	}
+
+	public function testTheReviewListsTheActiveMedicamentosThePlanillaDoesNotBring(): void {
+		$absent = $this->medication('MR-1', ['farmaco' => 'Fármaco ficticio']);
+		$unknownWord = $this->medication('MR-2');
+		$badCell = $this->medication('MR-3');
+		$retired = $this->medication('MR-4');
+		$this->medications->retire($retired);
+
+		$doc = $this->stage("Código;Producto;Categoría;Trazador\nMR-2;Producto de prueba;Categoría inexistente;\nMR-3;Producto de prueba;Otros;quizás\n", 'mr.csv');
+
+		$listed = $this->missingIds($doc);
+		self::assertContains($absent, $listed);
+		self::assertSame([], array_values(array_intersect([$unknownWord, $badCell, $retired], $listed)), 'a row with a problem brings its Medicamento; a retired one is not missing');
+		self::assertSame('MR-1', array_column($doc['missing'], null, 'id')[$absent]['codigo']);
+		self::assertSame('Fármaco ficticio', array_column($doc['missing'], null, 'id')[$absent]['farmaco']);
+		self::assertSame($listed, $this->missingIds($this->import->review((int)$doc['batch']['id'])));
+	}
+
+	public function testALoteCreatesChangesAndRetiresAndTheUndoRestoresTheEarlierState(): void {
+		$changed = $this->medication('MR-10', ['producto' => 'Nombre original']);
+		$gone = $this->medication('MR-11', ['ges' => [17], 'restricciones' => ['Solo receta retenida']]);
+		$touched = $this->medication('MR-12');
+		$unticked = $this->medication('MR-13');
+		$mapper = Server::get(MedicationMapper::class);
+		$state = fn (int $id): array => [$mapper->find($id)->comparable(), $mapper->find($id)->getRetired(), Server::get(MedicationChildren::class)->for($id)];
+		$before = array_map($state, [$changed, $gone]);
+
+		$doc = $this->stage("Código;Producto;Categoría\nMR-10;Nombre cambiado;Otros\nMR-14;Producto nuevo;Otros\n", 'mr.csv');
+		$applied = $this->apply->apply((int)$doc['batch']['id'], [$this->ticked($gone, 'MR-11'), $this->ticked($touched, 'MR-12'), $this->ticked($gone, 'MR-11')], $this->missingIds($doc));
+		$this->registerByCodigo('MR-14');
+
+		self::assertSame([false, true, true, false], array_map(static fn (int $id): bool => $mapper->find($id)->getRetired(), [$changed, $gone, $touched, $unticked]));
+		self::assertSame(['MR-11', 'MR-12'], array_column($applied['batch']['retirements'], 'codigo'));
+		self::assertSame([], $applied['missing'], 'an applied Lote offers nothing to tick');
+
+		// Touched after the Lote: its stamp moves past the apply's.
+		$this->stampUpdatedAt($touched, new \DateTime('+1 minute'));
+
+		$revert = $this->apply->revert((int)$doc['batch']['id'], 'test');
+		$this->createdBatches[] = (int)$revert['id'];
+
+		self::assertSame([3, 1], [$revert['updated'], $revert['skipped']], 'the change, the create and one retirement go back; the touched one stays');
+		self::assertSame($before, array_map($state, [$changed, $gone]));
+		self::assertTrue($mapper->find($touched)->getRetired());
+		self::assertTrue($mapper->findByCodigo('MR-14')->getRetired());
+	}
+
+	public function testAnUndoCountsARetirementItCannotRestoreAndUndoesTheRest(): void {
+		$changed = $this->medication('MR-70', ['producto' => 'Nombre original']);
+		$gone = $this->medication('MR-71');
+		$doc = $this->stage("Código;Producto;Categoría\nMR-70;Nombre cambiado;Otros\n", 'mr.csv');
+		$this->apply->apply((int)$doc['batch']['id'], [$this->ticked($gone, 'MR-71')], $this->missingIds($doc));
+
+		// Restored by hand, stamped as the apply itself: the touched-since guard lets it through.
+		$this->medications->restore($gone);
+		$this->stampUpdatedAt($gone, Server::get(ImportBatchMapper::class)->find((int)$doc['batch']['id'])->getAppliedAt());
+
+		$revert = $this->apply->revert((int)$doc['batch']['id'], 'test');
+		$this->createdBatches[] = (int)$revert['id'];
+
+		self::assertSame([1, 1], [$revert['updated'], $revert['skipped']]);
+		$mapper = Server::get(MedicationMapper::class);
+		self::assertSame('Nombre original', $mapper->find($changed)->getProducto());
+		self::assertFalse($mapper->find($gone)->getRetired());
+	}
+
+	private function stampUpdatedAt(int $id, \DateTime $at): void {
+		$qb = $this->db()->getQueryBuilder();
+		$qb->update('farmacia_medication')
+			->set('updated_at', $qb->createNamedParameter($at, \OCP\DB\QueryBuilder\IQueryBuilder::PARAM_DATE))
+			->where($qb->expr()->eq('id', $qb->createNamedParameter($id, \OCP\DB\QueryBuilder\IQueryBuilder::PARAM_INT)))
+			->executeStatement();
+	}
+
+	public function testALoteWithNoRowToCreateOrChangeAppliesItsTickedRetirement(): void {
+		$kept = $this->medication('MR-20');
+		$gone = $this->medication('MR-21');
+		$doc = $this->stage("Código;Producto;Categoría\nMR-20;Producto de prueba;Otros\n", 'mr.csv');
+
+		$applied = $this->apply->apply((int)$doc['batch']['id'], [$this->ticked($gone, 'MR-21')], $this->missingIds($doc));
+
+		self::assertSame('applied', $applied['batch']['state']);
+		self::assertTrue(Server::get(MedicationMapper::class)->find($gone)->getRetired());
+		self::assertFalse(Server::get(MedicationMapper::class)->find($kept)->getRetired());
+	}
+
+	public function testOccNeverRetiresWhatThePlanillaDoesNotBring(): void {
+		$absent = $this->medication('MR-30');
+		$command = $this->occImportApply("Código;Producto;Categoría\nMR-31;Producto nuevo;Otros\n", ['--actor' => 'test']);
+		$this->registerByCodigo('MR-31');
+
+		self::assertSame(0, $command->getStatusCode(), $command->getDisplay());
+		self::assertFalse(Server::get(MedicationMapper::class)->find($absent)->getRetired());
+	}
+
+	public function testApplyingSaysWhichTickedMedicamentoMovedAndAppliesNothing(): void {
+		$retired = $this->medication('MR-40', ['producto' => 'Retirado después']);
+		$renamed = $this->medication('MR-41', ['producto' => 'Recodificado']);
+		$brought = $this->medication('MR-42', ['producto' => 'Ahora viene']);
+		$still = $this->medication('MR-43');
+		$doc = $this->stage("Código;Producto;Categoría\nMR-44;Producto nuevo;Otros\nMR-4X;Producto nuevo;Otros\n", 'mr.csv');
+		$this->medications->retire($retired);
+		$this->medications->update($renamed, ['codigo' => 'MR-41B']);
+		$this->correct($doc['rows'][1], ['codigo' => 'MR-42']);
+		$appeared = $this->medication('MR-45', ['producto' => 'Apareció después']);
+		$mapper = Server::get(MedicationMapper::class);
+
+		try {
+			$this->apply->apply((int)$doc['batch']['id'], [
+				$this->ticked($still, 'MR-43'), $this->ticked($retired, 'MR-40'), $this->ticked($renamed, 'MR-41'), $this->ticked($brought, 'MR-42'),
+			], $this->missingIds($doc));
+			self::fail('the lists moved under the review');
+		} catch (InvalidImportException $e) {
+			self::assertSame('No se aplicó nada, porque la lista cambió desde la revisión: «Retirado después» ya está retirado; '
+				. '«Recodificado» cambió de código, de MR-41 a MR-41B; «Ahora viene» ahora viene en la planilla; «Apareció después» ahora no viene en la planilla. '
+				. 'Revisa los marcados y vuelve a aplicar.', $e->getMessage());
+		}
+
+		// The only thing that moved now is the one that appeared.
+		try {
+			$this->apply->apply((int)$doc['batch']['id'], [$this->ticked($still, 'MR-43')], $this->missingIds($doc));
+			self::fail('one appeared under the review');
+		} catch (InvalidImportException $e) {
+			self::assertSame('No se aplicó nada, porque la lista cambió desde la revisión: «Apareció después» ahora no viene en la planilla. '
+				. 'Revisa los marcados y vuelve a aplicar.', $e->getMessage());
+		}
+
+		self::assertFalse($mapper->find($still)->getRetired());
+		self::assertFalse($mapper->find($appeared)->getRetired());
+		self::assertSame(ImportBatch::STATE_STAGED, Server::get(ImportBatchMapper::class)->find((int)$doc['batch']['id'])->getState());
+		$this->expectException(DoesNotExistException::class);
+		$mapper->findByCodigo('MR-44');
+	}
+
+	public function testAMalformedListOfRetirementsIsRefused(): void {
+		$doc = $this->stage("Código;Producto;Categoría\nMR-50;Producto nuevo;Otros\n", 'mr.csv');
+
+		foreach (['F-001', [['id' => '1', 'codigo' => 'MR-50']], [['id' => 0, 'codigo' => 'MR-50']]] as $retire) {
+			try {
+				$this->apply->apply((int)$doc['batch']['id'], $retire);
+				self::fail('no list of Medicamentos: ' . json_encode($retire));
+			} catch (InvalidImportException $e) {
+				self::assertSame('La lista de medicamentos por retirar no es válida.', $e->getMessage());
+			}
+		}
+		$tick = [$this->ticked($this->medication('MR-51'), 'MR-51')];
+		foreach (['1', ['1'], ['a' => 1]] as $shown) {
+			try {
+				$this->apply->apply((int)$doc['batch']['id'], $tick, $shown);
+				self::fail('no list of ids: ' . json_encode($shown));
+			} catch (InvalidImportException $e) {
+				self::assertSame('La lista de medicamentos por retirar no es válida.', $e->getMessage());
+			}
+		}
+		self::assertSame(ImportBatch::STATE_STAGED, Server::get(ImportBatchMapper::class)->find((int)$doc['batch']['id'])->getState());
+	}
+
+	/** An upgrade runs the step alone; a Lote stored before it retired nothing. */
+	public function testTheUpgradeGivesAStoredLoteNoRetirements(): void {
+		$doc = $this->stage("Código;Producto;Categoría\nMR-60;Producto nuevo;Otros\n", 'mr.csv');
+		$this->upgradeColumn('retirements', '001600Date20261223020000', 'farmacia_import');
+
+		self::assertSame([], $this->import->review((int)$doc['batch']['id'])['batch']['retirements']);
 	}
 }

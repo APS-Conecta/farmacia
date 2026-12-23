@@ -3191,8 +3191,54 @@ describe('a row of the review is corrected with the same form (#214)', () => {
 		await click('Descartar cambios')
 		await flushPromises()
 
-		expect(axios.post).toHaveBeenCalledWith('/apps/farmacia/import/21/apply')
+		expect(axios.post).toHaveBeenCalledWith('/apps/farmacia/import/21/apply', { retire: [], shown: [] })
 		expect(sidebarName()).toBeNull()
+	})
+
+	it('sends the ticked ones with «Aplicar» and reads the review again when one moved', async () => {
+		const gone = { id: 7, codigo: 'F-007', producto: 'Ficticio siete', farmaco: null, mg: null, unit: null }
+		await openImport([batch({ id: 21, state: 'staged' })])
+		axios.get.mockResolvedValueOnce({ data: { ...staged([]), missing: [gone] } })
+		await wrapper.findAll('button').filter((b) => b.text() === 'Revisar').at(-1).trigger('click')
+		await flushPromises()
+		await wrapper.find('.import-page__row input[type="checkbox"]').setValue(true)
+
+		const moved = 'No se aplicó nada, porque la lista cambió desde la revisión: «Ficticio siete» ya está retirado.'
+		axios.post.mockRejectedValueOnce({ response: { status: 422, data: { message: moved } } })
+		axios.get.mockResolvedValueOnce({ data: { ...staged([]), missing: [] } })
+		await click('Aplicar')
+		await flushPromises()
+
+		expect(axios.post).toHaveBeenCalledWith('/apps/farmacia/import/21/apply', { retire: [{ id: 7, codigo: 'F-007' }], shown: [7] })
+		expect(wrapper.text()).toContain(moved)
+		expect(wrapper.text()).toContain('No vienen en la planilla (0)')
+	})
+
+	it('keeps the refusal of «Aplicar» when the review cannot be read again', async () => {
+		await openReview([moved(NEW, { id: 2 })])
+		axios.post.mockRejectedValueOnce({ response: { status: 422, data: { message: 'No se aplicó nada.' } } })
+		axios.get.mockRejectedValueOnce(new Error('the line went down'))
+		await click('Aplicar')
+		await flushPromises()
+
+		expect(wrapper.text()).toContain('No se aplicó nada.')
+		expect(wrapper.text()).toContain('Lote #21 en revisión')
+	})
+
+	it('drops the review read again after «Aplicar» when the page was closed meanwhile', async () => {
+		await openReview([moved(NEW, { id: 2 })])
+		const read = hold('get')
+		axios.post.mockRejectedValueOnce({ response: { status: 422, data: { message: 'No se aplicó nada.' } } })
+		await click('Aplicar')
+		await flushPromises()
+		expect(axios.post).toHaveBeenCalledTimes(1)
+		await clickInDialog(BACK)
+		await click('Importar planilla')
+
+		await read.resolve(staged([NEW]))
+
+		expect(wrapper.text()).not.toContain('en revisión ·')
+		expect(wrapper.find('[aria-current="step"]').text()).toBe('1. Elegir archivo')
 	})
 
 	it('says every field\'s problem in the form', async () => {

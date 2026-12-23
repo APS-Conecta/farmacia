@@ -218,7 +218,7 @@ describe('ImportPage groups', () => {
 		dialog(MIXED)
 		await nextTick()
 
-		expect(groups()).toEqual(['Con problemas (3)', 'Nuevos (1)', 'Cambian (1)', 'Están retirados (1)', 'Sin cambios (1)'])
+		expect(groups()).toEqual(['Con problemas (3)', 'Nuevos (1)', 'Cambian (1)', 'Están retirados (1)', 'No vienen en la planilla (0)', 'Sin cambios (1)'])
 		expect(listed()).toBe(3)
 		await openGroup('Cambian (1)')
 		expect(listed()).toBe(1)
@@ -368,5 +368,66 @@ describe('ImportPage groups', () => {
 		await nextTick()
 
 		expect(document.querySelectorAll('.import-page__row button')).toHaveLength(0)
+	})
+})
+
+/** A Medicamento the Planilla does not bring, as the review serves it. */
+function absent(id, codigo, producto) {
+	return { id, codigo, producto, farmaco: null, mg: null, unit: null }
+}
+
+const MISSING = [absent(7, 'F-007', 'Ficticio siete'), absent(8, 'F-008', 'Ficticio ocho')]
+
+/** A review whose only row changes nothing, so only a tick gives it something to apply. */
+function withMissing(missing = MISSING) {
+	return reactive({ batch: { id: 11, state: 'staged', retirements: [] }, rows: [judged(1, 'unchanged')], missing })
+}
+
+async function tick(name) {
+	[...document.querySelectorAll('.import-page__row input[type="checkbox"]')]
+		.find((box) => box.closest('.import-page__row').textContent.includes(name))
+		.click()
+	await nextTick()
+}
+
+describe('ImportPage and what the Planilla no longer brings', () => {
+	it('lists them in their own group, none ticked, before «Sin cambios»', async () => {
+		dialog(null, { review: withMissing() })
+		await openGroup('No vienen en la planilla (2)')
+
+		expect(groups().slice(-2)).toEqual(['No vienen en la planilla (2)', 'Sin cambios (1)'])
+		expect([...document.querySelectorAll('.import-page__row')].map((li) => [...li.querySelectorAll('strong, .import-page__hint')].map((part) => part.textContent.trim()))).toEqual([['Ficticio siete', 'F-007'], ['Ficticio ocho', 'F-008']])
+		expect([...document.querySelectorAll('.import-page__row input')].map((box) => box.checked)).toEqual([false, false])
+		expect(findButton('Aplicar').disabled).toBe(true)
+	})
+
+	it('applies a Lote with nothing to create or change and one ticked', async () => {
+		const wrapper = dialog(null, { review: withMissing() })
+		await openGroup('No vienen en la planilla (2)')
+		await tick('Ficticio ocho')
+
+		expect(document.querySelector('.import-page__bar strong').textContent).toBe('Se retiran: 1')
+		findButton('Aplicar').click()
+		expect(wrapper.emitted('apply')).toEqual([[11, [{ id: 8, codigo: 'F-008' }], [7, 8]]])
+	})
+
+	it('unticks one whose código changed or that left the list', async () => {
+		const wrapper = dialog(null, { review: withMissing() })
+		await openGroup('No vienen en la planilla (2)')
+		await tick('Ficticio siete')
+		await tick('Ficticio ocho')
+
+		await wrapper.setProps({ review: withMissing([absent(8, 'F-008B', 'Ficticio ocho')]) })
+
+		expect(document.querySelector('.import-page__row input').checked).toBe(false)
+		expect(findButton('Aplicar').disabled).toBe(true)
+	})
+
+	it('says which ones an applied Lote retired, with nothing to tick', async () => {
+		dialog(null, { review: { batch: { id: 3, state: 'applied', retirements: [MISSING[0]] }, rows: [], missing: [] } })
+		await openGroup('No vienen en la planilla (1)')
+
+		expect(document.querySelector('.import-page__row').textContent).toContain('Ficticio siete')
+		expect(document.querySelectorAll('.import-page__row input')).toHaveLength(0)
 	})
 })

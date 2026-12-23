@@ -18,6 +18,7 @@ export const GROUPS = [
 	{ id: 'create', label: 'Nuevos', hint: '' },
 	{ id: 'update', label: 'Cambian', hint: '' },
 	{ id: 'skipped', label: 'Están retirados', hint: 'Están retirados: la importación no los toca.' },
+	{ id: 'missing', label: 'No vienen en la planilla', hint: 'Están en Farmacia, pero no en tu planilla. Marca los que quieras retirar.' },
 	{ id: 'unchanged', label: 'Sin cambios', hint: '' },
 ]
 
