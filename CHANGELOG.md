@@ -9,6 +9,8 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- The import page offers «Descargar plantilla vacía»: an Excel file with every column of the Planilla and no rows,
+  with Código and «Mg» formatted as text (#222).
 - «Exportar planilla» offers Excel (.xlsx) as well as CSV; both import back unchanged (#221).
 - The import reads an Excel workbook (.xlsx, its first sheet) as well as a CSV, in the page and in `occ`, with the
   same columns and rules (#220).

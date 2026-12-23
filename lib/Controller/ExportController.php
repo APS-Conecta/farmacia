@@ -15,7 +15,7 @@ use OCP\AppFramework\Http\DataDownloadResponse;
 use OCP\IRequest;
 
 /**
- * The planilla's other door. One route, one file in the format asked for:
+ * The planilla's other door. The export is one file in the format asked for:
  * there is nothing to refuse — the whole live list is the export, and an
  * empty list is an honest headings-only planilla, not an error — and nothing
  * to confirm, because no personal data is involved (territorio's
@@ -40,6 +40,15 @@ class ExportController extends Controller {
 	#[NoCSRFRequired]
 	public function plain(string $format = 'csv'): DataDownloadResponse {
 		$file = $this->exports->export($format);
+
+		return new DataDownloadResponse($file['body'], $file['filename'], $file['mime']);
+	}
+
+	/** The empty Planilla to fill in: the export's headings and no rows. */
+	#[NoAdminRequired]
+	#[NoCSRFRequired]
+	public function template(): DataDownloadResponse {
+		$file = $this->exports->template();
 
 		return new DataDownloadResponse($file['body'], $file['filename'], $file['mime']);
 	}

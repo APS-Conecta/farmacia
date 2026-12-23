@@ -84,6 +84,14 @@ describe('ImportPage picking step', () => {
 	it('shows no stray comment marker as text', () => {
 		expect(dialog(null).text()).not.toContain('-->')
 	})
+
+	it('offers the empty template as a download', () => {
+		dialog(null)
+
+		const link = [...document.querySelectorAll('a')].find((a) => a.textContent.trim() === 'Descargar plantilla vacía')
+		expect(link.getAttribute('href')).toMatch(/\/apps\/farmacia\/export\/template$/)
+		expect(link.hasAttribute('download')).toBe(true)
+	})
 })
 
 describe('ImportPage picked file', () => {

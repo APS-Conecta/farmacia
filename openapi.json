@@ -1196,7 +1196,7 @@
         },
         {
             "name": "export",
-            "description": "The planilla's other door. One route, one file in the format asked for: there is nothing to refuse — the whole live list is the export, and an empty list is an honest headings-only planilla, not an error — and nothing to confirm, because no personal data is involved (territorio's plain/withContacts split and its export log exist for contacts farmacia never stores; the Not-Building line keeps it that way). GET, not POST, on purpose: the browser can navigate to the download, which makes it a plain link — no fetch, no blob handling, and no CSRF token. A bare navigation never sends one, so #[NoCSRFRequired] is what makes that allowed, not a property of GET (#1)."
+            "description": "The planilla's other door. The export is one file in the format asked for: there is nothing to refuse — the whole live list is the export, and an empty list is an honest headings-only planilla, not an error — and nothing to confirm, because no personal data is involved (territorio's plain/withContacts split and its export log exist for contacts farmacia never stores; the Not-Building line keeps it that way). GET, not POST, on purpose: the browser can navigate to the download, which makes it a plain link — no fetch, no blob handling, and no CSRF token. A bare navigation never sends one, so #[NoCSRFRequired] is what makes that allowed, not a property of GET (#1)."
         },
         {
             "name": "api",
