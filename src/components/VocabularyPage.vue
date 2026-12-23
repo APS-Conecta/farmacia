@@ -377,8 +377,11 @@ export default {
 	flex: 1 1 12rem;
 }
 
-.vocabulary-page__colour {
-	width: 9em;
+/* NcSelect's own min-width, 260px, pushes «Quitar» to a second line. */
+.vocabulary-page__row .vocabulary-page__colour {
+	width: 11em;
+	min-width: 0;
+	margin: 0;
 }
 
 .vocabulary-page__footnote {
@@ -386,6 +389,7 @@ export default {
 }
 
 .vocabulary-page__uses {
+	margin-inline-end: calc(var(--default-grid-baseline) * 2);
 	color: var(--color-text-maxcontrast);
 	white-space: nowrap;
 }
