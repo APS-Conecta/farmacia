@@ -6,15 +6,16 @@ declare(strict_types=1);
 
 namespace OCA\Farmacia\Service;
 
+use APS\Common\XlsxWriter;
 use DateTime;
 
 /**
  * The whole arsenal as one planilla — the export the import is the other
  * half of. Territorio's export answers a filtered set in four formats;
- * farmacia has one file of one set, so this is the thin one: the live
+ * farmacia has one set, as Excel or CSV, so this is the thin one: the live
  * arsenal through the one definition every consumer reads
  * (MedicationService::listAll — the browser's own document), the vocabulary
- * labels the planilla speaks, and the writer's dialect. Nothing is
+ * labels the planilla speaks, and the writers' dialects. Nothing is
  * filtered, because a narrowed copy would quietly stop being the
  * vademécum, and there is nothing to confirm or record — no personal data
  * anywhere in the app (the Not-Building line), so territorio's password
@@ -34,12 +35,12 @@ class ExportService {
 
 	/**
 	 * The arsenal as the {filename, mime, body} trio a download needs —
-	 * territorio's export shape, minus the format parameter the app does
-	 * not have.
+	 * territorio's export shape.
 	 *
+	 * @param string $format `xlsx` for an Excel workbook, anything else for CSV
 	 * @return array{filename: string, mime: string, body: string}
 	 */
-	public function export(): array {
+	public function export(string $format = 'csv'): array {
 		$categoryLabels = $this->labels($this->vocabulary->categories());
 		$channelLabels = $this->labels($this->vocabulary->abastece());
 
@@ -64,11 +65,31 @@ class ExportService {
 			$this->medications->listAll(),
 		);
 
+		$workbook = $format === 'xlsx';
+
 		return [
-			'filename' => 'farmacia-' . (new DateTime())->format('Y-m-d') . '.csv',
-			'mime' => 'text/csv; charset=utf-8',
-			'body' => $this->writer->write($rows),
+			'filename' => 'farmacia-' . (new DateTime())->format('Y-m-d') . ($workbook ? '.xlsx' : '.csv'),
+			'mime' => $workbook
+				? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+				: 'text/csv; charset=utf-8',
+			'body' => $workbook ? $this->workbook($rows) : $this->writer->write($rows),
 		];
+	}
+
+	/**
+	 * The CSV's cells as a workbook's bytes. XlsxWriter writes every cell as
+	 * text, so nothing runs as a formula and nothing is defused.
+	 *
+	 * @param list<array<string, mixed>> $rows
+	 */
+	private function workbook(array $rows): string {
+		$path = (string)tempnam(sys_get_temp_dir(), 'farmacia');
+		try {
+			XlsxWriter::write($path, $this->writer->rows($rows));
+			return (string)file_get_contents($path);
+		} finally {
+			unlink($path);
+		}
 	}
 
 	/**

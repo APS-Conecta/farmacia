@@ -4,31 +4,23 @@
 		mirrored: the person knows what the file carries before the browser
 		opens a save box. The download itself stays App.vue's (the S5
 		doctrine: App.vue owns every request), so this component only says
-		what the file is and emits.
+		what the file is and emits the format picked.
 	-->
-	<NcDialog name="Exportar planilla" @closing="$emit('close')">
-		<div class="export-dialog">
-			<p class="export-dialog__hint">
-				La lista completa de medicamentos como CSV, con todas las
-				columnas, lista para abrir en Excel o LibreOffice.
-			</p>
-			<p class="export-dialog__hint">
-				Las celdas con varios valores (GES, restricciones, canales de
-				abastece) van unidas con «|». El archivo se puede reimportar: la
-				revisión lo recibe fila por fila como cualquier planilla.
-			</p>
-			<p class="export-dialog__hint">
-				Los medicamentos retirados no van: la planilla es la lista que
-				la app muestra.
-			</p>
-		</div>
+	<NcDialog name="Exportar medicamentos" @closing="$emit('close')">
+		<p class="export-dialog__hint">
+			Descarga {{ count === 1 ? 'el medicamento activo' : `los ${count} medicamentos activos` }} con todas sus columnas.
+			Los retirados no van. Puedes editar el archivo y volver a importarlo.
+		</p>
 
 		<template #actions>
 			<NcButton variant="tertiary" @click="$emit('close')">
 				Cancelar
 			</NcButton>
-			<NcButton variant="primary" @click="$emit('download')">
-				Descargar
+			<NcButton variant="secondary" @click="$emit('download', 'csv')">
+				CSV
+			</NcButton>
+			<NcButton variant="primary" @click="$emit('download', 'xlsx')">
+				Excel
 			</NcButton>
 		</template>
 	</NcDialog>
@@ -43,17 +35,16 @@ export default {
 
 	components: { NcButton, NcDialog },
 
+	props: {
+		/** The active Medicamentos the file will carry. */
+		count: { type: Number, required: true },
+	},
+
 	emits: ['close', 'download'],
 }
 </script>
 
 <style scoped>
-.export-dialog {
-	display: flex;
-	flex-direction: column;
-	gap: calc(var(--default-grid-baseline) * 2);
-}
-
 .export-dialog__hint {
 	color: var(--color-text-maxcontrast);
 	margin: 0;

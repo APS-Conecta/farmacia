@@ -38,7 +38,14 @@ final class RoundTripTest extends IntegrationTestCase {
 		$this->exports = Server::get(ExportService::class);
 	}
 
-	public function testTheArsenalReimportedReadsUnchanged(): void {
+	/** @return iterable<string, array{string, string}> the format asked for and the file's media type */
+	public static function formats(): iterable {
+		yield 'csv' => ['csv', 'text/csv; charset=utf-8'];
+		yield 'xlsx' => ['xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'];
+	}
+
+	/** @dataProvider formats */
+	public function testTheListReimportedReadsUnchanged(string $format, string $mime): void {
 		$channel = $this->channel('Canal de prueba');
 		$this->medication('RT-001', [
 			'producto' => 'Paracetamol 500 mg comprimidos',
@@ -68,13 +75,17 @@ final class RoundTripTest extends IntegrationTestCase {
 			'mg' => '500',
 		], fromPlanilla: true)['id'];
 
-		$file = $this->exports->export();
-		self::assertSame('text/csv; charset=utf-8', $file['mime']);
-		self::assertMatchesRegularExpression('/^farmacia-\d{4}-\d{2}-\d{2}\.csv$/', $file['filename']);
+		// What a spreadsheet would rewrite: zeros, a ratio, a dot decimal and a formula.
+		$this->medication('00042', ['mg' => '1:1.000', 'unit' => 'dilución', 'observaciones' => '=1+1']);
+		$this->medication('RT-004', ['mg' => '2.5', 'unit' => 'mg']);
+
+		$file = $this->exports->export($format);
+		self::assertSame($mime, $file['mime']);
+		self::assertMatchesRegularExpression('/^farmacia-\d{4}-\d{2}-\d{2}\.' . $format . '$/', $file['filename']);
 
 		$review = $this->stage($file['body'], $file['filename']);
 
-		self::assertSame(3, $review['batch']['unchanged'], 'every exported row reads unchanged against the arsenal it came from');
+		self::assertSame(5, $review['batch']['unchanged'], 'every exported row reads unchanged against the list it came from');
 		self::assertSame(
 			0,
 			$review['batch']['created'] + $review['batch']['updated']
@@ -86,8 +97,28 @@ final class RoundTripTest extends IntegrationTestCase {
 			self::assertNull($row['notes']);
 		}
 		$cells = array_column(array_column($review['rows'], 'payload'), null, 'codigo');
+		self::assertSame(['1:1.000', '=1+1'], [$cells['00042']['mg'], $cells['00042']['observaciones']]);
+		self::assertSame('2.5', $cells['RT-004']['mg']);
 		self::assertSame('Precaución', $cells['RT-001']['breastfeedingLevel']);
 		self::assertSame('Aviso ficticio sin nivel', $cells['RT-002']['breastfeedingNote']);
+	}
+
+	public function testTheWorkbookHoldsTextCellsAndNoFormula(): void {
+		$this->medication('00042', ['mg' => '1:1.000', 'unit' => 'dilución', 'observaciones' => '=1+1']);
+
+		$path = (string)tempnam(sys_get_temp_dir(), 'farmacia');
+		file_put_contents($path, $this->exports->export('xlsx')['body']);
+		$zip = new \ZipArchive();
+		$zip->open($path);
+		$sheet = (string)$zip->getFromName('xl/worksheets/sheet1.xml');
+		$zip->close();
+		unlink($path);
+
+		self::assertStringNotContainsString('<f', $sheet);
+		self::assertSame(preg_match_all('/<c /', $sheet), preg_match_all('/<c r="[A-Z]+\d+" t="inlineStr">/', $sheet));
+		foreach (['00042', '1:1.000', '=1+1'] as $text) {
+			self::assertStringContainsString('>' . $text . '</t>', $sheet);
+		}
 	}
 
 	public function testARestrictionCarryingTheSeparatorSurfacesForReview(): void {

@@ -223,6 +223,10 @@ exported="$(as_reader -w ' HTTP %{http_code}' "http://localhost/index.php/apps/$
 expect "$exported" ' HTTP 403' \
 	"an account in no group cannot export" \
 	"an account in no group was NOT refused the export"
+expect "$(web -o /dev/null -w '%{content_type}' "http://localhost/index.php/apps/$APP/export?format=xlsx")" \
+	'spreadsheetml.sheet' \
+	"an editor's ?format=xlsx downloads the Excel workbook" \
+	"?format=xlsx did not answer with a workbook"
 
 # --- the icon ----------------------------------------------------------------
 # The navigation endpoint reports a path whether or not the file exists; what

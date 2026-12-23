@@ -115,6 +115,11 @@ class ImportService {
 			$line = $readRow['line'];
 			$codigo = trim((string)($readRow['cells']['codigo'] ?? ''));
 
+			// A «Mg» cell holding the stored value's own text stays as written: «2.5» is not «2,5».
+			if (isset($readRow['mgRaw']) && $readRow['mgRaw'] === ($stored[$codigo]['comparable']['mg'] ?? null)) {
+				$readRow['cells']['mg'] = $readRow['mgRaw'];
+			}
+
 			$judged = $this->judgeLine(
 				$readRow['cells'],
 				$firstLine[$codigo] ?? null,
