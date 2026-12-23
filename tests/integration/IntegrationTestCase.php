@@ -6,6 +6,8 @@ declare(strict_types=1);
 
 namespace OCA\Farmacia\Tests\Integration;
 
+use APS\Common\Csv;
+use APS\Common\XlsxWriter;
 use OC\DB\Connection;
 use OC\DB\MigrationService;
 use OCA\Farmacia\Command\Import;
@@ -280,6 +282,14 @@ abstract class IntegrationTestCase extends TestCase {
 		$this->createdBatches[] = (int)$review['batch']['id'];
 
 		return $review;
+	}
+
+	/** A CSV written as the workbook of the same cells; the caller removes it. */
+	protected function workbook(string $csv): string {
+		$path = sys_get_temp_dir() . '/farmacia-' . bin2hex(random_bytes(6)) . '.xlsx';
+		XlsxWriter::write($path, Csv::rows($csv));
+
+		return $path;
 	}
 
 	/**

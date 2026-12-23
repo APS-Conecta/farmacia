@@ -106,6 +106,7 @@ class ImportService {
 		$levels = $this->levelIndex();
 		$stored = $this->storedByCodigo();
 
+		$workbook = CsvReader::isWorkbook($filename);
 		$counts = array_fill_keys(ImportRow::DISPOSITIONS, 0);
 		$firstLine = [];
 		$entities = [];
@@ -121,6 +122,7 @@ class ImportService {
 				$categories,
 				$channels,
 				$levels,
+				$workbook,
 			);
 			if ($codigo !== '') {
 				$firstLine[$codigo] ??= $line;
@@ -248,6 +250,8 @@ class ImportService {
 		}
 
 		$cells = CsvReader::corrected($input);
+		$cells += array_intersect_key(json_decode($row->getPayload(), true) ?? [], ['mgTyped' => 0]);
+		$workbook = CsvReader::isWorkbook((string)$batch->getOriginalFilename());
 		$codigoOf = static fn (array $payload): string => trim((string)($payload['codigo'] ?? ''));
 		$payloadOf = static fn (ImportRow $r): array => json_decode($r->getPayload(), true) ?? [];
 		$touched = array_filter([$codigoOf($payloadOf($row)), $codigoOf($cells)]);
@@ -257,7 +261,7 @@ class ImportService {
 		$levels = $this->levelIndex();
 		$stored = $this->storedByCodigo();
 
-		$this->batches->transactionally(function () use ($batch, $rowId, $cells, $codigoOf, $payloadOf, $touched, $categories, $channels, $levels, $stored): void {
+		$this->batches->transactionally(function () use ($batch, $rowId, $cells, $codigoOf, $payloadOf, $touched, $categories, $channels, $levels, $stored, $workbook): void {
 			$firstLine = [];
 			foreach ($this->rows->findAllForBatch((int)$batch->getId()) as $sibling) {
 				$before = $payloadOf($sibling);
@@ -266,7 +270,7 @@ class ImportService {
 				$codigo = $codigoOf($payload);
 				if ($corrected || in_array($codigo, $touched, true)) {
 					$match = $stored[$codigo] ?? null;
-					$judged = $this->judgeLine($payload, $firstLine[$codigo] ?? null, $match, $categories, $channels, $levels);
+					$judged = $this->judgeLine($payload, $firstLine[$codigo] ?? null, $match, $categories, $channels, $levels, $workbook);
 					// A row judged against a record whose código changed since stays an update,
 					// so the apply refuses it instead of creating a second Medicamento (#56).
 					if ($match === null && $codigo === $codigoOf($before) && $judged['disposition'] === ImportRow::DISPOSITION_CREATE
@@ -292,10 +296,10 @@ class ImportService {
 	 * @param ?int $owner the earlier line with this row's código
 	 * @return array{payload: array<string, mixed>, disposition: string, status: string, notes: ?string}
 	 */
-	private function judgeLine(array $cells, ?int $owner, ?array $stored, array $categories, array $channels, array $levels): array {
+	private function judgeLine(array $cells, ?int $owner, ?array $stored, array $categories, array $channels, array $levels, bool $workbook): array {
 		$codigo = trim((string)($cells['codigo'] ?? ''));
 		if ($codigo === '' || $owner === null) {
-			return $this->judge($cells, $codigo === '' ? null : $stored, $categories, $channels, $levels);
+			return $this->judge($cells, $codigo === '' ? null : $stored, $categories, $channels, $levels, $workbook);
 		}
 
 		// The Planilla repeats a código. The FIRST row owns it — the Planilla's first word is the
@@ -357,7 +361,7 @@ class ImportService {
 	 * @param array<string, int> $levels folded slug → breastfeeding level id
 	 * @return array{payload: array<string, mixed>, disposition: string, status: string, notes: ?string}
 	 */
-	private function judge(array $cells, ?array $stored, array $categories, array $channels, array $levels): array {
+	private function judge(array $cells, ?array $stored, array $categories, array $channels, array $levels, bool $workbook): array {
 		$payload = $cells;
 		$problems = [];
 		$pending = [];
@@ -418,6 +422,15 @@ class ImportService {
 			$payload = $this->concentration($payload, $stored);
 		} catch (InvalidMedicationException $e) {
 			$problems[$e->getMessage() === MedicationService::UNIT_WITHOUT_VALUE ? 'mg' : 'unit'][] = $e->getMessage();
+		}
+
+		// The stored value stays as written, and so does one typed beside its unit (mgTyped).
+		$mg = trim((string)($cells['mg'] ?? ''));
+		if ($workbook && $mg !== trim((string)($stored['comparable']['mg'] ?? '')) && $mg !== ($cells['mgTyped'] ?? null)) {
+			$sentence = CsvReader::twoReadings($mg);
+			if ($sentence !== null) {
+				$problems['mg'][] = $sentence;
+			}
 		}
 
 		foreach (MedicationService::CELL_CAPS as $key => [$max, $column]) {
@@ -567,6 +580,7 @@ class ImportService {
 					throw new InvalidMedicationException(sprintf('la celda Mg dice «%s» y la celda Unidad «%s»: deja una sola unidad', $mg, $unit));
 				}
 				[$payload['mg'], $payload['unit']] = [$value, $inCell];
+				$payload['mgTyped'] = $value;
 			}
 		}
 

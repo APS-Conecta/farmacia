@@ -7,6 +7,11 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- In an Excel Planilla, a «Mg» value such as «3.125», which may be 3,125 or 3125, is a problem of its row until the
+  person writes which; the value already stored stays as written (#293).
+
 ### Added
 
 - The import reads an Excel workbook (.xlsx, its first sheet) as well as a CSV, in the page and in `occ`, with the

@@ -7,6 +7,7 @@ declare(strict_types=1);
 
 namespace OCA\Farmacia\Tests\Integration;
 
+use OCA\Farmacia\Db\MedicationMapper;
 use OCA\Farmacia\Exception\InvalidImportException;
 use OCA\Farmacia\Service\ApplyService;
 use OCA\Farmacia\Service\CsvReader;
@@ -52,6 +53,32 @@ final class ImportCorrectionTest extends IntegrationTestCase {
 		self::assertSame(['create', 'staged', null, []], [$whole['disposition'], $whole['status'], $whole['notes'], $whole['payload']['problems']]);
 		self::assertSame(['500', 'mcg', ['7']], [$whole['payload']['mg'], $whole['payload']['unit'], $whole['payload']['ges']]);
 		self::assertSame($before, count($medications->listAll()), 'nothing is written until the lote is applied');
+	}
+
+	public function testAValueThatReadsTwoWaysStaysAProblemUntilTheFormSaysWhich(): void {
+		$path = $this->workbook("Código;Producto;Categoría;Mg;Unidad\n"
+			. "COR-030;Ambiguo;Categoría inexistente;3.125;mg\n"
+			. "COR-031;Escrito;Categoría inexistente;3.125 mg;\n"
+			. "COR-032;Número;Otros;5;mg\n");
+		try {
+			$doc = $this->stage((string)file_get_contents($path), 'corregir.xlsx');
+		} finally {
+			unlink($path);
+		}
+		[$ambiguous, $typed, $number] = $doc['rows'];
+
+		$still = $this->correct($ambiguous, ['categoria' => 'Otros']);
+		self::assertSame(['mg'], array_keys($still['payload']['problems']));
+		$said = $this->correct($still, ['mg' => '3,125']);
+		self::assertSame(['create', []], [$said['disposition'], $said['payload']['problems']]);
+
+		// The unit typed with the value already said which, once the cell is split.
+		self::assertSame([], $this->correct($typed, ['categoria' => 'Otros'])['payload']['problems']);
+		self::assertSame(['mg'], array_keys($this->correct($number, ['mg' => '1.000'])['payload']['problems']));
+
+		Server::get(ApplyService::class)->apply((int)$doc['batch']['id']);
+		$this->registerByCodigo('COR-030', 'COR-031');
+		self::assertSame('3,125', Server::get(MedicationMapper::class)->findByCodigo('COR-030')->getMg());
 	}
 
 	public function testChangingTheCodigoJudgesTheRowsAgainAgainstEachOtherAndTheStoredRecords(): void {
