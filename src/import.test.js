@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { BATCH_STATE_LABELS, changeValue, groupOf, GROUPS, pendingRows, revertCounters } from '../src/import.js'
+import { BATCH_STATE_LABELS, changeValue, groupOf, GROUPS, revertCounters } from '../src/import.js'
 
 describe('revertCounters', () => {
 	it('says how many records the undo put back and how many it left as they were', () => {
@@ -17,19 +17,6 @@ describe('revertCounters', () => {
 
 	it('is never an empty line', () => {
 		expect(revertCounters({ updated: 0, skipped: 0 })).toBe('0 deshechos')
-	})
-})
-
-describe('pendingRows', () => {
-	it('keeps only the rows that owe a decision, in planilla order', () => {
-		const rows = [
-			{ id: 1, status: 'staged' },
-			{ id: 2, status: 'unresolved-vocabulary' },
-			{ id: 3, status: 'invalid' },
-			{ id: 4, status: 'unresolved-vocabulary' },
-		]
-
-		expect(pendingRows(rows).map((row) => row.id)).toEqual([2, 4])
 	})
 })
 

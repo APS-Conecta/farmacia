@@ -8,7 +8,9 @@ namespace OCA\Farmacia\Tests\Integration;
 
 use OC\DB\Connection;
 use OC\DB\MigrationService;
+use OCA\Farmacia\Command\Import;
 use OCA\Farmacia\Db\CategoryMapper;
+use OCA\Farmacia\Db\MedicationMapper;
 use OCA\Farmacia\Service\ImportService;
 use OCA\Farmacia\Service\MedicationService;
 use OCA\Farmacia\Service\VocabularyService;
@@ -20,6 +22,7 @@ use OCP\IUserManager;
 use OCP\IUserSession;
 use OCP\Server;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Console\Tester\CommandTester;
 
 /**
  * Shared plumbing for tests that run against the throwaway instance's real
@@ -215,6 +218,34 @@ abstract class IntegrationTestCase extends TestCase {
 		$this->created[] = $id;
 
 		return $id;
+	}
+
+	/** Register medications a test made some other way than medication(), so tearDown removes them. */
+	protected function registerByCodigo(string ...$codigos): void {
+		$mapper = Server::get(MedicationMapper::class);
+		foreach ($codigos as $codigo) {
+			$this->created[] = (int)$mapper->findByCodigo($codigo)->getId();
+		}
+	}
+
+	/**
+	 * `occ farmacia:import --apply` over a planilla, its Lote registered for cleanup.
+	 *
+	 * @param array<string, string> $options
+	 */
+	protected function occImportApply(string $planilla, array $options = []): CommandTester {
+		$path = (string)tempnam(sys_get_temp_dir(), 'farmacia');
+		file_put_contents($path, $planilla);
+		$command = new CommandTester(Server::get(Import::class));
+		try {
+			$command->execute(['archivo' => $path, '--apply' => true] + $options);
+		} finally {
+			unlink($path);
+		}
+		preg_match('/Lote #(\d+)/', $command->getDisplay(), $lote);
+		$this->createdBatches[] = (int)($lote[1] ?? 0);
+
+		return $command;
 	}
 
 	/** An upgrade runs the step alone, on a table that lacks the column; a second run finds it and changes nothing. */

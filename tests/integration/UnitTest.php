@@ -282,10 +282,13 @@ final class UnitTest extends IntegrationTestCase {
 	public function testAPlanillaOverAStoredUnitAndItsUndo(string $headings, string $cells, string $disposition, ?string $mg, ?string $unit): void {
 		$this->medication('UN-OVER', ['mg' => '500', 'unit' => 'mg']);
 		$apply = Server::get(ApplyService::class);
-		$doc = $this->stage("Código;$headings\nUN-OVER;$cells\n");
+		// The second row gives the lote something to apply when the first one changes nothing.
+		$none = str_repeat(';', substr_count($headings, ';') + 1);
+		$doc = $this->stage("Código;Producto;Categoría;$headings\nUN-OVER;Producto de prueba;Otros;$cells\nUN-NEW;Producto nuevo;Otros$none\n");
 		self::assertSame($disposition, $doc['rows'][0]['disposition']);
 
 		$apply->apply((int)$doc['batch']['id']);
+		$this->registerByCodigo('UN-NEW');
 		$stored = $this->stored('UN-OVER');
 		self::assertSame([$mg, $unit], [$stored['mg'], $stored['unit']]);
 

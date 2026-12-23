@@ -44,7 +44,7 @@ final class ImportStagingTest extends IntegrationTestCase {
 
 		$batch = $doc['batch'];
 		self::assertSame('staged', $batch['state']);
-		self::assertSame(5, $batch['created']);
+		self::assertSame([1, 4], [$batch['created'], $batch['unsupported']], 'a row that owes a channel does not enter');
 		self::assertSame(hash('sha256', $contents), $batch['fileHash']);
 		self::assertSame('planilla.csv', $batch['originalFilename']);
 		self::assertSame('test', $batch['actor']);

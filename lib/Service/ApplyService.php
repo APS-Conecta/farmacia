@@ -75,13 +75,14 @@ class ApplyService {
 	 * counters re-tallied from the rows as they were walked — the stage-time
 	 * plan is stale the moment a correction re-judged a row.
 	 *
-	 * Rows the review triaged as invalid (unsupported) never land, and do not
-	 * stop the others: one bad row costing the person the other four hundred
-	 * is what the staged review exists to prevent.
+	 * A row with a problem, unknown vocabulary included, is left out and does
+	 * not stop the others: one bad row costing the person the other four
+	 * hundred is what the staged review exists to prevent. It is stored as
+	 * unsupported, so the counters and the revert take it for what it was.
 	 *
 	 * @return array{batch: array<string, mixed>, rows: list<array<string, mixed>>} the review document, re-served: the batch applied, its rows with their before-images
 	 * @throws DoesNotExistException when there is no such batch
-	 * @throws InvalidImportException when the batch is not staged, a row still owes a decision, or the world moved under a row
+	 * @throws InvalidImportException when the batch is not staged, no row creates or updates, or the world moved under a row
 	 */
 	public function apply(int $batchId): array {
 		$batch = $this->batches->find($batchId);
@@ -92,21 +93,22 @@ class ApplyService {
 
 		$rows = $this->rows->findAllForBatch($batchId);
 
-		$undecided = count(array_filter(
+		$landing = array_filter(
 			$rows,
-			static fn (ImportRow $row): bool => $row->getStatus() === ImportRow::STATUS_UNRESOLVED_VOCABULARY,
-		));
-		if ($undecided > 0) {
-			throw new InvalidImportException(sprintf(
-				'%d fila(s) esperan una decisión de vocabulario antes de aplicar.',
-				$undecided,
-			));
+			static fn (ImportRow $row): bool => in_array($row->outcome(), [ImportRow::DISPOSITION_CREATE, ImportRow::DISPOSITION_UPDATE], true),
+		);
+		if ($landing === []) {
+			throw new InvalidImportException('No hay nada que aplicar: ninguna fila crea ni cambia un medicamento.');
 		}
 
 		return $this->batches->transactionally(function () use ($batch, $rows, $batchId): array {
 			$counts = array_fill_keys(ImportRow::DISPOSITIONS, 0);
 
 			foreach ($rows as $row) {
+				if ($row->outcome() !== $row->getDisposition()) {
+					$row->setDisposition($row->outcome());
+					$this->rows->update($row);
+				}
 				$counts[$row->getDisposition()]++;
 
 				if ($row->getDisposition() === ImportRow::DISPOSITION_CREATE) {

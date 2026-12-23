@@ -738,6 +738,8 @@ describe('a late list read does not undo the undo (#96)', () => {
 // asked for it.
 const STAGED = batch({ id: 7, state: 'staged', appliedAt: null, updated: 40 })
 const REVIEW = { batch: STAGED, rows: [] }
+/** A review with a row to apply, so «Aplicar» takes the press. */
+const APPLIABLE = { batch: STAGED, rows: [{ id: 1, batchId: 7, lineNumber: 2, codigo: 'F-009', payload: {}, disposition: 'create', status: 'staged', notes: null }] }
 const UPLOAD_SENTENCE = 'El archivo no tiene filas debajo del encabezado.'
 const UPLOAD_REFUSAL = { response: { status: 422, data: { message: UPLOAD_SENTENCE } } }
 
@@ -837,6 +839,30 @@ describe('a late Revisar answer lands only in the page that asked (#72)', () => 
 
 		expect(importPage().props('busy')).toBe(false)
 		expect(importPage().props('review')).toEqual(REVIEW)
+	})
+
+	it('an apply answered after a reopen leaves the new page busy until its own flight answers', async () => {
+		vi.stubGlobal('location', { reload: vi.fn() })
+		await openImport()
+		const upload = await heldUpload()
+		await upload.resolve(APPLIABLE)
+		const apply = hold('post')
+		await clickInDialog('Aplicar')
+		await reopenImport([APPLIED, STAGED])
+		const fresh = await heldReopen(7)
+
+		// The apply re-reads the list of runs.
+		axios.get.mockResolvedValueOnce({ data: [APPLIED] })
+		await apply.resolve({ batch: { ...STAGED, state: 'applied' }, rows: [] })
+
+		expect(importPage().props('review')).toBe(null)
+		expect(importPage().props('busy')).toBe(true)
+
+		await fresh.resolve(REVIEW)
+
+		expect(importPage().props('busy')).toBe(false)
+		expect(importPage().props('review')).toEqual(REVIEW)
+		vi.unstubAllGlobals()
 	})
 
 	it('an upload answered while its page is open lands its review and lists its lote', async () => {
@@ -1046,6 +1072,20 @@ describe('the import reloads keep the view (#94)', () => {
 		await type({ Buscar: 'amoxi' })
 	}
 
+	it('keeps the page open on the applied lote after Aplicar, and reloads on Volver', async () => {
+		await openImport()
+		const upload = await heldUpload()
+		await upload.resolve(APPLIABLE)
+		axios.post.mockResolvedValueOnce({ data: { batch: { ...STAGED, state: 'applied' }, rows: [] } })
+
+		await clickInDialog('Aplicar')
+
+		expect(wrapper.text()).toContain('Lote aplicado.')
+		expect(reload).not.toHaveBeenCalled()
+		await clickInDialog(BACK)
+		expect(reload).toHaveBeenCalledTimes(1)
+	})
+
 	/** Each import reload, driven the way a person drives it. */
 	const importReloads = [
 		['the Volver after a Deshacer', async () => {
@@ -1062,9 +1102,18 @@ describe('the import reloads keep the view (#94)', () => {
 		}],
 		['a successful Aplicar', async () => {
 			const upload = await heldUpload()
-			await upload.resolve(REVIEW)
-			axios.post.mockResolvedValueOnce({ data: APPLIED })
+			await upload.resolve(APPLIABLE)
+			axios.post.mockResolvedValueOnce({ data: { batch: APPLIED, rows: [] } })
 			await clickInDialog('Aplicar')
+			await clickInDialog(BACK)
+		}],
+		['an Aplicar that lands after Volver', async () => {
+			const upload = await heldUpload()
+			await upload.resolve(APPLIABLE)
+			const apply = hold('post')
+			await clickInDialog('Aplicar')
+			await clickInDialog(BACK)
+			await apply.resolve({ batch: APPLIED, rows: [] })
 		}],
 	]
 
@@ -1099,7 +1148,7 @@ describe('the import reloads keep the view (#94)', () => {
 		}],
 		['a refused Aplicar', async () => {
 			const upload = await heldUpload()
-			await upload.resolve(REVIEW)
+			await upload.resolve(APPLIABLE)
 			axios.post.mockRejectedValueOnce(REFUSED)
 			await clickInDialog('Aplicar')
 		}],

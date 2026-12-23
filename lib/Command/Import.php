@@ -6,7 +6,6 @@ declare(strict_types=1);
 
 namespace OCA\Farmacia\Command;
 
-use OCA\Farmacia\Db\ImportRow;
 use OCA\Farmacia\Exception\InvalidImportException;
 use OCA\Farmacia\Service\ApplyService;
 use OCA\Farmacia\Service\ImportService;
@@ -40,10 +39,8 @@ class Import extends Command {
 			// There is no logged-in user on the command line, so the batch
 			// would otherwise record what happened and never who asked for it.
 			->addOption('actor', null, InputOption::VALUE_REQUIRED, 'Quién ejecuta la importación', 'occ')
-			// The clean-planilla path: stage and land in one run, for the file
-			// whose every row resolved at stage time. A planilla that still
-			// owes a category or a channel is refused here and stays staged — those rows
-			// are the review screen's to correct, and the refusal says so.
+			// Stage and land in one run. Rows with a problem are left out; with
+			// nothing to apply, the run is refused and the Lote stays staged.
 			->addOption('apply', null, InputOption::VALUE_NONE, 'Aplicar el lote inmediatamente después de revisarlo');
 	}
 
@@ -82,13 +79,7 @@ class Import extends Command {
 			$batch['unsupported'],
 		));
 
-		$undecided = count(array_filter(
-			$review['rows'],
-			static fn (array $row): bool => $row['status'] === ImportRow::STATUS_UNRESOLVED_VOCABULARY,
-		));
-		if ($undecided > 0) {
-			$output->writeln(sprintf('%d fila(s) esperan una decisión de vocabulario.', $undecided));
-		}
+		$this->sayLeftOut($output, $batch, 'entran');
 
 		if (!$input->getOption('apply')) {
 			$output->writeln('Revisa el lote en Farmacia: Importar planilla.');
@@ -118,7 +109,16 @@ class Import extends Command {
 			$appliedBatch['duplicates'],
 			$appliedBatch['unsupported'],
 		));
+		$this->sayLeftOut($output, $appliedBatch, 'entraron');
 
 		return Command::SUCCESS;
+	}
+
+	/** @param array<string, mixed> $batch ImportBatch::toClient() */
+	private function sayLeftOut(OutputInterface $output, array $batch, string $verb): void {
+		$leftOut = $batch['unsupported'] + $batch['duplicates'];
+		if ($leftOut > 0) {
+			$output->writeln(sprintf('%d fila(s) duplicadas o con problemas no %s.', $leftOut, $verb));
+		}
 	}
 }
