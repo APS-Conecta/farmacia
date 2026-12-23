@@ -37,6 +37,11 @@ began. It counts nothing (ADR-0004): no quantity, note, alternative or end date.
 **Nota de embarazo**: optional free text beside the Categoría FDA. A note without a letter is still
 «sin dato».
 
+**Nivel de lactancia**: one of the pharmacy's levels of breastfeeding risk, ordered from most to least,
+each with a name and a colour (rojo, naranja, verde or gris). An instance is installed with «Evitar»,
+«Precaución» and «Compatible». A Medicamento has one or none, and an optional **Nota de lactancia**.
+No level is «sin dato», not the same as compatible. The app ships no breastfeeding data.
+
 **Retirar / restaurar**: logical removal and recovery. Nothing is deleted. _Avoid_: eliminar.
 
 **Ficha**: the read-only view of one Medicamento in the right-hand panel, safety first. An editor's

@@ -47,6 +47,10 @@ use OCP\AppFramework\Db\Entity;
  * @method void setFdaEmbarazo(?string $fdaEmbarazo)
  * @method ?string getPregnancyNote()
  * @method void setPregnancyNote(?string $pregnancyNote)
+ * @method ?int getBreastfeedingLevelId()
+ * @method void setBreastfeedingLevelId(?int $breastfeedingLevelId)
+ * @method ?string getBreastfeedingNote()
+ * @method void setBreastfeedingNote(?string $breastfeedingNote)
  * @method ?string getAjusteRenal()
  * @method void setAjusteRenal(?string $ajusteRenal)
  * @method int getCategoryId()
@@ -76,6 +80,8 @@ class Medication extends Entity {
 	protected $riesgoColinergicoAm = false;
 	protected $fdaEmbarazo = null;
 	protected $pregnancyNote = null;
+	protected $breastfeedingLevelId = null;
+	protected $breastfeedingNote = null;
 	protected $ajusteRenal = null;
 	protected $categoryId = 0;
 	protected $retired = false;
@@ -90,6 +96,7 @@ class Medication extends Entity {
 
 	public function __construct() {
 		$this->addType('categoryId', 'integer');
+		$this->addType('breastfeedingLevelId', 'integer');
 		$this->addType('trazador', 'boolean');
 		$this->addType('riesgoColinergicoAm', 'boolean');
 		$this->addType('retired', 'boolean');
@@ -105,9 +112,10 @@ class Medication extends Entity {
 	 * beside this array — the entity cannot reach them (territorio's doctrine).
 	 *
 	 * @param ?string $updatedBy the display name of the account that made the last change; the uid never travels
+	 * @param ?string $breastfeedingLevel the level's name
 	 * @return array<string, mixed>
 	 */
-	public function toClient(?string $updatedBy = null): array {
+	public function toClient(?string $updatedBy = null, ?string $breastfeedingLevel = null): array {
 		return [
 			'id' => (int)$this->getId(),
 			'codigo' => $this->getCodigo(),
@@ -125,6 +133,9 @@ class Medication extends Entity {
 			'riesgoColinergicoAm' => (bool)$this->getRiesgoColinergicoAm(),
 			'fdaEmbarazo' => $this->getFdaEmbarazo(),
 			'pregnancyNote' => $this->getPregnancyNote(),
+			'breastfeedingLevelId' => $this->getBreastfeedingLevelId(),
+			'breastfeedingLevel' => $breastfeedingLevel,
+			'breastfeedingNote' => $this->getBreastfeedingNote(),
 			'ajusteRenal' => $this->getAjusteRenal(),
 			'categoryId' => $this->getCategoryId(),
 			'retired' => (bool)$this->getRetired(),
@@ -151,6 +162,8 @@ class Medication extends Entity {
 			'riesgoColinergicoAm' => $this->getRiesgoColinergicoAm(),
 			'fdaEmbarazo' => $this->getFdaEmbarazo(),
 			'pregnancyNote' => $this->getPregnancyNote(),
+			'breastfeedingLevelId' => $this->getBreastfeedingLevelId(),
+			'breastfeedingNote' => $this->getBreastfeedingNote(),
 			'ajusteRenal' => $this->getAjusteRenal(),
 			'categoryId' => $this->getCategoryId(),
 		];

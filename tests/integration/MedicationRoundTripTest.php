@@ -490,6 +490,53 @@ final class MedicationRoundTripTest extends IntegrationTestCase {
 		self::assertSame([[], [], []], [$stored['ges'], $stored['restricciones'], $stored['abastece']]);
 	}
 
+	public function testTheBreastfeedingLevelAndNoteAreStoredAndServedByName(): void {
+		$id = $this->medication('BF-001');
+		self::assertNull($this->service->read($id)['breastfeedingLevel'], 'a Medicamento starts at «Sin dato»');
+
+		// The level alone, so a save that changes only it is written.
+		$this->service->update($id, ['breastfeedingLevelId' => $this->levelId('Precaución')]);
+		$this->service->update($id, ['breastfeedingNote' => 'Aviso ficticio']);
+		$stored = $this->service->read($id);
+		self::assertSame(['Precaución', 'Aviso ficticio'], [$stored['breastfeedingLevel'], $stored['breastfeedingNote']]);
+
+		$this->service->update($id, ['breastfeedingLevelId' => null]);
+		self::assertNull($this->service->read($id)['breastfeedingLevel']);
+
+		// A form-encoded id and its blank.
+		$this->service->update($id, ['breastfeedingLevelId' => (string)$this->levelId('Evitar')]);
+		self::assertSame('Evitar', $this->service->read($id)['breastfeedingLevel']);
+		$this->service->update($id, ['breastfeedingLevelId' => '']);
+		self::assertNull($this->service->read($id)['breastfeedingLevel']);
+
+		$this->expectExceptionMessage('El nivel de lactancia 999999 no existe.');
+		$this->service->update($id, ['breastfeedingLevelId' => 999999]);
+	}
+
+	public function testAnUnknownBreastfeedingLevelIsRefused(): void {
+		$this->expectException(InvalidMedicationException::class);
+		$this->expectExceptionMessage('El nivel de lactancia 999999 no existe.');
+
+		$this->medication('BF-002', ['breastfeedingLevelId' => 999999]);
+	}
+
+	public function testABreastfeedingLevelThatIsNotANumberIsRefused(): void {
+		$this->expectException(InvalidMedicationException::class);
+		$this->expectExceptionMessage('El nivel de lactancia tiene que ser un número.');
+
+		$this->medication('BF-003', ['breastfeedingLevelId' => ['1']]);
+	}
+
+	public function testTheMigrationAddsTheBreastfeedingColumnsAndEveryRecordStartsWithoutData(): void {
+		$id = $this->medication('BF-MIG');
+
+		$this->upgradeColumn('breastfeeding_level_id', '001600Date20261223010000');
+		$this->upgradeColumn('breastfeeding_note', '001600Date20261223010000');
+
+		$stored = $this->service->read($id);
+		self::assertSame([null, null], [$stored['breastfeedingLevel'], $stored['breastfeedingNote']]);
+	}
+
 	public function testTheMigrationAddsThePregnancyNoteColumn(): void {
 		$this->upgradeColumn('pregnancy_note', '001600Date20261223000000');
 

@@ -117,7 +117,7 @@
                 ],
                 "responses": {
                     "200": {
-                        "description": "The list — every medication's full payload, children attached (the served 25 keys: Medication::toClient()'s 22 + ges/restricciones/abastece)",
+                        "description": "The list — every medication's full payload, children attached (the served 28 keys: Medication::toClient()'s 25 + ges/restricciones/abastece)",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -157,6 +157,9 @@
                                                             "riesgoColinergicoAm",
                                                             "fdaEmbarazo",
                                                             "pregnancyNote",
+                                                            "breastfeedingLevelId",
+                                                            "breastfeedingLevel",
+                                                            "breastfeedingNote",
                                                             "ajusteRenal",
                                                             "categoryId",
                                                             "retired",
@@ -225,6 +228,19 @@
                                                                 "nullable": true
                                                             },
                                                             "pregnancyNote": {
+                                                                "type": "string",
+                                                                "nullable": true
+                                                            },
+                                                            "breastfeedingLevelId": {
+                                                                "type": "integer",
+                                                                "format": "int64",
+                                                                "nullable": true
+                                                            },
+                                                            "breastfeedingLevel": {
+                                                                "type": "string",
+                                                                "nullable": true
+                                                            },
+                                                            "breastfeedingNote": {
                                                                 "type": "string",
                                                                 "nullable": true
                                                             },
@@ -320,6 +336,9 @@
                                                             "riesgoColinergicoAm",
                                                             "fdaEmbarazo",
                                                             "pregnancyNote",
+                                                            "breastfeedingLevelId",
+                                                            "breastfeedingLevel",
+                                                            "breastfeedingNote",
                                                             "ajusteRenal",
                                                             "categoryId",
                                                             "retired",
@@ -388,6 +407,19 @@
                                                                 "nullable": true
                                                             },
                                                             "pregnancyNote": {
+                                                                "type": "string",
+                                                                "nullable": true
+                                                            },
+                                                            "breastfeedingLevelId": {
+                                                                "type": "integer",
+                                                                "format": "int64",
+                                                                "nullable": true
+                                                            },
+                                                            "breastfeedingLevel": {
+                                                                "type": "string",
+                                                                "nullable": true
+                                                            },
+                                                            "breastfeedingNote": {
                                                                 "type": "string",
                                                                 "nullable": true
                                                             },
@@ -483,6 +515,9 @@
                                                             "riesgoColinergicoAm",
                                                             "fdaEmbarazo",
                                                             "pregnancyNote",
+                                                            "breastfeedingLevelId",
+                                                            "breastfeedingLevel",
+                                                            "breastfeedingNote",
                                                             "ajusteRenal",
                                                             "categoryId",
                                                             "retired",
@@ -551,6 +586,19 @@
                                                                 "nullable": true
                                                             },
                                                             "pregnancyNote": {
+                                                                "type": "string",
+                                                                "nullable": true
+                                                            },
+                                                            "breastfeedingLevelId": {
+                                                                "type": "integer",
+                                                                "format": "int64",
+                                                                "nullable": true
+                                                            },
+                                                            "breastfeedingLevel": {
+                                                                "type": "string",
+                                                                "nullable": true
+                                                            },
+                                                            "breastfeedingNote": {
                                                                 "type": "string",
                                                                 "nullable": true
                                                             },

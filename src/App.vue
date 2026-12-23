@@ -115,6 +115,7 @@
 					:retiredMedications="retired"
 					:categories="categories"
 					:abastece="abastece"
+					:breastfeedingLevels="breastfeedingLevels"
 					:filter="filter"
 					:canEdit="canEdit"
 					:kept="kept"
@@ -151,6 +152,7 @@
 					:draft="draft"
 					:categories="categories"
 					:abastece="abastece"
+					:breastfeedingLevels="breastfeedingLevels"
 					:writing="writeInFlight"
 					:saving="saveInFlight"
 					:error="error"
@@ -323,6 +325,7 @@ export default {
 			retired: readState('retired'),
 			categories: readState('categories'),
 			abastece: readState('abastece'),
+			breastfeedingLevels: readState('breastfeedingLevels'),
 			filter,
 			// The list's sort and «Tarjetas» choice before the reload; the list checks them.
 			kept,
@@ -447,7 +450,7 @@ export default {
 		/** Any initial-state key that failed its read (L2-22). */
 		stateFailed() {
 			return this.canEdit === null || this.medications === null || this.retired === null
-				|| this.categories === null || this.abastece === null
+				|| this.categories === null || this.abastece === null || this.breastfeedingLevels === null
 		},
 
 		/**

@@ -29,12 +29,13 @@ const VALUES = {
 	channel: (m) => (m.abastece ?? []).map(String),
 	programa: (m) => m.programa ? [m.programa] : [],
 	pregnancy: (m) => [m.fdaEmbarazo || NO_DATA],
+	breastfeeding: (m) => [m.breastfeedingLevelId ? String(m.breastfeedingLevelId) : NO_DATA],
 	renal: (m) => [m.ajusteRenal ? 'yes' : NO_DATA],
 	elderly: (m) => m.riesgoColinergicoAm ? ['yes'] : [],
 }
 
 /** The safety dropdowns whose missing data is worth a notice, and how it names them. */
-const MISSING_TOPICS = { pregnancy: 'embarazo', renal: 'ajuste renal' }
+const MISSING_TOPICS = { pregnancy: 'embarazo', breastfeeding: 'lactancia', renal: 'ajuste renal' }
 
 /** Nothing narrowed: the whole list, no search typed. */
 export function emptyFilter() {
@@ -136,13 +137,15 @@ export function retiredMatches(retired, query, categoriesById) {
  * @param filter
  * @param categoriesById
  * @param channels
+ * @param levels the breastfeeding levels
  */
-export function filterWords(filter, categoriesById, channels) {
-	const { category, segment, channel, programa, pregnancy, renal, elderly, query } = filter
+export function filterWords(filter, categoriesById, channels, levels) {
+	const { category, segment, channel, programa, pregnancy, breastfeeding, renal, elderly, query } = filter
 
 	return [
 		category && (categoriesById.get(Number(category))?.label ?? 'Categoría: ya no existe'),
 		pregnancy && `Embarazo: ${pregnancy === NO_DATA ? 'sin dato' : `categoría ${pregnancy}`}`,
+		breastfeeding && `Lactancia: ${breastfeeding === NO_DATA ? 'sin dato' : levels.find((l) => String(l.id) === breastfeeding)?.name ?? 'el nivel ya no existe'}`,
 		renal && `Ajuste renal: ${renal === NO_DATA ? 'sin dato' : 'requiere ajuste'}`,
 		elderly && 'Adulto mayor: riesgo colinérgico',
 		SEGMENTS[segment],
@@ -195,6 +198,10 @@ const SORT_VALUES = {
 	name: medicationName,
 	fda: (m) => m.fdaEmbarazo ? String(FDA_WORST_FIRST.indexOf(m.fdaEmbarazo)) : '',
 	ges: (m) => m.ges?.length ? String(Math.min(...m.ges)) : '',
+	breastfeeding: (m, levels) => {
+		const position = levels.findIndex((l) => l.id === m.breastfeedingLevelId)
+		return position < 0 ? '' : String(position)
+	},
 }
 
 /**
@@ -204,13 +211,14 @@ const SORT_VALUES = {
  * @param sort
  * @param sort.key a key of SORT_VALUES
  * @param sort.direction 1 ascending, -1 descending
+ * @param levels the breastfeeding levels, most risk first
  */
-export function sortMedications(medications, { key, direction }) {
+export function sortMedications(medications, { key, direction }, levels = []) {
 	const compare = (a, b) => a.localeCompare(b, 'es', { numeric: true })
 
 	return [...medications].sort((a, b) => {
-		const x = SORT_VALUES[key](a)
-		const y = SORT_VALUES[key](b)
+		const x = SORT_VALUES[key](a, levels)
+		const y = SORT_VALUES[key](b, levels)
 		if (!x !== !y) {
 			return x ? -1 : 1
 		}

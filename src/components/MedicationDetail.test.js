@@ -24,6 +24,7 @@ const Host = defineComponent({
 			canEdit: true,
 			categories: [],
 			abastece: [],
+			breastfeedingLevels: [],
 		})
 	},
 })
@@ -55,7 +56,7 @@ describe('MedicationDetail inside a keyed host (L2-16)', () => {
 
 	it('offers each FDA letter of payload.js with its meaning (L2-18)', () => {
 		const wrapper = mount(MedicationDetail, {
-			props: { draft: blankDraft(), categories: [], abastece: [], editing: true },
+			props: { draft: blankDraft(), categories: [], abastece: [], breastfeedingLevels: [], editing: true },
 		})
 
 		const fda = wrapper.findAllComponents({ name: 'NcSelect' })
@@ -129,13 +130,14 @@ describe('MedicationDetail inside a keyed host (L2-16)', () => {
 			ajusteRenal: 'Reducir',
 		})
 		const wrapper = mount(MedicationDetail, {
-			props: { draft, categories: [{ id: 1, label: 'Otros' }], abastece: [{ id: 2, label: 'CESFAM' }] },
+			props: { draft, categories: [{ id: 1, label: 'Otros' }], abastece: [{ id: 2, label: 'CESFAM' }], breastfeedingLevels: [] },
 		})
 
 		expect(wrapper.findAll('h3').map((h) => h.text()))
 			.toEqual(['Seguridad', 'Uso clínico', 'Comentarios de farmacia', 'Cobertura', 'Identificación'])
 		expect(wrapper.findAll('dd').map((dd) => dd.element.textContent.trim())).toEqual([
 			'Categoría X',
+			'Sin dato',
 			'Reducir',
 			'Riesgo colinérgico',
 			'Ind',
@@ -162,7 +164,7 @@ describe('MedicationDetail inside a keyed host (L2-16)', () => {
 		process.env.TZ = 'America/Santiago'
 		// The server stamps UTC: 01:00 on the 23rd is still the 22nd in Chile.
 		const draft = draftFrom({ id: 1, updatedAt: '2026-12-23 01:00:00', updatedBy })
-		const wrapper = mount(MedicationDetail, { props: { draft, categories: [], abastece: [] } })
+		const wrapper = mount(MedicationDetail, { props: { draft, categories: [], abastece: [], breastfeedingLevels: [] } })
 
 		expect(wrapper.find('.medication-detail__hint').text()).toBe(line)
 	})
@@ -172,7 +174,7 @@ describe('MedicationDetail inside a keyed host (L2-16)', () => {
 		['a retired record', true, true],
 	])('shows %s the mark without its button', (_, canEdit, retired) => {
 		const draft = draftFrom({ id: 1, retired, unavailableSince: '2026-12-20 12:00:00' })
-		const wrapper = mount(MedicationDetail, { props: { draft, canEdit, categories: [], abastece: [] } })
+		const wrapper = mount(MedicationDetail, { props: { draft, canEdit, categories: [], abastece: [], breastfeedingLevels: [] } })
 
 		expect(wrapper.text()).toContain('Sin disponibilidad desde el 20-12-2026')
 		expect(wrapper.text()).not.toContain('Marcar')

@@ -7,6 +7,7 @@ declare(strict_types=1);
 namespace OCA\Farmacia\Service;
 
 use APS\Common\Text;
+use OCA\Farmacia\Db\BreastfeedingLevelMapper;
 use OCA\Farmacia\Db\CategoryMapper;
 use OCA\Farmacia\Db\ChannelMapper;
 use OCA\Farmacia\Db\Medication;
@@ -54,6 +55,7 @@ class MedicationService {
 		'observaciones' => ['setObservaciones', 'Las observaciones', null],
 		'ajusteRenal' => ['setAjusteRenal', 'El ajuste renal', null],
 		'pregnancyNote' => ['setPregnancyNote', 'La nota de embarazo', null],
+		'breastfeedingNote' => ['setBreastfeedingNote', 'La nota de lactancia', null],
 	];
 
 	/**
@@ -91,6 +93,7 @@ class MedicationService {
 		private VocabularyService $vocabulary,
 		private MedicationChildren $children,
 		private IUserManager $accounts,
+		private BreastfeedingLevelMapper $breastfeedingLevels,
 	) {
 	}
 
@@ -130,7 +133,7 @@ class MedicationService {
 		$channels = $this->channelList(self::listIn($input, 'abastece'));
 
 		return $this->medications->transactionally(function () use ($medication, $ges, $restrictions, $channels): array {
-			$this->recheckWords((int)$medication->getCategoryId(), $channels);
+			$this->recheckWords((int)$medication->getCategoryId(), $channels, $medication->getBreastfeedingLevelId());
 			$created = $this->insert($medication);
 			$this->ges->replaceFor((int)$created->getId(), $ges);
 			$this->restrictions->replaceFor((int)$created->getId(), $restrictions);
@@ -166,8 +169,10 @@ class MedicationService {
 			return $this->payloadOf($medication);
 		}
 
-		return $this->medications->transactionally(function () use ($medication, $ges, $restrictions, $channels, $categoryId): array {
-			$this->recheckWords($categoryId, $channels ?? []);
+		$levelId = array_key_exists('breastfeedingLevelId', $input) ? $medication->getBreastfeedingLevelId() : null;
+
+		return $this->medications->transactionally(function () use ($medication, $ges, $restrictions, $channels, $categoryId, $levelId): array {
+			$this->recheckWords($categoryId, $channels ?? [], $levelId);
 			try {
 				$written = $this->medications->update($medication);
 			} catch (DbException $e) {
@@ -309,6 +314,15 @@ class MedicationService {
 			}
 		}
 
+		if (array_key_exists('breastfeedingLevelId', $input)) {
+			// Null or blank is «sin dato»; anything else is an id, never a bare cast (L2-03).
+			$given = $input['breastfeedingLevelId'];
+			if ($given !== null && $given !== '' && !is_int($given) && !(is_string($given) && ctype_digit($given))) {
+				throw new InvalidMedicationException('El nivel de lactancia tiene que ser un número.');
+			}
+			$medication->setBreastfeedingLevelId($given === null || $given === '' ? null : (int)$given);
+		}
+
 		if (array_key_exists('trazador', $input)) {
 			$medication->setTrazador(self::flagOrThrow($input['trazador'], 'El trazador'));
 		}
@@ -323,7 +337,14 @@ class MedicationService {
 	}
 
 	/** Re-checks that the referenced words exist under their row locks inside the write transaction, so a concurrent remove and this save never both land. */
-	private function recheckWords(?int $categoryId, array $channels): void {
+	private function recheckWords(?int $categoryId, array $channels, ?int $levelId): void {
+		if ($levelId !== null) {
+			try {
+				$this->vocabulary->lockWord($this->breastfeedingLevels, $levelId);
+			} catch (DoesNotExistException $e) {
+				throw new InvalidMedicationException(sprintf('El nivel de lactancia %d no existe.', $levelId), 0, $e);
+			}
+		}
 		if ($categoryId !== null) {
 			try {
 				$this->vocabulary->lockWord($this->categories, $categoryId);
@@ -538,17 +559,35 @@ class MedicationService {
 	private function withChildren(array $medications): array {
 		$ids = array_map(static fn (Medication $m): int => (int)$m->getId(), $medications);
 		$children = $this->children->forIds($ids);
-		return array_map(fn (Medication $m): array => $this->toPayload($m, $children[(int)$m->getId()]), $medications);
+		$levels = $this->levelNames();
+		return array_map(fn (Medication $m): array => $this->toPayload($m, $children[(int)$m->getId()], $levels), $medications);
 	}
 
 	private function payloadOf(Medication $medication): array {
-		return $this->toPayload($medication, $this->children->for((int)$medication->getId()));
+		return $this->toPayload($medication, $this->children->for((int)$medication->getId()), $this->levelNames());
 	}
 
-	/** An account that no longer exists has no name, so its change shows the date alone. */
-	private function toPayload(Medication $medication, array $children): array {
+	/** @return array<int, string> breastfeeding level id → name */
+	private function levelNames(): array {
+		$names = [];
+		foreach ($this->breastfeedingLevels->findAll() as $level) {
+			$names[(int)$level->getId()] = $level->getName();
+		}
+
+		return $names;
+	}
+
+	/**
+	 * An account that no longer exists has no name, so its change shows the date alone.
+	 *
+	 * @param array<int, string> $levels
+	 */
+	private function toPayload(Medication $medication, array $children, array $levels): array {
 		$uid = $medication->getUpdatedBy();
 
-		return $medication->toClient($uid === null ? null : $this->accounts->getDisplayName($uid)) + $children;
+		return $medication->toClient(
+			$uid === null ? null : $this->accounts->getDisplayName($uid),
+			$levels[$medication->getBreastfeedingLevelId() ?? 0] ?? null,
+		) + $children;
 	}
 }

@@ -7,6 +7,8 @@ declare(strict_types=1);
 namespace OCA\Farmacia\Service;
 
 use APS\Common\Text;
+use OCA\Farmacia\Db\BreastfeedingLevel;
+use OCA\Farmacia\Db\BreastfeedingLevelMapper;
 use OCA\Farmacia\Db\Category;
 use OCA\Farmacia\Db\CategoryMapper;
 use OCA\Farmacia\Db\Channel;
@@ -48,6 +50,7 @@ class VocabularyService {
 		private MedicationMapper $medications,
 		private MedicationAbasteceMapper $assignments,
 		private IDBConnection $db,
+		private BreastfeedingLevelMapper $levels,
 	) {
 	}
 
@@ -61,6 +64,15 @@ class VocabularyService {
 	}
 
 	/** @return list<array{id: int, slug: string, label: string}> */
+	/** @return list<array{id: int, name: string, colour: string}> most risk first */
+	public function breastfeedingLevels(): array {
+		return array_map(static fn ($level) => [
+			'id' => (int)$level->getId(),
+			'name' => $level->getName(),
+			'colour' => $level->getColour(),
+		], $this->levels->findAll());
+	}
+
 	public function abastece(): array {
 		return array_map(static fn ($c) => [
 			'id' => (int)$c->getId(),
@@ -158,7 +170,7 @@ class VocabularyService {
 	}
 
 	/** Locks the word's row until the caller's open transaction ends, then reads it back — a self-assignment, since SQLite rejects `FOR UPDATE`. */
-	public function lockWord(CategoryMapper|ChannelMapper $mapper, int $id): Category|Channel {
+	public function lockWord(CategoryMapper|ChannelMapper|BreastfeedingLevelMapper $mapper, int $id): Category|Channel|BreastfeedingLevel {
 		$qb = $this->db->getQueryBuilder();
 		$qb->update($mapper->getTableName())
 			->set('id', $qb->createNamedParameter($id, IQueryBuilder::PARAM_INT))

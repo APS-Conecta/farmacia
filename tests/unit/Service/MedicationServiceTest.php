@@ -7,6 +7,7 @@ declare(strict_types=1);
 
 namespace OCA\Farmacia\Tests\Unit\Service;
 
+use OCA\Farmacia\Db\BreastfeedingLevelMapper;
 use OCA\Farmacia\Db\Category;
 use OCA\Farmacia\Db\CategoryMapper;
 use OCA\Farmacia\Db\ChannelMapper;
@@ -73,6 +74,7 @@ final class MedicationServiceTest extends TestCase {
 			$vocabulary,
 			$this->createMock(MedicationChildren::class),
 			$this->createMock(IUserManager::class),
+			$this->createMock(BreastfeedingLevelMapper::class),
 		);
 
 		$service->create(['codigo' => 'F-001', 'producto' => 'Producto', 'categoryId' => 1,
