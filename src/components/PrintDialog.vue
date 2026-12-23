@@ -6,7 +6,18 @@
 	<NcDialog name="Imprimir" size="full" @closing="$emit('close')">
 		<div class="farmacia-print-dialog">
 			<div class="farmacia-print-dialog__options">
-				<p><strong>Diseño:</strong> Tabla completa. Todas las columnas, hoja horizontal.</p>
+				<fieldset>
+					<legend>Diseño</legend>
+					<NcCheckboxRadioSwitch
+						v-for="(option, key) in LAYOUTS"
+						:key="key"
+						v-model="layout"
+						type="radio"
+						name="farmacia-layout"
+						:value="key">
+						{{ option.label }} ({{ option.hint.toLowerCase() }})
+					</NcCheckboxRadioSwitch>
+				</fieldset>
 				<fieldset>
 					<legend>Tamaño de hoja</legend>
 					<NcCheckboxRadioSwitch
@@ -20,7 +31,7 @@
 					</NcCheckboxRadioSwitch>
 				</fieldset>
 				<p role="status">
-					<strong>{{ count }} {{ count === 1 ? 'hoja' : 'hojas' }}</strong> tamaño {{ PAPERS[paper].label.toLowerCase() }}, horizontal, con {{ medications.length }} {{ medications.length === 1 ? 'medicamento' : 'medicamentos' }}. Se imprime lo que tienes filtrado.
+					<strong>{{ count }} {{ count === 1 ? 'hoja' : 'hojas' }}</strong> tamaño {{ PAPERS[paper].label.toLowerCase() }}, {{ LAYOUTS[layout].perSheet ? 'vertical' : 'horizontal' }}, con {{ medications.length }} {{ medications.length === 1 ? 'medicamento' : 'medicamentos' }}. Se imprime lo que tienes filtrado.
 				</p>
 				<NcButton variant="primary" :disabled="count === 0" @click="print">
 					Imprimir
@@ -45,7 +56,7 @@ import NcButton from '@nextcloud/vue/components/NcButton'
 import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
 import NcDialog from '@nextcloud/vue/components/NcDialog'
 import { FDA_MEANINGS, FDA_OPTIONS } from '../payload.js'
-import { byCategory, fillSheets, PAPERS, tableColumns } from '../print.js'
+import { byCategory, cardCells, fillSheets, LAYOUTS, PAPERS, sheetSize, tableColumns } from '../print.js'
 
 const LEGEND = 'Embarazo: ' + [...FDA_OPTIONS].reverse().map((letter) => `${letter} ${FDA_MEANINGS[letter].toLowerCase()}`).join(' · ')
 
@@ -68,10 +79,14 @@ export default {
 	emits: ['close'],
 
 	data() {
-		return { PAPERS, paper: 'carta', count: 0 }
+		return { LAYOUTS, PAPERS, layout: 'tabla', paper: 'carta', count: 0 }
 	},
 
 	watch: {
+		layout() {
+			this.fill()
+		},
+
 		paper() {
 			this.fill()
 		},
@@ -102,10 +117,14 @@ export default {
 	methods: {
 		fill() {
 			const paper = PAPERS[this.paper]
-			this.pageRule.textContent = `@page { size: ${paper.height}mm ${paper.width}mm; margin: 0 }`
+			const [width, height] = sheetSize(paper, this.layout)
+			const words = { abastece: this.abastece, levels: this.breastfeedingLevels }
+			this.pageRule.textContent = `@page { size: ${width}mm ${height}mm; margin: 0 }`
 			this.count = fillSheets(this.$refs.sheets, {
 				groups: byCategory(this.medications, this.categories),
-				columns: tableColumns(this.medications, { abastece: this.abastece, levels: this.breastfeedingLevels }),
+				layout: this.layout,
+				columns: tableColumns(this.medications, words),
+				cells: cardCells(this.layout, words),
 				title: `Medicamentos · ${this.establishment}`,
 				filters: this.words || 'Todos los medicamentos',
 				legend: LEGEND,
@@ -235,6 +254,49 @@ export default {
 	overflow: hidden;
 }
 
+.farmacia-sheet__columns {
+	display: flex;
+	gap: 5mm;
+}
+
+.farmacia-sheet__column {
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	overflow-wrap: break-word;
+	hyphens: none;
+}
+
+.farmacia-sheet h2.farmacia-sheet__category {
+	margin: 0 0 1.5mm;
+	padding: 1mm 0 .5mm;
+	border-bottom: .3mm solid;
+	color: inherit;
+	font-size: 10.5pt;
+	line-height: 1.25;
+}
+
+.farmacia-sheet__card {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+	gap: 1mm 5mm;
+	align-content: start;
+	margin-bottom: 2mm;
+	padding: 1.6mm 2mm;
+	border: .2mm solid;
+	border-radius: 1.5mm;
+}
+
+/* The name's cell spans the card; a card of «Tarjetas» has no other. */
+.farmacia-sheet__card > :first-child {
+	grid-column: 1 / -1;
+}
+
+.farmacia-sheet [data-term]::before {
+	content: attr(data-term) ': ';
+	font-weight: bold;
+}
+
 .farmacia-sheet table {
 	width: 100%;
 	margin: 0;
@@ -259,7 +321,8 @@ export default {
 	font-weight: bold;
 }
 
-.farmacia-sheet td:first-child div:first-child {
+.farmacia-sheet td:first-child div:first-child,
+.farmacia-sheet__card > :first-child > :first-child {
 	font-weight: bold;
 }
 

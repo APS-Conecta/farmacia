@@ -11,6 +11,8 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
 - «Imprimir», for every account, previews the real sheets, says how many come out and prints what is filtered as
   «Tabla completa», by category, on Carta or Oficio (#223).
+- The preview also offers «Tarjetas» (the essentials in two columns) and «Fichas completas» (every filled-in
+  field), both upright (#224).
 - A new row of the review warns when an active Medicamento with another código has the same active ingredient,
   concentración with its unit and presentación. The row applies like any other (#218).
 - The review of a Planilla gains «No vienen en la planilla»: the active Medicamentos it does not bring, all
