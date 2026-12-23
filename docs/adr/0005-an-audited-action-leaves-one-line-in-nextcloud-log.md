@@ -15,7 +15,7 @@ record.
 
 ## Decision
 
-**Each audited action writes one `HIPAA_AUDIT` line to `nextcloud.log`.**
+**Each audited action writes one `FARMACIA_AUDIT` line to `nextcloud.log`.**
 
 - Sidebar create, update, retire, restore and the «Sin disponibilidad» mark (`MedicationController`), OCS create, update and
   single-medication read (`ApiController`), and import apply and revert (`ImportController`) each

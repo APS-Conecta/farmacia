@@ -385,7 +385,7 @@ Before you update:
 ### Added
 
 - `docs/adr/0005`: medication changes, the OCS create, update and single-medication read, and
-  import apply/revert each leave one `HIPAA_AUDIT` line in `nextcloud.log` at warning level,
+  import apply/revert each leave one `FARMACIA_AUDIT` line in `nextcloud.log` at warning level,
   through the app logger.
 
 ### Changed

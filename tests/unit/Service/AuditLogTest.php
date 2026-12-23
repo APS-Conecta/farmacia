@@ -37,22 +37,22 @@ final class AuditLogTest extends TestCase {
 	}
 
 	public function testMedicationLineCarriesActorIdCodigoIpAndUtcStamp(): void {
-		$this->auditLog('tester', '/^HIPAA_AUDIT: CREATE_MEDICATION by actor=tester on medication_id=7 codigo=X1 from ip=10\.1\.2\.3 at ' . self::STAMP . '$/')
+		$this->auditLog('tester', '/^FARMACIA_AUDIT: CREATE_MEDICATION by actor=tester on medication_id=7 codigo=X1 from ip=10\.1\.2\.3 at ' . self::STAMP . '$/')
 			->medication('CREATE_MEDICATION', 7, 'X1');
 	}
 
 	public function testMedicationLineFallsBackToSystemUnknownAndNone(): void {
-		$this->auditLog(null, '/^HIPAA_AUDIT: API_CREATE_MEDICATION by actor=system on medication_id=unknown codigo=none from ip=10\.1\.2\.3 at ' . self::STAMP . '$/')
+		$this->auditLog(null, '/^FARMACIA_AUDIT: API_CREATE_MEDICATION by actor=system on medication_id=unknown codigo=none from ip=10\.1\.2\.3 at ' . self::STAMP . '$/')
 			->medication('API_CREATE_MEDICATION', null, null);
 	}
 
 	public function testBatchLineCarriesActorBatchIdIpAndUtcStamp(): void {
-		$this->auditLog('tester', '/^HIPAA_AUDIT: APPLY_IMPORT_BATCH by actor=tester on batch_id=11 from ip=10\.1\.2\.3 at ' . self::STAMP . '$/')
+		$this->auditLog('tester', '/^FARMACIA_AUDIT: APPLY_IMPORT_BATCH by actor=tester on batch_id=11 from ip=10\.1\.2\.3 at ' . self::STAMP . '$/')
 			->batch('APPLY_IMPORT_BATCH', 11);
 	}
 
 	public function testBatchLineFallsBackToSystemActor(): void {
-		$this->auditLog(null, '/^HIPAA_AUDIT: REVERT_IMPORT_BATCH by actor=system on batch_id=11 from ip=10\.1\.2\.3 at ' . self::STAMP . '$/')
+		$this->auditLog(null, '/^FARMACIA_AUDIT: REVERT_IMPORT_BATCH by actor=system on batch_id=11 from ip=10\.1\.2\.3 at ' . self::STAMP . '$/')
 			->batch('REVERT_IMPORT_BATCH', 11);
 	}
 }
