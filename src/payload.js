@@ -290,14 +290,15 @@ function openingOf(draft, codigo, words) {
 }
 
 /**
- * The person changed the código: every field that is neither a column of the Planilla nor
- * changed by them takes what the Medicamento with the new código holds.
+ * The person changed the código, or the lists were read again: every field that is neither a
+ * column of the Planilla nor changed by them takes what the Medicamento with that código holds.
  *
  * @param draft mutated in place
  * @param words
+ * @param was the words the form was last filled from
  */
-export function refill(draft, words) {
-	const before = openingOf(draft, draft.row.codigo, words)
+export function refill(draft, words, was = words) {
+	const before = openingOf(draft, draft.row.codigo, was)
 	const after = openingOf(draft, draft.codigo.trim(), words)
 	const { operated } = draft.row
 

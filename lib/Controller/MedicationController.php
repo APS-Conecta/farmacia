@@ -26,6 +26,11 @@ class MedicationController extends Controller {
 	}
 
 	#[NoAdminRequired]
+	public function index(): JSONResponse {
+		return $this->attempt(fn (): array => $this->medications->listAll());
+	}
+
+	#[NoAdminRequired]
 	public function create(): JSONResponse {
 		return $this->attempt(function (): array {
 			$res = $this->medications->create($this->request->getParams());

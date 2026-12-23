@@ -18,6 +18,8 @@ return [
 		['name' => 'medication#create', 'url' => '/medications', 'verb' => 'POST'],
 		['name' => 'medication#update', 'url' => '/medications/{id}', 'verb' => 'PUT',
 			'requirements' => ['id' => '\d+']],
+		// The page reads both lists again after an apply or an undo.
+		['name' => 'medication#index', 'url' => '/medications', 'verb' => 'GET'],
 		// Retires rather than destroys. /medications/retired cannot be confused
 		// with /medications/{id} because no GET route takes an {id} — the
 		// structural invariant territorio documents at its own table.

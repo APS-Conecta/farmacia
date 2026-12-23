@@ -92,7 +92,7 @@
 					:categories="categories"
 					:abastece="abastece"
 					:breastfeedingLevels="breastfeedingLevels"
-					:busy="importBusy"
+					:busy="importBusy || listsStale"
 					:error="importError"
 					@close="openPage(null)"
 					@upload="uploadPlanilla"
@@ -373,9 +373,10 @@ export default {
 			// after a later read started (the undo's refresh over the open-time
 			// read) is dropped, list and sentence both.
 			importBatchesRead: 0,
-			// An apply or an undo landed: the list changed under the app, so a reload
-			// is owed — it runs once the person holds nothing (reloadIfOwed).
-			reloadOwed: false,
+			// An apply or an undo landed and both lists are being read again
+			// (refreshAfterLote): the import page is busy until the latest read lands.
+			listsStale: false,
+			listsRead: 0,
 			// The export's said-before screen: one flag, nothing to hold.
 			exporting: false,
 			// The page shown instead of the list: 'unidad' | 'trazadores' | 'categories' | 'abastece' | null.
@@ -390,8 +391,8 @@ export default {
 			vocabularyBusy: false,
 			// The requests runRequest still owes an answer to, however many
 			// left and whatever dialog they left from: Cerrar ends a dialog's
-			// opening, never its flight. The focus-reload and the owed reload
-			// wait for the last one to land (holdingSomething).
+			// opening, never its flight. The focus-reload waits for the last
+			// one to land (holdingSomething).
 			flights: 0,
 			// Whether the window has left since mount — the focus-reload's
 			// latch (see onWindowFocus).
@@ -499,7 +500,7 @@ export default {
 		 * Medicamento write in flight, the import page, the export dialog,
 		 * the vocabulary editor, and every request still owed an answer —
 		 * Cerrar ends a dialog's opening, and «Volver» the import's, never a flight (flights). The
-		 * focus-reload and the owed reload read this one guard.
+		 * focus-reload reads this guard.
 		 */
 		holdingSomething() {
 			return this.draft !== null || this.writing || this.importing
@@ -512,14 +513,6 @@ export default {
 		'draft.codigo': function() {
 			if (this.draft?.row && this.draft.row.codigo !== this.draft.codigo.trim()) {
 				refill(this.draft, this.rowWords)
-			}
-		},
-
-		// The reload an apply or an undo owes stays owed while the person is holding
-		// something; it runs the moment the last hold ends.
-		holdingSomething(holding) {
-			if (!holding) {
-				this.reloadIfOwed()
 			}
 		},
 	},
@@ -1079,7 +1072,7 @@ export default {
 
 		/**
 		 * Land the reviewed batch. The page stays on the answered review, which
-		 * says what did not enter; the list changed, so a reload is owed, as
+		 * says what did not enter; the list changed, so it is read again, as
 		 * after an undo.
 		 *
 		 * @param id
@@ -1095,18 +1088,14 @@ export default {
 					label: 'could not apply the import batch',
 					onError: 'importError',
 					fallback: 'No se pudo aplicar. Revisa la conexión e inténtalo de nuevo.',
+					isCurrent: () => this.importOpening === opening,
 				})
 
 				if (data !== null) {
-					this.reloadOwed = true
 					if (this.importOpening === opening) {
 						this.importDocument = data
 					}
-					if (this.importing) {
-						await this.loadBatches()
-					} else {
-						this.reloadIfOwed()
-					}
+					await this.refreshAfterLote()
 				}
 			} finally {
 				if (this.importOpening === opening) {
@@ -1116,8 +1105,8 @@ export default {
 		},
 
 		/**
-		 * A closed review: nothing landed, so nothing reloads — the list of
-		 * runs is the only thing that changed.
+		 * A closed review: nothing landed — the list of runs is the only thing
+		 * that changed.
 		 *
 		 * @param id
 		 */
@@ -1151,10 +1140,7 @@ export default {
 		/**
 		 * The undo's answer is a report (what it put back, what it left as it
 		 * was), so the page stays open on the refreshed list, where the
-		 * revert's row says it. The arsenal changed, so a reload is owed —
-		 * but only once the person holds nothing: an answer that lands after
-		 * «Volver» with a Medicamento draft open (or a write in flight) stays
-		 * owed until that hold ends (reloadIfOwed).
+		 * revert's row says it.
 		 *
 		 * @param id
 		 */
@@ -1173,12 +1159,7 @@ export default {
 				})
 
 				if (data !== null) {
-					this.reloadOwed = true
-					if (this.importing) {
-						await this.loadBatches()
-					} else {
-						this.reloadIfOwed()
-					}
+					await this.refreshAfterLote()
 				}
 			} finally {
 				if (this.importOpening === opening) {
@@ -1188,24 +1169,52 @@ export default {
 		},
 
 		/**
+		 * An apply or an undo changed the Medicamentos under the app: read the list of
+		 * runs and both lists again and replace them in place, an open row form
+		 * included. When a list can't be read the page reloads at once: the Lote is
+		 * stored and reopens from «Lotes recientes».
+		 */
+		async refreshAfterLote() {
+			const batches = this.importing ? this.loadBatches() : null
+			const read = ++this.listsRead
+			this.listsStale = true
+			const data = await this.runRequest({
+				request: async () => {
+					const [live, retired] = await Promise.all(['/apps/farmacia/medications', '/apps/farmacia/medications/retired']
+						.map((path) => axios.get(generateUrl(path))))
+					return { data: { medications: live.data, retired: retired.data } }
+				},
+				label: 'could not read the medications again',
+				onError: 'error',
+				fallback: '',
+				// No sentence to show: the page reloads.
+				isCurrent: () => false,
+			})
+
+			// A later apply or undo started its own read: this answer is old.
+			if (read === this.listsRead) {
+				if (data === null) {
+					this.reloadKeepingView()
+				} else {
+					const was = this.rowWords
+					this.medications = data.medications
+					this.retired = data.retired
+					this.listsStale = false
+					if (this.draft?.row) {
+						refill(this.draft, this.rowWords, was)
+					}
+				}
+			}
+			await batches
+		},
+
+		/**
 		 * The one reload the app root makes: the tab's view is kept for the
 		 * next mount first (keepView); a failed save never blocks it.
 		 */
 		reloadKeepingView() {
 			keepView(this.filter, this.$refs.list)
 			window.location.reload()
-		},
-
-		/**
-		 * The reload an apply or an undo owes: it never runs over what the person is
-		 * holding, and stays owed until the last hold ends — the watcher on
-		 * holdingSomething runs it then, once (the reloadOwed latch).
-		 */
-		reloadIfOwed() {
-			if (this.reloadOwed && !this.holdingSomething) {
-				this.reloadOwed = false
-				this.reloadKeepingView()
-			}
 		},
 
 		openExport() {
@@ -1315,7 +1324,7 @@ export default {
 		 * when the page re-runs its initial state.
 		 *
 		 * Guarded by everything the person may be holding (holdingSomething,
-		 * the owed reload's own guard): an open draft (the research's guard —
+		 * see there): an open draft (the research's guard —
 		 * a half-typed record must not be replaced from under anyone), a
 		 * Medicamento write in flight, the import review (its rows are
 		 * corrected one at a time, and the OS file picker itself blurs the
@@ -1323,8 +1332,8 @@ export default {
 		 * mid-flow), the export dialog (a Descargar click in flight), and the
 		 * vocabulary editor (unsent text) — plus every request still owed an
 		 * answer, closed dialog or not: its answer must land on a live page, or
-		 * the vocabulary it was sent for (#41) and the reload an Aplicar or a
-		 * Deshacer owes never run.
+		 * the vocabulary it was sent for (#41) and the lists an Aplicar or a
+		 * Deshacer reads again never land.
 		 */
 		onWindowFocus() {
 			if (!this.blurred || this.holdingSomething) {
