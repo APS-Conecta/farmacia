@@ -6,7 +6,7 @@
     <description><![CDATA[El vademécum de medicamentos que el CESFAM receta y despacha: principios activos, presentaciones, cobertura (GES, abastece), y seguridad clínica (categoría FDA en embarazo, nivel de lactancia, ajuste renal, riesgo colinérgico en adulto mayor). Consultable por todo el personal, editable por la Jefatura de Farmacia, el Químico/a Farmacéutico/a y los administradores.
 
 No contiene información de pacientes. No gestiona stock ni vencimientos.]]></description>
-    <version>0.15.0</version>
+    <version>0.16.0</version>
     <licence>AGPL-3.0-or-later</licence>
     <author>Daniel Espinoza</author>
     <namespace>Farmacia</namespace>

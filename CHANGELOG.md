@@ -7,63 +7,74 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-12-23
+
+Before you update:
+
+- **The upgrade (`occ upgrade`) changes the database:** it adds the table of breastfeeding levels, seeded once with
+  «Evitar», «Precaución» and «Compatible», three empty columns to the Medicamento table (the pregnancy note, the
+  breastfeeding level and its note) and one to the Lote table. Every existing Medicamento shows «Lactancia» as
+  «Sin dato» until pharmacy completes it.
+- **Applying a Lote no longer waits for every problem to be solved:** the rows with a problem are left out and the
+  others land, on the page and with `occ farmacia:import --apply`.
+- **For scripts:** `POST /import/rows/{id}/decision` is gone; `PUT /import/rows/{id}` corrects a row.
+
+Known limits of an Excel Planilla: only the first sheet is read, and a cell holding an error (`#VALUE!`, `#REF!`…)
+counts as empty.
+
 ### Added
 
+- A Medicamento takes a breastfeeding level, «Evitar», «Precaución» or «Compatible», and an optional «Nota de
+  lactancia»: the table, the cards and the ficha show «Lactancia», the column sorts most risk first, and
+  «Seguridad» gains its filter (#210).
+- «Configuración» gains «Niveles de lactancia»: editors add, rename, reorder, recolour and remove levels. Renaming
+  one changes it in every Medicamento, and one in use cannot be removed (#212, #298).
+- A Medicamento takes an optional «Nota de embarazo», shown under the letter in the table, the cards and the ficha
+  (#209).
+- The Planilla carries «Embarazo nota», «Lactancia» and «Lactancia nota». A level is matched by name ignoring accents
+  and case, a level that does not exist makes the row one with a problem, an empty cell clears the data, and a
+  Planilla without the column leaves it as it is (#209, #211).
+- The API serves and accepts `pregnancyNote`, `breastfeedingLevelId` and `breastfeedingNote`, and serves the level's
+  name as `breastfeedingLevel` (#209, #210).
+- The import reads an Excel workbook (.xlsx) as well as a CSV, in the page and in `occ`, with the same columns and
+  rules. A «Mg» value such as «3.125», which may be 3,125 or 3125, is a problem of its row until the person writes
+  which; the value already stored stays as written (#220, #293).
+- «Exportar planilla» offers Excel (.xlsx) as well as CSV; both import back unchanged (#221).
 - The import page offers «Descargar plantilla vacía»: an Excel file with every column of the Planilla and no rows,
   with Código and «Mg» formatted as text (#222).
-- «Exportar planilla» offers Excel (.xlsx) as well as CSV; both import back unchanged (#221).
-- The import reads an Excel workbook (.xlsx, its first sheet) as well as a CSV, in the page and in `occ`, with the
-  same columns and rules (#220).
-- «Imprimir», for every account, previews the real sheets, says how many come out and prints what is filtered as
-  «Tabla completa», by category, on Carta or Oficio (#223).
-- The preview also offers «Tarjetas» (the essentials in two columns) and «Fichas completas» (every filled-in
-  field), both upright (#224).
-- A new row of the review warns when an active Medicamento with another código has the same active ingredient,
-  concentración with its unit and presentación. The row applies like any other (#218).
 - The review of a Planilla gains «No vienen en la planilla»: the active Medicamentos it does not bring, all
   unticked. «Aplicar» retires the ticked ones and «Deshacer» restores them; `occ` never retires (#216).
 - «Están retirados» lets you tick «Restaurar», all unticked: «Aplicar» restores the ticked ones with the Planilla's
   values and «Deshacer» returns the earlier values and retires them again; `occ` never restores (#217).
-- A Medicamento takes an optional «Nota de embarazo», shown under the letter in the table, the cards and the ficha.
-  The Planilla carries it as «Embarazo nota»; a Planilla without that column leaves the notes as they are (#209).
-- A Medicamento takes a breastfeeding level, «Evitar», «Precaución» or «Compatible», and an optional «Nota de
-  lactancia»: the table, the cards and the ficha show «Lactancia», the column sorts most risk first, and
-  «Seguridad» gains its filter. Every existing Medicamento starts at «Sin dato» (#210).
-- «Configuración» gains «Niveles de lactancia»: editors add, rename, reorder, recolour and remove levels. Renaming
-  one changes it in every Medicamento, and one in use cannot be removed (#212).
-- The Planilla carries «Lactancia», matched by name ignoring accents and case, and «Lactancia nota». A level that does
-  not exist makes the row one with a problem; an empty cell clears the data, and a Planilla without the column leaves
-  it as it is (#211).
+- A new row of the review warns when an active Medicamento with another código has the same active ingredient,
+  concentración with its unit and presentación. The row applies like any other (#218).
+- «Imprimir», for every account, previews the real sheets, says how many come out and prints what is filtered on
+  Carta or Oficio: «Tabla completa», by category, «Tarjetas» (the essentials in two columns) or «Fichas completas»
+  (every filled-in field) (#223, #224).
 
 ### Changed
 
 - «Importar planilla» opens a page instead of a pop-up. The review groups the rows, each group with its count, and a
-  row that changes shows every field, before → after. A Lote under review keeps the group on screen (#213).
+  row that changes shows every field, before → after. A Lote under review keeps the group on screen. After «Aplicar»
+  or «Deshacer» the page reads the Medicamentos again without reloading, and an answer that arrives after the page
+  was left and opened again leaves the new opening alone (#213, #273, #274).
 - A row of a Lote under review is corrected with the form that adds and edits a Medicamento, each problem beside its
   field, and its missing category can be created there. The row is judged again as an upload judges it and moves to
   its group. This replaces the vocabulary decision and its route, `POST /import/rows/{id}/decision` (#214).
 - Applying a Lote leaves out every row with a problem, an unknown category or channel included, and lands the others,
   on the page and with `occ farmacia:import --apply`. Both say how many rows did not enter, and a Lote with nothing to
   create or change cannot be applied (#215).
+- With the «Lactancia» column, the table reshares its widths: «Indicación y dosis» is at least 10em wide whenever it
+  shows, and on a narrower list GES and Abastece, then «Comentarios» and «Indicación y dosis», hide sooner. A list
+  too narrow for the table, as beside the open panel on a small window, shows the cards, without the «Tabla» and
+  «Tarjetas» choice, and two filters a row on a computer (#284, #288, #297).
+- Internal tidying with no change in what the app does: `ApiController` refuses through aps-common's `RefusesOcs`,
+  the aps-common copies in `vendor/aps/common/src/` gain the Excel reader and writer, and stale comments go (#101,
+  #189, #220).
 
 ### Fixed
 
-- On a computer, a narrow list (as beside the open panel at a 1024 px window) shows two filters a row, and a chosen
-  value wraps so it reads in full (#297).
-- Each level of «Niveles de lactancia» fits on one line on a desktop window, «Quitar» included, and the use count
-  keeps a gap before the colour (#298).
-- In an Excel Planilla, a «Mg» value such as «3.125», which may be 3,125 or 3125, is a problem of its row until the
-  person writes which; the value already stored stays as written (#293).
-- A list too narrow for the table, as beside the open panel on a small window, shows the cards whatever view is
-  chosen, and «Tabla» and «Tarjetas» are not offered; the chosen view comes back when the list is wide again (#288).
-- After «Aplicar» or «Deshacer» the page reads the Medicamentos again without reloading, so a row of the next
-  Planilla is corrected against what the server holds (#274).
-- A refused «Aplicar» answered after the import page was left and opened again shows no sentence there (#274).
 - The left menu does not cover the «se retiró.» notice, so a mouse reaches «Deshacer» and «Cerrar» (#266).
-- A «Descartar» or a «Deshacer» answered after the import page was left and opened again no longer changes the new
-  opening: it keeps its review, its busy state and no late refusal is shown (#273).
-- In the table, «Indicación y dosis» is at least 10em wide whenever it shows: the columns are reshared, and on
-  a narrower list GES and Abastece, then «Comentarios» and «Indicación y dosis», hide sooner (#284).
 
 ## [0.15.0] - 2026-12-23
 
