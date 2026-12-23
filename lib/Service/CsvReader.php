@@ -116,7 +116,8 @@ class CsvReader {
 	 *
 	 * A file named `.xlsx` is read as a workbook, any other as CSV.
 	 *
-	 * @return list<array{line: int, cells: array<string, mixed>}>
+	 * @return list<array{line: int, cells: array<string, mixed>, mgRaw?: string}> `mgRaw` is a workbook's «Mg» cell
+	 *                                                                             as stored, where it reads otherwise
 	 * @throws InvalidImportException when the file cannot be read at all, or two of its headings are one field
 	 */
 	public function read(string $contents, string $filename = ''): array {
@@ -142,7 +143,11 @@ class CsvReader {
 			$row = self::row($columns, $cells, $index + 2, $workbook);
 			if ($row !== null) {
 				if ($workbook && isset($row['cells']['mg'])) {
-					$row['cells']['mg'] = self::asShown($row['cells']['mg']);
+					$raw = $row['cells']['mg'];
+					$row['cells']['mg'] = self::asShown($raw);
+					if ($row['cells']['mg'] !== $raw) {
+						$row['mgRaw'] = $raw;
+					}
 				}
 				$rows[] = $row;
 			}
@@ -189,7 +194,7 @@ class CsvReader {
 	 * digits. Text with thousands («1.000») is left as typed.
 	 *
 	 * shortcut: XlsxReader does not say whether a cell is a number, so a text cell «2.5» also
-	 * reads «2,5», and a number with a non-zero integer part and three decimals (1.125) keeps its
+	 * reads «2,5» (unless it is the stored value's text, ImportService::stage), and a number with a non-zero integer part and three decimals (1.125) keeps its
 	 * dot, as text with thousands does, so the import asks
 	 * which it is (twoReadings); when aps-common's reader tells the cell type, decide by it.
 	 */

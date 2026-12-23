@@ -2209,7 +2209,7 @@ describe('the panel opens to read, and one form serves adding and editing (#197)
 		expect(button('Deshacer').exists()).toBe(true)
 	})
 
-	it('downloads the planilla by a link, so a changed form is not held', async () => {
+	it.each([['Excel', 'xlsx'], ['CSV', 'csv']])('downloads the planilla as %s by a link, so a changed form is not held', async (label, format) => {
 		const clicked = []
 		const anchorClick = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function() {
 			clicked.push(this)
@@ -2217,11 +2217,13 @@ describe('the panel opens to read, and one form serves adding and editing (#197)
 		await edit('Amoxicilina')
 		await type({ Concentración: '500' })
 		await click('Exportar planilla')
-		await clickInDialog('Descargar')
+		expect(document.body.textContent).toContain(`Descarga los ${STATE.medications.length} medicamentos activos con todas sus columnas.`)
+		expect(document.body.textContent).toContain('Los retirados no van.')
+		await clickInDialog(label)
 
 		expect(clicked).toHaveLength(1)
 		expect(clicked[0].hasAttribute('download')).toBe(true)
-		expect(clicked[0].getAttribute('href')).toBe('/apps/farmacia/export')
+		expect(clicked[0].getAttribute('href')).toBe(`/apps/farmacia/export?format=${format}`)
 		expect(typed({ Concentración: '500' })).toEqual({ Concentración: '500' })
 		anchorClick.mockRestore()
 	})

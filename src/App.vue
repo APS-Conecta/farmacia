@@ -207,6 +207,7 @@
 		     doctrine: every request is App.vue's; the navigation included). -->
 			<ExportDialog
 				v-if="exporting"
+				:count="medications.length"
 				@close="closeExport"
 				@download="downloadExport" />
 
@@ -1269,11 +1270,13 @@ export default {
 		 * serves and the page never leaves, so unsaved changes raise no
 		 * beforeunload question. There is no response to wait for: the dialog
 		 * closes here, at the click.
+		 *
+		 * @param {string} format 'xlsx' or 'csv', as the export route takes it
 		 */
-		downloadExport() {
+		downloadExport(format) {
 			this.exporting = false
 			const link = document.createElement('a')
-			link.href = generateUrl('/apps/farmacia/export')
+			link.href = generateUrl(`/apps/farmacia/export?format=${format}`)
 			link.download = ''
 			link.click()
 		},
@@ -1367,7 +1370,7 @@ export default {
 		 * Medicamento write in flight, the import review (its rows are
 		 * corrected one at a time, and the OS file picker itself blurs the
 		 * window — an unguarded reload would eat the picked planilla
-		 * mid-flow), the export dialog (a Descargar click in flight), and the
+		 * mid-flow), the export dialog (a download click in flight), and the
 		 * vocabulary editor (unsent text) — plus every request still owed an
 		 * answer, closed dialog or not: its answer must land on a live page, or
 		 * the vocabulary it was sent for (#41) and the lists an Aplicar or a

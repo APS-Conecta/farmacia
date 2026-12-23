@@ -15,9 +15,9 @@ use OCP\AppFramework\Http\DataDownloadResponse;
 use OCP\IRequest;
 
 /**
- * The planilla's other door. One route, one file, no branches: there is
- * nothing to refuse — the whole live list is the export, and an empty
- * list is an honest headings-only planilla, not an error — and nothing
+ * The planilla's other door. One route, one file in the format asked for:
+ * there is nothing to refuse — the whole live list is the export, and an
+ * empty list is an honest headings-only planilla, not an error — and nothing
  * to confirm, because no personal data is involved (territorio's
  * plain/withContacts split and its export log exist for contacts farmacia
  * never stores; the Not-Building line keeps it that way).
@@ -35,11 +35,11 @@ class ExportController extends Controller {
 		parent::__construct(Application::APP_ID, $request);
 	}
 
-	/** The whole live arsenal as a CSV the app can read back. */
+	/** The whole live list as a Planilla the app can read back: `format=xlsx` for Excel, else CSV. */
 	#[NoAdminRequired]
 	#[NoCSRFRequired]
-	public function plain(): DataDownloadResponse {
-		$file = $this->exports->export();
+	public function plain(string $format = 'csv'): DataDownloadResponse {
+		$file = $this->exports->export($format);
 
 		return new DataDownloadResponse($file['body'], $file['filename'], $file['mime']);
 	}

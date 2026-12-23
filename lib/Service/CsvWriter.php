@@ -12,13 +12,13 @@ use APS\Common\Csv;
  * The arsenal as a planilla — the export half of the round-trip pair.
  *
  * Territorio's writer states its CSV is lossy and one-directional; this one
- * is neither, and that is the whole difference: farmacia has no second export
- * format, so the CSV IS the machine-readable copy too, and it is written to
- * be read back by the app's own reader (CsvReader) — the headings are the
- * canonical set the reader's allow-list documents, the multi-value cells are
- * joined with the planilla's separator (CsvGrammar, the one grammar both
- * halves share, stated once in S7), and the formula defusing is the exact
- * transform CsvGrammar::unquote reverses.
+ * is neither. rows() gives the planilla's cells to both formats (Excel and
+ * CSV), write() writes the CSV one, and both are written to be read back by
+ * the app's own reader (CsvReader) — the headings are the canonical set the
+ * reader's allow-list documents, the multi-value cells are joined with the
+ * planilla's separator (CsvGrammar, the one grammar both halves share, stated
+ * once in S7). The formula defusing, which CsvGrammar::unquote reverses,
+ * applies to the CSV only.
  *
  * The dialect is the one a Chilean spreadsheet speaks: `;` between the cells,
  * because the comma is the decimal separator in es-CL and a comma-delimited
@@ -64,7 +64,20 @@ class CsvWriter {
 	private const YES_NO = ['trazador', 'riesgoColinergicoAm'];
 
 	/**
-	 * The rows as one planilla.
+	 * The planilla's cells, as every format writes them: the heading row, then
+	 * one row per record.
+	 *
+	 * @param list<array<string, mixed>> $rows payload rows (toClient plus the
+	 *                                         children) with categoriaLabel and abasteceLabels attached by
+	 *                                         ExportService — the writer speaks cells, not vocabulary lookups
+	 * @return list<list<string>>
+	 */
+	public function rows(array $rows): array {
+		return [array_keys(self::COLUMNS), ...array_map($this->cells(...), $rows)];
+	}
+
+	/**
+	 * The rows as one CSV planilla.
 	 *
 	 * The quoting is written here rather than delegated to fputcsv: PHP
 	 * before 8.4 encloses every field containing a space (its historical,
@@ -74,16 +87,16 @@ class CsvWriter {
 	 * is quoted when it carries the delimiter, the enclosure, or a line
 	 * break, and never otherwise — the reader answers it by construction.
 	 *
-	 * @param list<array<string, mixed>> $rows payload rows (toClient plus the
-	 *                                         children) with categoriaLabel and abasteceLabels attached by
-	 *                                         ExportService — the writer speaks cells, not vocabulary lookups
+	 * Every cell is defused (Csv::text): a spreadsheet would run one that
+	 * starts like a formula.
+	 *
+	 * @param list<array<string, mixed>> $rows
 	 */
 	public function write(array $rows): string {
-		$lines = [self::line(array_keys(self::COLUMNS))];
-
-		foreach ($rows as $row) {
-			$lines[] = self::line($this->cells($row));
-		}
+		$lines = array_map(
+			static fn (array $cells): string => self::line(array_map(Csv::text(...), $cells)),
+			$this->rows($rows),
+		);
 
 		// A BOM, so that Excel opens «Analgésicos» rather than «AnalgÃ©sicos».
 		// LibreOffice asks; Excel does not, it just guesses Latin-1.
@@ -108,8 +121,7 @@ class CsvWriter {
 
 	/**
 	 * One record as the planilla's cells — the reader's row() in reverse:
-	 * the sí/no words written back, the multi-value cells joined, and
-	 * anything a spreadsheet would run defused. The column order is
+	 * the sí/no words written back and the multi-value cells joined. The column order is
 	 * COLUMNS' own, in one place, so the heading and the cells cannot
 	 * drift apart.
 	 *
@@ -121,21 +133,12 @@ class CsvWriter {
 		foreach (self::COLUMNS as $key) {
 			$value = $row[$key] ?? null;
 			$cells[] = match (true) {
-				in_array($key, self::YES_NO, true) => self::text($value ? 'Sí' : 'No'),
-				is_array($value) => self::text(CsvGrammar::join(array_map(strval(...), $value))),
-				default => self::text($value),
+				in_array($key, self::YES_NO, true) => $value ? 'Sí' : 'No',
+				is_array($value) => CsvGrammar::join(array_map(strval(...), $value)),
+				default => (string)$value,
 			};
 		}
 
 		return $cells;
-	}
-
-	/**
-	 * One cell, defused — territorio's own rule, now stated once in
-	 * aps-common's Csv::text (the formula-threat reasoning, the apostrophe
-	 * trade, and the CsvGrammar::unquote reversal all live there).
-	 */
-	private static function text(mixed $value): string {
-		return Csv::text($value);
 	}
 }

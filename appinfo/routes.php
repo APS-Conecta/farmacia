@@ -80,9 +80,9 @@ return [
 			'requirements' => ['id' => '\d+']],
 
 		// The export is the import's mirror: the same grammar, the other
-		// direction. One route, no parameters — the whole live arsenal is
+		// direction. One route, no filter (`?format=` only picks Excel or CSV) — the whole live list is
 		// the export (a filtered copy would quietly stop being the
-		// vademécum), so there is nothing for a caller to choose, and GET
+		// vademécum), so there is no set for a caller to choose, and GET
 		// makes the download a plain link the browser navigates to.
 		['name' => 'export#plain', 'url' => '/export', 'verb' => 'GET'],
 	],

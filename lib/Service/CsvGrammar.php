@@ -63,13 +63,14 @@ final class CsvGrammar {
 	}
 
 	/**
-	 * The formula apostrophe the export writes, taken back off.
+	 * The formula apostrophe the CSV export writes, taken back off.
 	 *
-	 * The export defuses a cell that starts with `=`, `+`, `-`, `@`, a tab or
+	 * The CSV export defuses a cell that starts with `=`, `+`, `-`, `@`, a tab or
 	 * a carriage return by prefixing the spreadsheet's own text marker — the
 	 * rule the writer states for the machine that opens the file. This is its
 	 * exact inverse: ONE leading apostrophe goes, and only when what follows
-	 * starts with one of those same characters.
+	 * starts with one of those same characters. The reader takes it off workbook
+	 * cells too, although the workbook export writes none.
 	 *
 	 * The narrowness is the round-trip's honesty: a cell that genuinely
 	 * begins with «'» is never touched by the writer (its first character is

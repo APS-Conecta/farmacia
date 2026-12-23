@@ -33,14 +33,14 @@ work.*
 | Medications: `GET /medications`, `POST /medications`, `PUT/DELETE /medications/{id}`, `POST /medications/{id}/restore`, `POST/DELETE /medications/{id}/unavailable`, `GET /medications/retired` (`MedicationController`) | editors | `EditorsOnly`; CSRF on writes |
 | Categories: `POST`, `PUT/DELETE /categories/{slug}`; supply channels: `POST`, `PUT/DELETE /abastece/{slug}`; breastfeeding levels: `POST`, `PUT/DELETE /levels/{id}` (`LevelController`) | editors | `EditorsOnly`; CSRF on writes |
 | Import: `POST /import` (upload), `GET /import/batches`, `GET /import/{id}`, `PUT /import/rows/{id}`, `POST /import/{id}/apply`, `/discard`, `/revert` (`ImportController`) | editors | `EditorsOnly`; an 8 MiB upload cap (`ImportController.php:38`); `lib/Service/CsvReader.php`, which reads an `.xlsx` with aps-common's `XlsxReader` (refused past 20 MB inflated or a million cells); a corrected row judged by the upload's rules (`ImportService::correct`) |
-| Export: `GET /export` (`ExportController::plain`) | editors | `EditorsOnly`; `#[NoAdminRequired]`, `#[NoCSRFRequired]` — a GET download needs it (`ExportController.php:27`); formula cells are defused with aps-common's `Csv::text` (`lib/Service/CsvWriter.php:135`) and restored on import by `CsvGrammar::unquote` (`lib/Service/CsvGrammar.php:82`). Test the edges: the round trip, a cell that already starts with `'=`, every exported field |
+| Export: `GET /export` (`ExportController::plain`) | editors | `EditorsOnly`; `#[NoAdminRequired]`, `#[NoCSRFRequired]` — a GET download needs it (`ExportController.php:27`); `?format=xlsx` writes a workbook with aps-common's `XlsxWriter`, every cell an inline string, so none runs as a formula; in the CSV, formula cells are defused with aps-common's `Csv::text` (`CsvWriter::write`) and restored on import by `CsvGrammar::unquote`. Test the edges: the round trip, a cell that already starts with `'=`, every exported field |
 | OCS `GET /api/v1/medicamentos`, `/medicamentos/{id}`; **`POST /medicamentos`, `PUT /medicamentos/{id}`** (`ApiController`) | reads: logged-in users; writes: editors | `#[NoAdminRequired]`; `EditorsOnly` on writes; writes limited to 20 a minute per user (`lib/Controller/ApiController.php:62-64`); the `OCS-APIRequest` header is the CSRF protection (`:29-35`). **Writes change medications directly, with no review step** (`:190`, `:255`): the most direct path to goal 1. |
 | CLI `occ farmacia:import` (`lib/Command/Import.php`) | server operators | shell access |
 
 ## Trust boundaries
 
 - **Uploaded Planillas (.xlsx or CSV) are untrusted:** size, inflated size, XML parts, encoding, row count and field content. Formula
-  prefixes (`=`, `+`, `-`, `@`, tab, CR) are defused on export and restored on import (see the Export row).
+  prefixes (`=`, `+`, `-`, `@`, tab, CR) are defused on CSV export and restored on import (see the Export row).
 - **Stored text is untrusted on output.** `src/` has no `v-html`, and Vue text binding escapes it.
 - **Editors and everyone else.** `EditorsOnly` (`lib/Access/EditorsOnly.php`) lets the members of
   `role-jefe-farmacia` and `role-quimico-farmaceutico`, and Nextcloud administrators, change and export; everyone
