@@ -140,6 +140,37 @@ class CsvReader {
 		return $rows;
 	}
 
+	/** @return list<string> the payload keys a Planilla's columns fill */
+	public static function keys(): array {
+		return array_values(array_unique(self::COLUMNS));
+	}
+
+	/**
+	 * A row of the review as its correction sends it, in the shape `read()` gives one: the keys a
+	 * column fills, trimmed, the multi-value ones as lists. Other keys are left out.
+	 *
+	 * @return array<string, mixed>
+	 * @throws InvalidImportException when it is not a row of cells with a código
+	 */
+	public static function corrected(mixed $input): array {
+		$refusal = new InvalidImportException('La corrección no trae las celdas de la fila.');
+		$cells = [];
+		foreach (is_array($input) ? array_intersect_key($input, array_flip(self::keys())) : [] as $key => $value) {
+			$multi = in_array($key, self::MULTI_VALUE, true);
+			$values = $multi ? $value : [$value];
+			if (!is_array($values) || array_filter($values, 'is_string') !== $values) {
+				throw $refusal;
+			}
+			$values = array_map('trim', $values);
+			$cells[$key] = $multi ? array_values(array_filter($values, 'strlen')) : $values[0];
+		}
+		if (!array_key_exists('codigo', $cells)) {
+			throw $refusal;
+		}
+
+		return $cells;
+	}
+
 	/**
 	 * The file as UTF-8 — the shared rule (aps-common's Csv::utf8; the
 	 * "copied for the same file" note in the old docblock is now structural:

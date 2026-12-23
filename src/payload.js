@@ -8,6 +8,9 @@
  * record is edited at a time, and copying it back and forth would only add a
  * second place for the two to disagree.
  *
+ * A row of an import under review is edited in the same draft: `draftFromRow()`
+ * fills it and `rowCells()` sends it back in the Planilla's words.
+ *
  * `retired`, `updatedAt`, `updatedBy` and `unavailableSince` ride the draft for
  * display only — retirement and the «Sin disponibilidad» mark are each their own
  * guarded action (never part of a save) and the server stamps updated_at itself;
@@ -175,6 +178,109 @@ export function draftFrom(medication) {
 	}
 }
 
+/** The Planilla's cells a draft field holds as typed. */
+const TEXT_CELLS = ['codigo', 'producto', 'farmaco', 'mg', 'unit', 'presentacion', 'programa', 'indicacion', 'dosificacion', 'precauciones', 'observaciones', 'pregnancyNote', 'breastfeedingNote', 'ajusteRenal']
+
+/** The cells every correction sends: the row's identity and what a new record can't lack. */
+const ALWAYS_SENT = ['codigo', 'producto', 'categoria']
+
+/** MedicationService::flag's «sí» answers. */
+const YES = ['si', '1', 'true']
+
+/**
+ * The id of the word that reads the same, accents and case aside; null when none does.
+ *
+ * @param words
+ * @param key
+ * @param text
+ */
+function wordId(words, key, text) {
+	return words.find((word) => fold(word[key]) === fold(text))?.id ?? null
+}
+
+/**
+ * A staged row, as the form edits it: what the stored Medicamento with its código holds,
+ * overlaid with the row's own cells. `row` keeps which columns the Planilla brought.
+ *
+ * @param row ImportRow::toClient()
+ * @param words { medications, categories, abastece, breastfeedingLevels }
+ */
+export function draftFromRow(row, words) {
+	const cells = row.payload
+	const stored = words.medications.find((m) => m.codigo === cells.codigo?.trim())
+	const draft = {
+		...(stored ? draftFrom(stored) : blankDraft()),
+		id: null,
+		key: `row-${row.id}-${++newDraftCount}`,
+		row: { id: row.id, lineNumber: row.lineNumber, columns: Object.keys(cells), category: cells.categoria ?? '' },
+		rowProblems: cells.problems ?? {},
+	}
+
+	for (const key of TEXT_CELLS.filter((key) => key in cells)) {
+		draft[key] = cells[key]
+	}
+	for (const key of ['trazador', 'riesgoColinergicoAm'].filter((key) => key in cells)) {
+		draft[key] = YES.includes(fold(cells[key]))
+	}
+	if ('fdaEmbarazo' in cells) {
+		draft.fdaEmbarazo = cells.fdaEmbarazo.trim().toUpperCase()
+	}
+	if ('ges' in cells) {
+		draft.ges = cells.ges.join(', ')
+	}
+	if ('restricciones' in cells) {
+		draft.restricciones = cells.restricciones.join('\n')
+	}
+	if ('categoria' in cells) {
+		draft.categoryId = cells.categoryId ?? wordId(words.categories, 'label', cells.categoria)
+	}
+	if ('abastece' in cells) {
+		draft.abastece = cells.abasteceIds ?? cells.abastece.map((label) => wordId(words.abastece, 'label', label)).filter(Boolean)
+	}
+	if ('breastfeedingLevel' in cells) {
+		draft.breastfeedingLevelId = cells.breastfeedingLevelId ?? wordId(words.breastfeedingLevels, 'name', cells.breastfeedingLevel)
+	}
+
+	return draft
+}
+
+/**
+ * A draft in the Planilla's words: names for ids, «Sí» or «No» for flags.
+ *
+ * @param draft
+ * @param words
+ */
+function cellsOf(draft, words) {
+	return {
+		...Object.fromEntries(TEXT_CELLS.map((key) => [key, draft[key]])),
+		categoria: words.categories.find((c) => c.id === draft.categoryId)?.label ?? '',
+		ges: entries(draft.ges, ','),
+		restricciones: entries(draft.restricciones, '\n'),
+		abastece: words.abastece.filter((c) => draft.abastece.includes(c.id)).map((c) => c.label),
+		trazador: draft.trazador ? 'Sí' : 'No',
+		riesgoColinergicoAm: draft.riesgoColinergicoAm ? 'Sí' : 'No',
+		fdaEmbarazo: draft.fdaEmbarazo,
+		breastfeedingLevel: words.breastfeedingLevels.find((l) => l.id === draft.breastfeedingLevelId)?.name ?? '',
+	}
+}
+
+/**
+ * What «Guardar fila» sends: the columns the Planilla brought and the ones the person changed,
+ * so a column the file lacks still leaves the stored data untouched.
+ *
+ * @param draft
+ * @param opened the draft as the form opened
+ * @param words
+ */
+export function rowCells(draft, opened, words) {
+	const before = cellsOf(opened, words)
+	const sent = Object.entries(cellsOf(draft, words)).filter(([key, value]) => ALWAYS_SENT.includes(key)
+		|| draft.row.columns.includes(key)
+		|| JSON.stringify(value) !== JSON.stringify(before[key]))
+
+	return Object.fromEntries(sent)
+}
+
 /**
  * What Guardar posts. The whole editable record, always: the create contract
  * is "a create states the WHOLE record" and the update's no-op check compares
@@ -193,7 +299,7 @@ export function payload(draft) {
 	// the mark behind unavailableSince are their own guarded actions; key only mounts the
 	// sidebar. Everything else is the record's editable content.
 	// eslint-disable-next-line no-unused-vars -- the rest pattern leaves these fields out of the payload.
-	const { id, key, updatedAt, updatedBy, unavailableSince, retired, ...fields } = draft
+	const { id, key, row, rowProblems, updatedAt, updatedBy, unavailableSince, retired, ...fields } = draft
 
 	return {
 		...fields,

@@ -2642,3 +2642,153 @@ describe('App Niveles de lactancia (#212)', () => {
 		expect(wrapper.vm.breastfeedingLevels).toEqual(STATE.breastfeedingLevels)
 	})
 })
+
+describe('a row of the review is corrected with the same form (#214)', () => {
+	const staged = (rows) => ({ batch: batch({ id: 21, state: 'staged' }), rows })
+	const stagedRow = (id, payload, fields = {}) => ({
+		id,
+		batchId: 21,
+		lineNumber: id + 1,
+		codigo: payload.codigo,
+		payload: { pending: {}, problems: {}, ...payload },
+		disposition: 'unsupported',
+		status: 'invalid',
+		notes: null,
+		...fields,
+	})
+	const NEW = stagedRow(1, {
+		codigo: 'F-009',
+		producto: 'Producto ficticio',
+		categoria: 'Categoría ficticia',
+		categoryId: null,
+		mg: '500',
+		problems: { categoryId: 'la categoría «Categoría ficticia» no existe: declárala en la revisión', ges: 'la celda GES trae «siete»: un número de problema GES' },
+		ges: ['siete'],
+	})
+	const CATEGORY = { id: 9, slug: 'categoria_ficticia', label: 'Categoría ficticia' }
+
+	async function openReview(rows) {
+		await openImport([batch({ id: 21, state: 'staged' })])
+		axios.get.mockResolvedValueOnce({ data: staged(rows) })
+		await wrapper.findAll('button').filter((b) => b.text() === 'Revisar').at(-1).trigger('click')
+		await flushPromises()
+	}
+
+	const problems = () => wrapper.find('form').text()
+	const cellsSent = () => axios.put.mock.calls[0][1].cells
+	const moved = (row, fields) => ({ ...row, disposition: 'create', status: 'staged', ...fields, payload: { ...row.payload, problems: {} } })
+
+	it('shows each problem beside its field, creates the category there and saves the row into the lote', async () => {
+		await openReview([NEW])
+		await click('Corregir')
+
+		expect(sidebarName()).toBe('Corregir fila 2')
+		expect(problems()).toContain(NEW.payload.problems.ges)
+		expect(problems()).toContain(NEW.payload.problems.categoryId)
+		axios.post.mockResolvedValueOnce({ data: [...STATE.categories, CATEGORY] })
+		await click('Crear la categoría «Categoría ficticia»')
+		await flushPromises()
+		expect(axios.post).toHaveBeenLastCalledWith('/apps/farmacia/categories', { label: 'Categoría ficticia' })
+		expect(button('Crear la categoría «Categoría ficticia»')).toBeUndefined()
+
+		await type({ 'Números GES, separados por coma': '7' })
+		dropdown('Unidad', wrapper.find('.app-sidebar')).vm.$emit('update:modelValue', 'mg')
+		const saved = hold('put')
+		await submit()
+		await saved.resolve(staged([moved(NEW)]))
+
+		expect(axios.put).toHaveBeenCalledWith('/apps/farmacia/import/rows/1', expect.anything())
+		// The Planilla's columns and the unit the person chose: nothing else is overwritten.
+		expect(cellsSent()).toEqual({
+			codigo: 'F-009',
+			producto: 'Producto ficticio',
+			categoria: 'Categoría ficticia',
+			mg: '500',
+			unit: 'mg',
+			ges: ['7'],
+		})
+		expect(sidebarName()).toBeNull()
+		expect(wrapper.find('.import-page__groups').text()).toContain('Nuevos (1)')
+	})
+
+	it('keeps the form open on a row that still has a problem, and says which', async () => {
+		await openReview([NEW])
+		await click('Corregir')
+		await type({ 'Números GES, separados por coma': '7' })
+		dropdown('Unidad', wrapper.find('.app-sidebar')).vm.$emit('update:modelValue', 'mg')
+		dropdown('Categoría terapéutica (obligatoria)').vm.$emit('update:modelValue', STATE.categories[0])
+		const sentence = 'el código «F-009» ya apareció en la línea 1'
+		axios.put.mockResolvedValueOnce({ data: staged([stagedRow(1, { ...NEW.payload, problems: { codigo: sentence } }, { disposition: 'duplicate', status: 'staged' })]) })
+		await submit()
+		await flushPromises()
+
+		expect(sidebarName()).toBe('Corregir fila 2')
+		expect(problems()).toContain(sentence)
+		expect(problems()).not.toContain(NEW.payload.problems.ges)
+	})
+
+	it('fills a row of a narrow Planilla from the stored Medicamento and sends its columns only', async () => {
+		const row = stagedRow(1, { codigo: 'F-001', producto: 'Amoxicilina nueva' }, { disposition: 'update', status: 'staged', changes: [] })
+		await openReview([row])
+		wrapper.vm.medications[0].farmaco = 'Amoxicilina'
+		await click('Cambian (1)')
+		await click('Editar')
+
+		// The row updates the Medicamento with its código: it is not a second one.
+		expect(problems()).not.toContain('Ya existe uno igual')
+		expect(typed({ 'Producto (obligatorio)': '' })).toEqual({ 'Producto (obligatorio)': 'Amoxicilina nueva' })
+		axios.put.mockResolvedValueOnce({ data: staged([row]) })
+		await submit()
+		await flushPromises()
+
+		expect(cellsSent()).toEqual({ codigo: 'F-001', producto: 'Amoxicilina nueva', categoria: 'Otros' })
+	})
+
+	it('asks before «Aplicar» drops a correction not yet saved', async () => {
+		await openReview([moved(NEW, { id: 2 }), NEW])
+		await click('Corregir')
+		await type({ 'Producto (obligatorio)': 'Otro' })
+		await click('Aplicar')
+
+		expect(problems()).toContain('Tienes cambios sin guardar.')
+		expect(axios.post).not.toHaveBeenCalled()
+		axios.post.mockResolvedValueOnce({ data: staged([]) })
+		await click('Descartar cambios')
+		await flushPromises()
+
+		expect(axios.post).toHaveBeenCalledWith('/apps/farmacia/import/21/apply')
+		expect(sidebarName()).toBeNull()
+	})
+
+	it('says every field\'s problem in the form', async () => {
+		const fields = ['codigo', 'producto', 'farmaco', 'mg', 'unit', 'presentacion', 'categoryId', 'fdaEmbarazo', 'breastfeedingLevelId', 'riesgoColinergicoAm', 'restricciones', 'ges', 'programa', 'abastece', 'trazador']
+		await openReview([stagedRow(1, { ...NEW.payload, problems: Object.fromEntries(fields.map((key) => [key, `problema de ${key}.`])) })])
+		await click('Corregir')
+
+		expect(fields.filter((key) => !problems().includes(`problema de ${key}.`))).toEqual([])
+	})
+
+	it.each([
+		['post', 'Crear la categoría «Categoría ficticia»'],
+		['put', 'Guardar fila'],
+	])('keeps the form and says why a %s is refused', async (verb, action) => {
+		await openReview([NEW])
+		await click('Corregir')
+		await type({ 'Números GES, separados por coma': '7' })
+		dropdown('Unidad', wrapper.find('.app-sidebar')).vm.$emit('update:modelValue', 'mg')
+		if (verb === 'put') {
+			dropdown('Categoría terapéutica (obligatoria)').vm.$emit('update:modelValue', STATE.categories[0])
+		}
+		axios[verb].mockRejectedValueOnce(REFUSED)
+		if (verb === 'put') {
+			await submit()
+		} else {
+			await click(action)
+		}
+		await flushPromises()
+
+		expect(sidebarName()).toBe('Corregir fila 2')
+		expect(problems()).toContain(SENTENCE)
+		expect(button(action).attributes('disabled')).toBeUndefined()
+	})
+})

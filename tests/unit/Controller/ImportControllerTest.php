@@ -126,26 +126,26 @@ final class ImportControllerTest extends TestCase {
 		self::assertSame(Http::STATUS_NOT_FOUND, $response->getStatus());
 	}
 
-	public function testADecisionAnswersTheUpdatedRow(): void {
+	public function testACorrectionSendsTheCellsAndAnswersTheDocument(): void {
 		$request = $this->createStub(IRequest::class);
-		$request->method('getParams')->willReturn(['categoryId' => 2]);
-		$this->import->method('decide')->willReturn(['id' => 31, 'status' => 'staged']);
+		$request->method('getParam')->willReturn(['codigo' => 'F-001']);
+		$this->import->expects(self::once())->method('correct')->with(31, ['codigo' => 'F-001'])
+			->willReturn(['batch' => ['id' => 11], 'rows' => []]);
 
-		$response = (new ImportController($request, $this->import, $this->apply, $this->session, $this->audit))->decide(31);
+		$response = (new ImportController($request, $this->import, $this->apply, $this->session, $this->audit))->correct(31);
 
 		self::assertSame(Http::STATUS_OK, $response->getStatus());
-		self::assertSame('staged', $response->getData()['status']);
+		self::assertSame(11, $response->getData()['batch']['id']);
 	}
 
-	public function testADecisionsRefusalIsUnprocessableWithItsSentence(): void {
+	public function testACorrectionsRefusalIsUnprocessableWithItsSentence(): void {
 		$request = $this->createStub(IRequest::class);
-		$request->method('getParams')->willReturn([]);
-		$this->import->method('decide')->willThrowException(new InvalidImportException('La fila no espera una decisión.'));
+		$this->import->method('correct')->willThrowException(new InvalidImportException('El lote ya no está en revisión.'));
 
-		$response = (new ImportController($request, $this->import, $this->apply, $this->session, $this->audit))->decide(31);
+		$response = (new ImportController($request, $this->import, $this->apply, $this->session, $this->audit))->correct(31);
 
 		self::assertSame(Http::STATUS_UNPROCESSABLE_ENTITY, $response->getStatus());
-		self::assertSame('La fila no espera una decisión.', $response->getData()['message']);
+		self::assertSame('El lote ya no está en revisión.', $response->getData()['message']);
 	}
 
 	public function testApplyAnswersTheDocument(): void {

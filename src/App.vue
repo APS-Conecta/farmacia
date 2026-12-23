@@ -94,12 +94,12 @@
 					:breastfeedingLevels="breastfeedingLevels"
 					:busy="importBusy"
 					:error="importError"
-					@close="closeImport"
+					@close="openPage(null)"
 					@upload="uploadPlanilla"
 					@openBatch="reopenBatch"
-					@decide="decideRow"
-					@apply="applyBatch"
-					@discard="discardBatch"
+					@correct="openRow"
+					@apply="closingPanel(() => applyBatch($event))"
+					@discard="closingPanel(() => discardBatch($event))"
 					@revert="revertBatch" />
 
 				<TrazadoresPage
@@ -183,7 +183,7 @@
 					:error="error"
 					:editing="editing"
 					:canEdit="canEdit"
-					:medications="medications"
+					:medications="twinCandidates"
 					:takenCodes="takenCodes"
 					:recordedUnits="recordedUnits"
 					:recordedPresentations="recordedPresentations"
@@ -195,6 +195,7 @@
 					@restore="restore"
 					@availability="setUnavailable"
 					@discard="discardChanges"
+					@createCategory="createRowCategory"
 					@keep="pending = null" />
 			</NcAppSidebar>
 
@@ -235,8 +236,10 @@ import TrazadoresPage from './components/TrazadoresPage.vue'
 import UnidadPage from './components/UnidadPage.vue'
 import VocabularyPage from './components/VocabularyPage.vue'
 import { messageFrom, safeError } from './api.js'
+import { fold } from './aps/filters.js'
 import { emptyFilter, medicationName, sortMedications, unitlessName } from './filters.js'
-import { blankDraft, draftFrom, mergeMedication, payload } from './payload.js'
+import { groupOf } from './import.js'
+import { blankDraft, draftFrom, draftFromRow, mergeMedication, payload, rowCells } from './payload.js'
 
 /**
  * An initial-state read that cannot throw mid-data() (L2-22): a missing
@@ -434,6 +437,9 @@ export default {
 		},
 
 		panelName() {
+			if (this.draft.row) {
+				return `Corregir fila ${this.draft.row.lineNumber}`
+			}
 			if (this.draft.id === null) {
 				return 'Agregar medicamento'
 			}
@@ -442,9 +448,26 @@ export default {
 		},
 
 		takenCodes() {
+			// A row may name a stored código: that is an update, and the server judges the rest.
+			if (this.draft?.row) {
+				return []
+			}
 			return [...this.medications ?? [], ...this.retired ?? []]
 				.filter((m) => m.id !== this.draft?.id)
 				.map((m) => m.codigo)
+		},
+
+		/** The Medicamentos the form may repeat: a row updates the one with its own código. */
+		twinCandidates() {
+			return this.draft?.row
+				? this.medications.filter((m) => m.codigo !== this.draft.codigo.trim())
+				: this.medications
+		},
+
+		/** What a row's ids and names are read from. */
+		rowWords() {
+			const { medications, categories, abastece, breastfeedingLevels } = this
+			return { medications, categories, abastece, breastfeedingLevels }
 		},
 
 		recordedUnits() {
@@ -692,7 +715,7 @@ export default {
 		/**
 		 * Guardar, Retirar, Restaurar, Deshacer and the «Sin disponibilidad» mark:
 		 * one write at a time. While it flies, leave() refuses, so the answer
-		 * lands on the record it was sent for. Unlike the import page's never-disabled «Volver» (decideRow), the
+		 * lands on the record it was sent for. Unlike the import page's never-disabled «Volver», the
 		 * sidebar is held: a refused Guardar must stay on the form that holds its
 		 * typed edits.
 		 *
@@ -723,7 +746,78 @@ export default {
 			}
 		},
 
+		/** A row of the Lote under review, in the same panel. */
+		openRow(row) {
+			this.leave(() => this.show(draftFromRow(row, this.rowWords)))
+		},
+
+		/**
+		 * An action of the import page that ends the review closes a row's form first.
+		 *
+		 * @param {Function} action
+		 */
+		closingPanel(action) {
+			this.leave(() => {
+				this.show(null)
+				action()
+			})
+		},
+
+		/** «Guardar fila»: the Lote answers judged again; a row that still has a problem keeps its form. */
+		async correctRow() {
+			const { row } = this.draft
+			const cells = rowCells(this.draft, JSON.parse(this.opened), this.rowWords)
+			this.writing = 'save'
+			this.pending = null
+			this.error = ''
+
+			try {
+				const data = await this.runRequest({
+					request: () => axios.put(generateUrl(`/apps/farmacia/import/rows/${row.id}`), { cells }),
+					label: 'could not correct the row',
+					onError: 'error',
+					fallback: 'No se pudo guardar la fila. Revisa la conexión e inténtalo de nuevo.',
+				})
+				if (data !== null) {
+					this.importDocument = data
+					const judged = data.rows.find((r) => r.id === row.id)
+					this.show(groupOf(judged) === 'problems' ? draftFromRow(judged, this.rowWords) : null)
+				}
+			} finally {
+				this.writing = null
+			}
+		},
+
+		/**
+		 * «Crear la categoría» on a row's form: it stays created whatever happens to the Lote.
+		 *
+		 * @param label
+		 */
+		async createRowCategory(label) {
+			const draft = this.draft
+			this.writing = 'category'
+			this.error = ''
+
+			try {
+				const data = await this.runRequest({
+					request: () => axios.post(generateUrl('/apps/farmacia/categories'), { label }),
+					label: 'could not create the category',
+					onError: 'error',
+					fallback: 'No se pudo crear la categoría. Revisa la conexión e inténtalo de nuevo.',
+				})
+				if (data !== null) {
+					this.categories = data
+					draft.categoryId = data.find((c) => fold(c.label) === fold(label))?.id ?? null
+				}
+			} finally {
+				this.writing = null
+			}
+		},
+
 		async save() {
+			if (this.draft.row) {
+				return this.correctRow()
+			}
 			const isNew = this.draft.id === null
 			const data = await this.writeMedication({
 				request: () => isNew
@@ -975,46 +1069,6 @@ export default {
 				if (this.importOpening === opening) {
 					this.importBusy = false
 				}
-			}
-		},
-
-		/**
-		 * One review decision, one row. The answer is the row as the review
-		 * now shows it — its disposition re-derived and its note shrunk to
-		 * what is still owed — and it replaces the row in the open document.
-		 *
-		 * @param root0
-		 * @param root0.rowId
-		 */
-		async decideRow({ rowId, ...decision }) {
-			this.importBusy = true
-			this.importError = ''
-
-			try {
-				const data = await this.runRequest({
-					request: () => axios.post(
-						generateUrl(`/apps/farmacia/import/rows/${rowId}/decision`),
-						decision,
-					),
-					label: 'could not record the review decision',
-					onError: 'importError',
-					fallback: 'No se pudo guardar la decisión. Revisa la conexión e inténtalo de nuevo.',
-				})
-
-				// The page may have closed while the request flew («Volver» is
-				// never disabled): the decision landed, there is simply no review
-				// open to show it in.
-				if (data === null || this.importDocument === null) {
-					return
-				}
-
-				const rows = this.importDocument.rows
-				const index = rows.findIndex((row) => row.id === data.id)
-				if (index !== -1) {
-					rows.splice(index, 1, data)
-				}
-			} finally {
-				this.importBusy = false
 			}
 		},
 

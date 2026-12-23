@@ -4,8 +4,7 @@
  * Everything here is what the import review screen needs to read a staged
  * document (S7's ImportService answer) without re-deriving any of its
  * judgements: the group a row reads in, the Spanish a batch state or a changed
- * field reads as, which rows still owe a decision, and exactly which keys one
- * row's decision sends.
+ * field reads as, and which rows still owe a category or a channel.
  *
  * Pure, like filters.js and payload.js: the component hands rows around
  * without worrying who else might change them, and the tests pin the
@@ -15,7 +14,7 @@
 
 /** The review's groups, in the order they are read. */
 export const GROUPS = [
-	{ id: 'problems', label: 'Con problemas', hint: 'No entran al aplicar. Las que esperan una decisión hay que resolverlas antes.' },
+	{ id: 'problems', label: 'Con problemas', hint: 'No entran al aplicar. Las que esperan una categoría o un canal hay que corregirlas antes.' },
 	{ id: 'create', label: 'Nuevos', hint: '' },
 	{ id: 'update', label: 'Cambian', hint: '' },
 	{ id: 'skipped', label: 'Están retirados', hint: 'Están retirados: la importación no los toca.' },
@@ -23,7 +22,7 @@ export const GROUPS = [
 ]
 
 /**
- * The group a staged row reads in: a row that owes a decision, will not parse or repeats a código
+ * The group a staged row reads in: a row that owes a word, will not parse or repeats a código
  * has a problem; every other one is its disposition.
  *
  * @param {object} row ImportRow::toClient()
@@ -114,7 +113,7 @@ export function revertCounters(batch) {
 }
 
 /**
- * The rows the review still owes a decision on, in planilla order. The
+ * The rows the review still owes a category or a channel on, in Planilla order. The
  * stage's own status decides — never a re-derivation of the payload here.
  *
  * @param {Array} rows ImportRow::toClient() list
@@ -122,52 +121,4 @@ export function revertCounters(batch) {
  */
 export function pendingRows(rows) {
 	return rows.filter((row) => row.status === 'unresolved-vocabulary')
-}
-
-/**
- * The decision payload for one row: exactly the keys its `pending` map
- * owes, never more. A key the row does not owe would let the decision
- * rewrite a cell the planilla already settled, and a decision with no key
- * is the server's «La decisión no dice qué resolver.» — both stay out by
- * construction, not by a disabled button.
- *
- * @param {object} row ImportRow::toClient()
- * @param {object} choice the editor's picks: { categoryId, abasteceIds }
- * @return {object} the POST body: { categoryId? , abastece? }
- */
-export function decisionFor(row, choice) {
-	const pending = row.payload?.pending ?? {}
-	const decision = {}
-
-	if ('categoria' in pending) {
-		decision.categoryId = choice.categoryId
-	}
-	if ('abastece' in pending) {
-		decision.abastece = choice.abasteceIds
-	}
-
-	return decision
-}
-
-/**
- * Whether a row's decision can be committed (L2-18 — ImportPage's
- * computed, moved so the server semantics it embeds are testable):
- * a category decision is only ready when a category is picked — the
- * server refuses an unpicked one («La categoría tiene que ser un número.»,
- * the type guard this same phase lands at the decision door), and an
- * unpicked one read as id 0 was the sentence this rule exists to keep
- * away from the person. The channel decision is always ready: none picked
- * IS the «dejar sin canal» answer, a legal decision.
- *
- * @param {?object} row the row being decided, or null
- * @param {?{categoryId: ?number, abasteceIds: number[]}} decision the
- *        seeded picks for that row
- * @param {boolean} owedCategoria whether the row owes a category decision
- * @return {boolean}
- */
-export function decisionReady(row, decision, owedCategoria) {
-	if (row === null) {
-		return false
-	}
-	return !owedCategoria || (decision?.categoryId ?? null) !== null
 }

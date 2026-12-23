@@ -43,16 +43,16 @@ final class ImportChangesTest extends IntegrationTestCase {
 		], $changes);
 	}
 
-	public function testARowGainsItsBeforeAndAfterWithTheDecisionItOwed(): void {
+	public function testARowGainsItsBeforeAndAfterWithTheCorrectionItOwed(): void {
 		$this->medication('IC-002');
 		$channel = $this->addChannelTracked('Urgencia de prueba');
 
 		$row = $this->stage("Código;Producto;Abastece\nIC-002;Producto de prueba;Otro nombre\n")['rows'][0];
-		self::assertArrayNotHasKey('changes', $row, 'a row that owes a decision has nothing to approve yet');
+		self::assertArrayNotHasKey('changes', $row, 'a row with a problem has nothing to approve yet');
 
-		$decided = Server::get(ImportService::class)->decide($row['id'], ['abastece' => [$channel]]);
+		$corrected = $this->correct($row, ['abastece' => ['Urgencia de prueba']]);
 
-		self::assertSame([['field' => 'abastece', 'before' => [], 'after' => [$channel]]], $decided['changes']);
+		self::assertSame([['field' => 'abastece', 'before' => [], 'after' => [$channel]]], $corrected['changes']);
 	}
 
 	public function testARowSaysWhenItsRecordCanNoLongerTakeItAndOtherRowsCompareNothing(): void {

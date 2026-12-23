@@ -25,7 +25,7 @@
 			</template>
 			<template v-else>
 				<NcButton variant="primary" :disabled="writing" type="submit">
-					{{ saving ? 'Guardando…' : 'Guardar' }}
+					{{ saving ? 'Guardando…' : draft.row ? 'Guardar fila' : 'Guardar' }}
 				</NcButton>
 				<NcButton variant="tertiary" :disabled="writing" @click="$emit('cancel')">
 					Cancelar
@@ -50,6 +50,9 @@
 			<legend>Identificación</legend>
 
 			<NcTextField v-model="draft.farmaco" class="medication-detail__field" label="Fármaco (DCI)" />
+			<p v-if="problems.farmaco" class="medication-detail__problem">
+				{{ problems.farmaco }}
+			</p>
 			<NcTextField
 				v-model="draft.mg"
 				class="medication-detail__field"
@@ -73,6 +76,9 @@
 				class="medication-detail__field"
 				label="Presentación"
 				list="medication-detail-forms" />
+			<p v-if="problems.presentacion" class="medication-detail__problem">
+				{{ problems.presentacion }}
+			</p>
 			<datalist id="medication-detail-forms">
 				<option
 					v-for="form in forms"
@@ -112,6 +118,13 @@
 				<p v-if="problems.categoryId" class="medication-detail__problem">
 					{{ problems.categoryId }}
 				</p>
+				<NcButton
+					v-if="offeredCategory"
+					variant="secondary"
+					:disabled="writing"
+					@click="$emit('createCategory', offeredCategory)">
+					Crear la categoría «{{ offeredCategory }}»
+				</NcButton>
 			</div>
 		</fieldset>
 
@@ -127,6 +140,9 @@
 				:disabled="writing"
 				:options="fdaOptions"
 				label="label" />
+			<p v-if="problems.fdaEmbarazo" class="medication-detail__problem">
+				{{ problems.fdaEmbarazo }}
+			</p>
 			<p class="medication-detail__hint">
 				Vacío = sin dato (no lo mismo que segura).
 			</p>
@@ -139,6 +155,9 @@
 				:disabled="writing"
 				:options="breastfeedingLevels"
 				label="name" />
+			<p v-if="problems.breastfeedingLevelId" class="medication-detail__problem">
+				{{ problems.breastfeedingLevelId }}
+			</p>
 			<p class="medication-detail__hint">
 				Vacío = sin dato (no lo mismo que compatible).
 			</p>
@@ -154,6 +173,9 @@
 				@update:modelValue="draft.riesgoColinergicoAm = $event">
 				Riesgo colinérgico en adulto mayor
 			</NcCheckboxRadioSwitch>
+			<p v-if="problems.riesgoColinergicoAm" class="medication-detail__problem">
+				{{ problems.riesgoColinergicoAm }}
+			</p>
 		</fieldset>
 
 		<fieldset class="medication-detail__section" :disabled="writing">
@@ -163,6 +185,9 @@
 			<NcTextArea v-model="draft.dosificacion" class="medication-detail__field" label="Dosificación" />
 			<NcTextArea v-model="draft.precauciones" class="medication-detail__field" label="Precauciones" />
 			<NcTextArea v-model="draft.restricciones" class="medication-detail__field" label="Restricciones, una por línea" />
+			<p v-if="problems.restricciones" class="medication-detail__problem">
+				{{ problems.restricciones }}
+			</p>
 		</fieldset>
 
 		<fieldset class="medication-detail__section" :disabled="writing">
@@ -182,6 +207,9 @@
 				:error="Boolean(problems.ges)"
 				:helperText="problems.ges" />
 			<NcTextField v-model="draft.programa" class="medication-detail__field" label="Programa" />
+			<p v-if="problems.programa" class="medication-detail__problem">
+				{{ problems.programa }}
+			</p>
 			<NcSelect
 				v-model="abasteceSelection"
 				class="medication-detail__field"
@@ -190,12 +218,18 @@
 				multiple
 				:disabled="writing"
 				label="label" />
+			<p v-if="problems.abastece" class="medication-detail__problem">
+				{{ problems.abastece }}
+			</p>
 			<NcCheckboxRadioSwitch
 				:modelValue="draft.trazador"
 				:disabled="writing"
 				@update:modelValue="draft.trazador = $event">
 				Trazador (uso monitorio / epidemiológico)
 			</NcCheckboxRadioSwitch>
+			<p v-if="problems.trazador" class="medication-detail__problem">
+				{{ problems.trazador }}
+			</p>
 		</fieldset>
 	</form>
 
@@ -271,6 +305,7 @@ import NcSelect from '@nextcloud/vue/components/NcSelect'
 import NcTextArea from '@nextcloud/vue/components/NcTextArea'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
 import UnitSelect from './UnitSelect.vue'
+import { fold } from '../aps/filters.js'
 import { concentration, medicationName, pregnancyLabel } from '../filters.js'
 import { FDA_OPTIONS, problemsOf, twinOf } from '../payload.js'
 import { presentationOptions, saysTablet } from '../presentaciones.js'
@@ -321,13 +356,14 @@ export default {
 		error: { type: String, default: '' },
 	},
 
-	emits: ['save', 'edit', 'cancel', 'retire', 'restore', 'availability', 'discard', 'keep'],
+	emits: ['save', 'edit', 'cancel', 'retire', 'restore', 'availability', 'discard', 'keep', 'createCategory'],
 
 	data() {
 		return {
 			fdaOptions: FDA_OPTIONS.map((letter) => ({ id: letter, label: pregnancyLabel(letter) })),
-			// The sentence beside each field the last Guardar could not send.
-			problems: {},
+			// The sentence beside each field the last Guardar could not send, or that
+			// the review found in the row being corrected.
+			problems: { ...this.draft.rowProblems },
 			confirmingRetire: false,
 		}
 	},
@@ -335,6 +371,14 @@ export default {
 	computed: {
 		forms() {
 			return presentationOptions(this.recordedPresentations)
+		},
+
+		/** The category a row names and the vocabulary lacks, while none is chosen; else ''. */
+		offeredCategory() {
+			const label = this.draft.row?.category.trim() ?? ''
+			const known = this.categories.some((c) => fold(c.label) === fold(label))
+
+			return known || this.draft.categoryId !== null ? '' : label
 		},
 
 		/** The sentence that names the Medicamento the form repeats; '' when none does. */

@@ -52,7 +52,7 @@ class ImportController extends Controller {
 	/**
 	 * Stage an uploaded planilla for review. The answer is the review
 	 * document — the batch with its counters, and every staged row with its
-	 * disposition and pending decisions — because the review screen reads
+	 * disposition and problems — because the review screen reads
 	 * exactly what the staging concluded.
 	 */
 	#[NoAdminRequired]
@@ -99,13 +99,12 @@ class ImportController extends Controller {
 	}
 
 	/**
-	 * Record one review decision on a row. The decision settles vocabulary —
-	 * which category, which channels, or none — and never rewrites the
-	 * planilla's own cells.
+	 * Replace one staged row's cells and judge it again. The answer is the review document,
+	 * because a changed código judges other rows too.
 	 */
 	#[NoAdminRequired]
-	public function decide(int $id): JSONResponse {
-		return $this->attempt(fn (): array => $this->import->decide($id, $this->request->getParams()));
+	public function correct(int $id): JSONResponse {
+		return $this->attempt(fn (): array => $this->import->correct($id, $this->request->getParam('cells')));
 	}
 
 	/**
@@ -124,7 +123,7 @@ class ImportController extends Controller {
 
 	/**
 	 * Close a staged batch without landing anything. The rows stay — they
-	 * are the record of what was refused — but decide() and apply() both
+	 * are the record of what was refused — but correct() and apply() both
 	 * refuse a batch that is no longer in review.
 	 */
 	#[NoAdminRequired]

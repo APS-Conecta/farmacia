@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { BATCH_STATE_LABELS, changeValue, decisionFor, decisionReady, groupOf, GROUPS, pendingRows, revertCounters } from '../src/import.js'
+import { BATCH_STATE_LABELS, changeValue, groupOf, GROUPS, pendingRows, revertCounters } from '../src/import.js'
 
 describe('revertCounters', () => {
 	it('says how many records the undo put back and how many it left as they were', () => {
@@ -30,48 +30,6 @@ describe('pendingRows', () => {
 		]
 
 		expect(pendingRows(rows).map((row) => row.id)).toEqual([2, 4])
-	})
-})
-
-describe('decisionFor', () => {
-	const row = (pending) => ({ payload: { pending } })
-
-	it('sends the category when the row owes one', () => {
-		expect(decisionFor(row({ categoria: 'ANTITERMICOS' }), { categoryId: 3, abasteceIds: [] }))
-			.toEqual({ categoryId: 3 })
-	})
-
-	it('sends the channels when the row owes them — none picked is the sin-canal answer', () => {
-		expect(decisionFor(row({ abastece: ['SECO'] }), { categoryId: null, abasteceIds: [] }))
-			.toEqual({ abastece: [] })
-	})
-
-	it('sends both when the row owes both', () => {
-		expect(decisionFor(row({ categoria: null, abastece: ['SECO'] }), { categoryId: 2, abasteceIds: [1, 2] }))
-			.toEqual({ categoryId: 2, abastece: [1, 2] })
-	})
-
-	it('sends nothing when the row owes nothing', () => {
-		expect(decisionFor(row({}), { categoryId: 2, abasteceIds: [1] })).toEqual({})
-		expect(decisionFor({ payload: null }, {})).toEqual({})
-	})
-})
-
-describe('decisionReady', () => {
-	it('is false with no row under decision', () => {
-		expect(decisionReady(null, null, false)).toBe(false)
-	})
-
-	it('is false when a category is owed and none is picked', () => {
-		expect(decisionReady({}, { categoryId: null, abasteceIds: [] }, true)).toBe(false)
-	})
-
-	it('is true when a category is owed and one is picked', () => {
-		expect(decisionReady({}, { categoryId: 2, abasteceIds: [] }, true)).toBe(true)
-	})
-
-	it('is true when no category is owed — none picked is the answer for channels', () => {
-		expect(decisionReady({}, { categoryId: null, abasteceIds: [] }, false)).toBe(true)
 	})
 })
 

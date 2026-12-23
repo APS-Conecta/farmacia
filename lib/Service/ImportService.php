@@ -28,7 +28,7 @@ use OCP\AppFramework\Db\DoesNotExistException;
  * applied from the review. Territorio's importer, which this mirrors in
  * mechanics, applies the moment its validation passes because its safety
  * net is a revision log; farmacia has no revision machinery, so the staged
- * rows ARE the safety net — the review reads them, the decisions land on
+ * rows ARE the safety net — the review reads them, the corrections land on
  * them, and the apply will walk exactly them.
  *
  * Judgement is per row, never per file: a bad cell stages the row as
@@ -114,41 +114,22 @@ class ImportService {
 			$line = $readRow['line'];
 			$codigo = trim((string)($readRow['cells']['codigo'] ?? ''));
 
-			if ($codigo !== '' && isset($firstLine[$codigo])) {
-				// The planilla repeats a código. The FIRST row owns it — the
-				// planilla's first word is the one a person reads first — and
-				// the repeat is staged for the review to see, never silently
-				// collapsed: territorio collapsed it and counted it, which is
-				// honest, but here the row is reviewable surface and the
-				// person may want the second one's cells instead.
-				$judged = [
-					'payload' => $readRow['cells'],
-					'disposition' => ImportRow::DISPOSITION_DUPLICATE,
-					'status' => ImportRow::STATUS_STAGED,
-					'notes' => sprintf('el código «%s» ya apareció en la línea %d', $codigo, $firstLine[$codigo]),
-				];
-			} else {
-				$judged = $this->judge(
-					$readRow['cells'],
-					$codigo === '' ? null : ($stored[$codigo] ?? null),
-					$categories,
-					$channels,
-					$levels,
-				);
-				if ($codigo !== '') {
-					$firstLine[$codigo] = $line;
-				}
+			$judged = $this->judgeLine(
+				$readRow['cells'],
+				$firstLine[$codigo] ?? null,
+				$stored[$codigo] ?? null,
+				$categories,
+				$channels,
+				$levels,
+			);
+			if ($codigo !== '') {
+				$firstLine[$codigo] ??= $line;
 			}
 			$counts[$judged['disposition']]++;
 
 			$entity = new ImportRow();
 			$entity->setLineNumber($line);
-			// Column width: a longer código is never a create or an update.
-			$entity->setCodigo(mb_substr($codigo, 0, MedicationService::CELL_CAPS['codigo'][0]));
-			$entity->setPayload((string)json_encode($judged['payload'], JSON_UNESCAPED_UNICODE));
-			$entity->setDisposition($judged['disposition']);
-			$entity->setStatus($judged['status']);
-			$entity->setNotes($judged['notes']);
+			$this->record($entity, $codigo, $judged);
 			$entities[] = $entity;
 		}
 
@@ -217,123 +198,94 @@ class ImportService {
 	}
 
 	/**
-	 * Record one review decision on a staged row.
+	 * Replace a staged row's cells and judge it again by the rules of an upload. The rows that
+	 * share its old or new código are judged with it, because the first line owns a código.
 	 *
-	 * What a decision can settle is vocabulary and nothing else: the
-	 * category a row names (or lacks, on a new record whose row carries no
-	 * Categoría) and the channels its labels resolve to —
-	 * including none of them, which is the «dejar sin canal» answer the
-	 * review offers. The cells themselves are the planilla's words and are
-	 * never rewritten here: a wrong cell is fixed in the spreadsheet and
-	 * imported again, which is cheaper than an editor that becomes a second
-	 * spreadsheet.
-	 *
-	 * @param array<string, mixed> $input `categoryId` and/or `abastece` (a list of channel ids)
-	 * @return array<string, mixed> the updated row, as the review shows it
+	 * @param mixed $input the whole row, as CsvReader::corrected() reads it
+	 * @return array{batch: array<string, mixed>, rows: list<array<string, mixed>>} the review document
 	 * @throws DoesNotExistException when the row or its batch is gone
-	 * @throws InvalidImportException when the row is not waiting for this decision
+	 * @throws InvalidImportException when the Lote is not in review or the input is no row
 	 */
-	public function decide(int $rowId, array $input): array {
+	public function correct(int $rowId, mixed $input): array {
 		$row = $this->rows->find($rowId);
 		$batch = $this->batches->find($row->getBatchId());
 
 		if ($batch->getState() !== ImportBatch::STATE_STAGED) {
 			throw new InvalidImportException('El lote ya no está en revisión.');
 		}
-		if (in_array($row->getDisposition(), [ImportRow::DISPOSITION_DUPLICATE, ImportRow::DISPOSITION_SKIPPED, ImportRow::DISPOSITION_UNSUPPORTED], true)) {
-			throw new InvalidImportException('La fila no espera una decisión.');
-		}
 
-		$payload = json_decode((string)$row->getPayload(), true) ?? [];
-		$decided = false;
+		$cells = CsvReader::corrected($input);
+		$codigoOf = static fn (array $payload): string => trim((string)($payload['codigo'] ?? ''));
+		$payloadOf = static fn (ImportRow $r): array => json_decode($r->getPayload(), true) ?? [];
+		$touched = array_filter([$codigoOf($payloadOf($row)), $codigoOf($cells)]);
 
-		if (array_key_exists('categoryId', $input)) {
-			// The same L2-03 guard MedicationService::apply carries — the
-			// decision door is a write door too.
-			$given = $input['categoryId'] ?? null;
-			$categoryId = is_int($given) || (is_string($given) && ctype_digit($given)) ? (int)$given : null;
-			if ($categoryId === null) {
-				throw new InvalidImportException('La categoría tiene que ser un número.');
-			}
-			try {
-				$this->categories->find($categoryId);
-			} catch (DoesNotExistException $e) {
-				throw new InvalidImportException(sprintf('La categoría %d no existe.', $categoryId), 0, $e);
-			}
-			$payload['categoryId'] = $categoryId;
-			unset($payload['pending']['categoria']);
-			$decided = true;
-		}
+		$categories = $this->categoryIndex();
+		$channels = $this->channelIndex();
+		$levels = $this->levelIndex();
+		$stored = $this->storedByCodigo();
 
-		if (array_key_exists('abastece', $input) && is_array($input['abastece'])) {
-			$ids = [];
-			foreach ($input['abastece'] as $rawId) {
-				$channelId = is_int($rawId) || (is_string($rawId) && ctype_digit($rawId)) ? (int)$rawId : null;
-				if ($channelId === null || $channelId < 1) {
-					throw new InvalidImportException('Cada canal de abastece es un número.');
+		$this->batches->transactionally(function () use ($batch, $rowId, $cells, $codigoOf, $payloadOf, $touched, $categories, $channels, $levels, $stored): void {
+			$firstLine = [];
+			foreach ($this->rows->findAllForBatch((int)$batch->getId()) as $sibling) {
+				$before = $payloadOf($sibling);
+				$corrected = (int)$sibling->getId() === $rowId;
+				$payload = $corrected ? $cells : $before;
+				$codigo = $codigoOf($payload);
+				if ($corrected || in_array($codigo, $touched, true)) {
+					$match = $stored[$codigo] ?? null;
+					$judged = $this->judgeLine($payload, $firstLine[$codigo] ?? null, $match, $categories, $channels, $levels);
+					// A row judged against a record whose código changed since stays an update,
+					// so the apply refuses it instead of creating a second Medicamento (#56).
+					if ($match === null && $codigo === $codigoOf($before) && $judged['disposition'] === ImportRow::DISPOSITION_CREATE
+						&& in_array($sibling->getDisposition(), [ImportRow::DISPOSITION_UPDATE, ImportRow::DISPOSITION_UNCHANGED], true)) {
+						$judged['disposition'] = ImportRow::DISPOSITION_UPDATE;
+					}
+					$this->record($sibling, $codigo, $judged);
+					$this->rows->update($sibling);
 				}
-				try {
-					$this->channels->find($channelId);
-				} catch (DoesNotExistException $e) {
-					throw new InvalidImportException(sprintf('El canal de abastece %d no existe.', $channelId), 0, $e);
+				if ($codigo !== '') {
+					$firstLine[$codigo] ??= $sibling->getLineNumber();
 				}
-				$ids[] = $channelId;
 			}
-			$payload['abasteceIds'] = array_values(array_unique($ids));
-			unset($payload['pending']['abastece']);
-			$decided = true;
+		});
+
+		return $this->review((int)$batch->getId());
+	}
+
+	/**
+	 * One line of a Lote judged: a código an earlier line owns makes it a duplicate.
+	 *
+	 * @param array<string, mixed> $cells
+	 * @param ?int $owner the earlier line with this row's código
+	 * @return array{payload: array<string, mixed>, disposition: string, status: string, notes: ?string}
+	 */
+	private function judgeLine(array $cells, ?int $owner, ?array $stored, array $categories, array $channels, array $levels): array {
+		$codigo = trim((string)($cells['codigo'] ?? ''));
+		if ($codigo === '' || $owner === null) {
+			return $this->judge($cells, $codigo === '' ? null : $stored, $categories, $channels, $levels);
 		}
 
-		if (!$decided) {
-			throw new InvalidImportException('La decisión no dice qué resolver.');
-		}
+		// The Planilla repeats a código. The FIRST row owns it — the Planilla's first word is the
+		// one a person reads first — and the repeat is staged for the review to see, never
+		// silently collapsed.
+		$note = sprintf('el código «%s» ya apareció en la línea %d', $codigo, $owner);
 
-		// The decision settles vocabulary, never cells: the validation at
-		// stage time still holds, and what moves is the triage (nothing
-		// pending or a skipped row) and the disposition, re-derived against
-		// the record as it stands NOW — a medication retired between the
-		// upload and the decision reads skipped here, not at the apply.
-		$pending = $payload['pending'] ?? [];
-		// ONE record, not the vademécum (L2-08): a 400-row planilla with 30
-		// vocabulary decisions re-read every medication — live, retired and
-		// three bulk child lists — 30 times, against the app's own zero-JOIN
-		// stage-time budget. The single-record shape is ApplyService::
-		// beforeImage's: find by the código, read the three children.
-		$stored = null;
-		if ($row->getCodigo() !== '') {
-			try {
-				$medication = $this->medications->findByCodigo($row->getCodigo());
-				$stored = [
-					'retired' => (bool)$medication->getRetired(),
-					'comparable' => $medication->comparable(),
-				] + $this->children->for((int)$medication->getId());
-			} catch (DoesNotExistException) {
-				// A código that stops resolving leaves $stored null: a row judged
-				// against a stored record stays an update below, so the apply's
-				// resolve() refuses it instead of creating a second medication.
-			}
-		}
+		return [
+			'payload' => ['problems' => ['codigo' => $note]] + $cells,
+			'disposition' => ImportRow::DISPOSITION_DUPLICATE,
+			'status' => ImportRow::STATUS_STAGED,
+			'notes' => $note,
+		];
+	}
 
-		if ($stored === null) {
-			$disposition = $row->getDisposition() === ImportRow::DISPOSITION_CREATE ? ImportRow::DISPOSITION_CREATE : ImportRow::DISPOSITION_UPDATE;
-		} elseif ($stored['retired']) {
-			$disposition = ImportRow::DISPOSITION_SKIPPED;
-		} else {
-			$disposition = $this->differs($stored, $this->derivedInput($payload))
-				? ImportRow::DISPOSITION_UPDATE
-				: ImportRow::DISPOSITION_UNCHANGED;
-		}
-
-		$row->setPayload((string)json_encode($payload, JSON_UNESCAPED_UNICODE));
-		$row->setDisposition($disposition);
-		$row->setStatus($this->statusFor($disposition, $pending));
-		$row->setNotes($disposition === ImportRow::DISPOSITION_SKIPPED
-			? 'el registro está retirado: la importación no lo toca'
-			: $this->pendingNotes($pending));
-
-		$this->rows->update($row);
-
-		return $this->present($row, $batch);
+	/** @param array{payload: array<string, mixed>, disposition: string, status: string, notes: ?string} $judged */
+	private function record(ImportRow $row, string $codigo, array $judged): void {
+		// Column width: a longer código is never a create or an update.
+		$row->setCodigo(mb_substr($codigo, 0, MedicationService::CELL_CAPS['codigo'][0]));
+		$row->setPayload((string)json_encode($judged['payload'], JSON_UNESCAPED_UNICODE));
+		$row->setDisposition($judged['disposition']);
+		$row->setStatus($judged['status']);
+		$row->setNotes($judged['notes']);
 	}
 
 	/**
@@ -379,7 +331,7 @@ class ImportService {
 
 		$codigo = trim((string)($payload['codigo'] ?? ''));
 		if ($codigo === '') {
-			$problems[] = 'la fila no trae código';
+			$problems['codigo'][] = 'la fila no trae código';
 		}
 
 		// A new record needs a producto whether its cell is empty, its column
@@ -389,7 +341,7 @@ class ImportService {
 		if (array_key_exists('producto', $payload) || ($codigo !== '' && $stored === null)) {
 			$producto = trim((string)($payload['producto'] ?? ''));
 			if ($producto === '') {
-				$problems[] = 'la fila no trae producto';
+				$problems['producto'][] = 'la fila no trae producto';
 			}
 		}
 
@@ -399,45 +351,45 @@ class ImportService {
 		// «-» as no data — is a sentence, not a guess.
 		foreach (array_keys(self::FLAG_CELLS) as $key) {
 			if (array_key_exists($key, $payload) && MedicationService::flag($payload[$key]) === null) {
-				$problems[] = self::flagCellProblem($key, $payload[$key]);
+				$problems[$key][] = self::flagCellProblem($key, $payload[$key]);
 			}
 		}
 
 		if (array_key_exists('fdaEmbarazo', $payload)) {
 			$fda = strtoupper(trim((string)$payload['fdaEmbarazo']));
 			if ($fda !== '' && !in_array($fda, MedicationService::FDA_CATEGORIES, true)) {
-				$problems[] = sprintf('la celda FDA embarazo dice «%s»: A, B, C, D, X o vacía, para sin dato', (string)$payload['fdaEmbarazo']);
+				$problems['fdaEmbarazo'][] = sprintf('la celda FDA embarazo dice «%s»: A, B, C, D, X o vacía, para sin dato', (string)$payload['fdaEmbarazo']);
 			}
 		}
 
 		if (array_key_exists('ges', $payload)) {
 			foreach ($payload['ges'] as $number) {
 				if (!MedicationService::isGesNumber($number)) {
-					$problems[] = sprintf('la celda GES trae «%s»: un número de problema GES', (string)$number);
+					$problems['ges'][] = sprintf('la celda GES trae «%s»: un número de problema GES', (string)$number);
 				}
 			}
 			// The write's own list cap on what it would keep — the deduped
 			// count, not the cell's pieces — so the refusal Aplicar would wrap
 			// for the whole lote is said here, where the planilla is still open.
 			if (count($this->derivedGes($payload['ges'])) > MedicationService::LIST_CAP) {
-				$problems[] = self::listCapProblem('GES', 'números GES');
+				$problems['ges'][] = self::listCapProblem('GES', 'números GES');
 			}
 		}
 
 		if (array_key_exists('restricciones', $payload)
 			&& count($this->derivedRestrictions($payload['restricciones'])) > MedicationService::LIST_CAP) {
-			$problems[] = self::listCapProblem('Restricciones', 'restricciones');
+			$problems['restricciones'][] = self::listCapProblem('Restricciones', 'restricciones');
 		}
 
 		try {
 			$payload = $this->concentration($payload, $stored);
 		} catch (InvalidMedicationException $e) {
-			$problems[] = $e->getMessage();
+			$problems[$e->getMessage() === MedicationService::UNIT_WITHOUT_VALUE ? 'mg' : 'unit'][] = $e->getMessage();
 		}
 
 		foreach (MedicationService::CELL_CAPS as $key => [$max, $column]) {
 			if (array_key_exists($key, $payload) && mb_strlen(trim((string)$payload[$key])) > $max) {
-				$problems[] = sprintf('la celda %s pasa de %d caracteres', $column, $max);
+				$problems[$key][] = sprintf('la celda %s pasa de %d caracteres', $column, $max);
 			}
 		}
 
@@ -446,7 +398,7 @@ class ImportService {
 			$name = trim((string)$payload['breastfeedingLevel']);
 			$payload['breastfeedingLevelId'] = $levels[VocabularyService::slugFor($name)] ?? null;
 			if ($name !== '' && $payload['breastfeedingLevelId'] === null) {
-				$problems[] = sprintf('el nivel de lactancia «%s» no existe', $name);
+				$problems['breastfeedingLevelId'][] = sprintf('el nivel de lactancia «%s» no existe', $name);
 			}
 		}
 
@@ -468,8 +420,7 @@ class ImportService {
 			}
 		} elseif ($stored === null) {
 			// A new record whose row carries no Categoría cannot be created
-			// without one: the review says which, and that is a decision this
-			// batch can carry.
+			// without one: the review says so, and a correction supplies it.
 			$pending['categoria'] = null;
 		}
 
@@ -497,7 +448,7 @@ class ImportService {
 				$unknownChannels,
 			)));
 			if ($kept > MedicationService::LIST_CAP) {
-				$problems[] = self::listCapProblem('Abastece', 'canales de abastece');
+				$problems['abastece'][] = self::listCapProblem('Abastece', 'canales de abastece');
 			}
 		}
 
@@ -513,13 +464,17 @@ class ImportService {
 			$incoming = $this->derivedRestrictions($payload['restricciones']);
 			if ($incoming !== $this->derivedRestrictions($stored['restricciones'])
 				&& $this->derivedRestrictions(CsvGrammar::split(CsvGrammar::join($stored['restricciones']))) === $incoming) {
-				$problems[] = 'una restricción guardada contiene «|», el separador de la planilla: corrígela en el medicamento y vuelve a importar';
+				$problems['restricciones'][] = 'una restricción guardada contiene «|», el separador de la planilla: corrígela en el medicamento y vuelve a importar';
 			}
 		}
 
 		$payload['categoryId'] = $categoryId;
 		$payload['abasteceIds'] = $abasteceIds;
 		$payload['pending'] = $pending;
+		// Each field's sentence, for the form that corrects the row.
+		$problems = array_map(static fn (array $sentences): string => implode('; ', $sentences), $problems);
+		$owed = $this->pendingNotes($pending);
+		$payload['problems'] = $problems + $owed;
 
 		if ($problems !== []) {
 			return [
@@ -535,9 +490,8 @@ class ImportService {
 		} elseif ($stored['retired']) {
 			$disposition = ImportRow::DISPOSITION_SKIPPED;
 		} elseif ($pending !== []) {
-			// Provisional: the row would change the record once the pending
-			// decisions land — the exact disposition is re-derived at each
-			// decision, and the apply only ever walks a resolved row.
+			// Provisional: the row would change the record once it is corrected — the exact
+			// disposition is derived then, and the apply only ever walks a resolved row.
 			$disposition = ImportRow::DISPOSITION_UPDATE;
 		} else {
 			$disposition = $this->differs($stored, $this->derivedInput($payload)) ? ImportRow::DISPOSITION_UPDATE : ImportRow::DISPOSITION_UNCHANGED;
@@ -551,7 +505,7 @@ class ImportService {
 			'status' => $status,
 			'notes' => $disposition === ImportRow::DISPOSITION_SKIPPED
 				? 'el registro está retirado: la importación no lo toca'
-				: $this->pendingNotes($pending),
+				: (implode('; ', $owed) ?: null),
 		];
 	}
 
@@ -616,7 +570,7 @@ class ImportService {
 	}
 
 	/**
-	 * The status stage and decision derive a judged row from: a row the
+	 * The status a judged row derives from: a row the
 	 * import will not touch (skipped) is staged whatever a pending
 	 * vocabulary key still owes — it takes no decisions and no writes.
 	 *
@@ -627,28 +581,28 @@ class ImportService {
 	}
 
 	/**
-	 * The sentences that say what the review still owes, recomposed from the
-	 * pending map so a decision shrinks the note to what is left.
+	 * The sentences that say what the review still owes, by the field that settles each.
 	 *
 	 * @param array<string, mixed> $pending
+	 * @return array<string, string>
 	 */
-	private function pendingNotes(array $pending): ?string {
+	private function pendingNotes(array $pending): array {
 		$notes = [];
 
 		if (array_key_exists('categoria', $pending)) {
-			$notes[] = $pending['categoria'] !== null
+			$notes['categoryId'] = $pending['categoria'] !== null
 				? sprintf('la categoría «%s» no existe: declárala en la revisión', (string)$pending['categoria'])
 				: 'la fila no trae Categoría: declárala en la revisión';
 		}
 
 		if (array_key_exists('abastece', $pending)) {
 			$labels = array_map(static fn (string $label): string => '«' . $label . '»', $pending['abastece']);
-			$notes[] = count($labels) === 1
-				? sprintf('el canal %s no existe: decláralo en la revisión', $labels[0])
-				: sprintf('los canales %s no existen: decláralos en la revisión', implode(' y ', $labels));
+			$notes['abastece'] = count($labels) === 1
+				? sprintf('el canal %s no existe: decláralo en «Configuración»', $labels[0])
+				: sprintf('los canales %s no existen: decláralos en «Configuración»', implode(' y ', $labels));
 		}
 
-		return $notes === [] ? null : implode('; ', $notes);
+		return $notes;
 	}
 
 	/** @return array<string, int> folded slug → category id */

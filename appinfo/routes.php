@@ -63,7 +63,7 @@ return [
 		['name' => 'import#batches', 'url' => '/import/batches', 'verb' => 'GET'],
 		['name' => 'import#review', 'url' => '/import/{id}', 'verb' => 'GET',
 			'requirements' => ['id' => '\d+']],
-		['name' => 'import#decide', 'url' => '/import/rows/{id}/decision', 'verb' => 'POST',
+		['name' => 'import#correct', 'url' => '/import/rows/{id}', 'verb' => 'PUT',
 			'requirements' => ['id' => '\d+']],
 
 		// Landing and unlanding a review: apply walks the rows the person

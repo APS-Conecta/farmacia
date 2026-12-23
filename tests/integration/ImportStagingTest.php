@@ -9,7 +9,6 @@ namespace OCA\Farmacia\Tests\Integration;
 use OCA\Farmacia\Db\Channel;
 use OCA\Farmacia\Db\ChannelMapper;
 use OCA\Farmacia\Db\MedicationMapper;
-use OCA\Farmacia\Exception\InvalidImportException;
 use OCA\Farmacia\Service\ApplyService;
 use OCA\Farmacia\Service\ImportService;
 use OCA\Farmacia\Service\MedicationService;
@@ -68,7 +67,7 @@ final class ImportStagingTest extends IntegrationTestCase {
 		self::assertSame($before, count(Server::get(MedicationService::class)->listAll()), 'staging is the whole point: no medication row was written');
 	}
 
-	public function testDecideMovesAResolvedRowToStaged(): void {
+	public function testACorrectionMovesAResolvedRowToStaged(): void {
 		$doc = $this->stage($this->fixtureContents());
 		$row = $doc['rows'][0];
 
@@ -80,14 +79,14 @@ final class ImportStagingTest extends IntegrationTestCase {
 		$channel = Server::get(ChannelMapper::class)->insert($channel);
 		$this->createdChannels[] = (int)$channel->getId();
 
-		$updated = $this->import->decide((int)$row['id'], ['abastece' => [(int)$channel->getId()]]);
+		$updated = $this->correct($row, ['abastece' => ['URGENCIAS']]);
 
 		self::assertSame('staged', $updated['status']);
 		self::assertSame([(int)$channel->getId()], $updated['payload']['abasteceIds']);
 		self::assertArrayNotHasKey('abastece', $updated['payload']['pending']);
 	}
 
-	public function testAPartialDecisionOnARetiredRowKeepsTheLoteAppliable(): void {
+	public function testAPartialCorrectionOnARetiredRowKeepsTheLoteAppliable(): void {
 		$retired = $this->medication('IM-006');
 		$live = $this->medication('IM-007');
 
@@ -99,13 +98,12 @@ final class ImportStagingTest extends IntegrationTestCase {
 		// The medication retires while the lote sits in review.
 		Server::get(MedicationService::class)->retire($retired);
 
-		$decided = $this->import->decide((int)$rows['IM-006']['id'], ['categoryId' => $this->categoryIdBySlug('otros')]);
-		self::assertSame(['skipped', 'staged'], [$decided['disposition'], $decided['status']]);
+		$skipped = $this->correct($rows['IM-006'], ['categoria' => 'Otros']);
+		self::assertSame(['skipped', 'staged'], [$skipped['disposition'], $skipped['status']]);
 
-		// A partial decision on the live row still owes its other key.
-		$half = $this->import->decide((int)$rows['IM-007']['id'], ['categoryId' => $this->categoryIdBySlug('otros')]);
-		self::assertSame('unresolved-vocabulary', $half['status']);
-		self::assertSame('staged', $this->import->decide((int)$rows['IM-007']['id'], ['abastece' => []])['status']);
+		// A partial correction of the live row still owes its other word.
+		self::assertSame('unresolved-vocabulary', $this->correct($rows['IM-007'], ['categoria' => 'Otros'])['status']);
+		self::assertSame('staged', $this->correct($rows['IM-007'], ['categoria' => 'Otros', 'abastece' => []])['status']);
 
 		$applied = Server::get(ApplyService::class)->apply((int)$doc['batch']['id']);
 		self::assertSame(['applied', 1, 1], [$applied['batch']['state'], $applied['batch']['skipped'], $applied['batch']['updated']]);
@@ -166,10 +164,6 @@ final class ImportStagingTest extends IntegrationTestCase {
 		foreach ([3 => 'IM-101', 4 => 'IM-102'] as $line => $codigo) {
 			self::assertSame([$codigo, 'create', 'staged'], [$byLine[$line]['codigo'], $byLine[$line]['disposition'], $byLine[$line]['status']]);
 		}
-
-		$this->expectException(InvalidImportException::class);
-		$this->expectExceptionMessage('La fila no espera una decisión.');
-		$this->import->decide((int)$byLine[2]['id'], ['categoryId' => $this->categoryIdBySlug('otros')]);
 	}
 
 	public function testReviewReopensTheDocumentAndBatchesListsIt(): void {
