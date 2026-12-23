@@ -34,6 +34,9 @@ began. It counts nothing (ADR-0004): no quantity, note, alternative or end date.
 
 **Categoría FDA**: A, B, C, D or X in pregnancy. Empty = no data (not the same as safe).
 
+**Nota de embarazo**: optional free text beside the Categoría FDA. A note without a letter is still
+«sin dato».
+
 **Retirar / restaurar**: logical removal and recovery. Nothing is deleted. _Avoid_: eliminar.
 
 **Ficha**: the read-only view of one Medicamento in the right-hand panel, safety first. An editor's

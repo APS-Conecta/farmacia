@@ -54,6 +54,7 @@ class CsvWriter {
 		'Observaciones' => 'observaciones',
 		'Riesgo colinérgico AM' => 'riesgoColinergicoAm',
 		'FDA embarazo' => 'fdaEmbarazo',
+		'Embarazo nota' => 'pregnancyNote',
 		'Ajuste renal' => 'ajusteRenal',
 	];
 

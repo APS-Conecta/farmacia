@@ -24,7 +24,7 @@ final class ApiContractTest extends TestCase {
 	private const SERVED = [
 		'id', 'codigo', 'producto', 'farmaco', 'mg', 'unit', 'presentacion', 'programa',
 		'trazador', 'indicacion', 'dosificacion', 'precauciones', 'observaciones',
-		'riesgoColinergicoAm', 'fdaEmbarazo', 'ajusteRenal', 'categoryId',
+		'riesgoColinergicoAm', 'fdaEmbarazo', 'pregnancyNote', 'ajusteRenal', 'categoryId',
 		'retired', 'updatedAt', 'updatedBy', 'unavailableSince',
 		// MedicationService::withChildren()/payloadOf() attach the three
 		// child lists onto toClient()'s row.

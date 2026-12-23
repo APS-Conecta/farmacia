@@ -150,7 +150,7 @@ async function submit() {
 /**
  * Every editable control of the open Medicamento form, as the native
  * elements a person edits: the text fields, the checkboxes, the selects'
- * combobox inputs and the text areas. The count pins the walk (seven inputs,
+ * combobox inputs and the text areas. The count pins the walk (eight inputs,
  * four comboboxes, two checkboxes, six text areas): a control added to the
  * form must join the write lock, and this count goes red until it does (#98).
  */
@@ -166,7 +166,7 @@ function controlName(control) {
 
 /** Every one of the form's controls is locked: a write flies (#98). */
 function expectEveryControlLocked() {
-	expect(editableControls()).toHaveLength(19)
+	expect(editableControls()).toHaveLength(20)
 	for (const control of editableControls()) {
 		expect(control.element.matches(':disabled'), `${controlName(control)} stayed editable`).toBe(true)
 	}
@@ -1488,6 +1488,7 @@ describe('the Medicamentos table (#194)', () => {
 		dosificacion: '1 al día',
 		restricciones: ['Solo con receta'],
 		fdaEmbarazo: 'X',
+		pregnancyNote: 'Nota ficticia',
 		ajusteRenal: 'Reducir dosis',
 		ges: [34, 85],
 		abastece: [1],
@@ -1527,11 +1528,23 @@ describe('the Medicamentos table (#194)', () => {
 		for (const text of ['Depresión', '1 al día', 'Solo con receta']) {
 			expect(use).toContain(text)
 		}
-		expect([pregnancy, renal, ges, channels, comments]).toEqual(['Categoría X', 'Reducir dosis', '34, 85', 'CESFAM', 'Comprar en CESFAM'])
+		expect(wrapper.findAll('tbody tr')[1].findAll('td')[2].find('small').text()).toBe('Nota ficticia')
+		expect([pregnancy, renal, ges, channels, comments]).toEqual(['Categoría XNota ficticia', 'Reducir dosis', '34, 85', 'CESFAM', 'Comprar en CESFAM'])
 		expect(cells(0).slice(2, 4)).toEqual(['Sin dato', 'Sin dato'])
 		expect(wrapper.findAll('tbody tr')[0].findAll('td')[1].element.children.length).toBe(0)
 		expect(cells(0)[0]).not.toContain('Trazador')
 		expect(cells(0)[0]).not.toContain('Riesgo colinérgico')
+	})
+
+	it('shows a note without a letter under «Sin dato», in the table and the ficha (#209)', async () => {
+		STATE.medications = [{ ...EMPTY, pregnancyNote: 'Nota ficticia' }]
+		wrapper.unmount()
+		wrapper = mount(App)
+
+		expect(cells(0)[2]).toBe('Sin dato Nota ficticia')
+		await select('Aerocámara')
+
+		expect(ficha().find('dd').text()).toBe('Sin dato\nNota ficticia')
 	})
 
 	it('sorts by Medicamento, Embarazo and GES from their titles, and says which to a screen reader', async () => {
@@ -1672,6 +1685,14 @@ describe('the panel opens to read, and one form serves adding and editing (#197)
 		expect(ficha().findAll('h3').map((h) => h.text())).toEqual(['Seguridad', 'Identificación'])
 		expect(ficha().findAll('dt').map((dt) => dt.text())).toEqual(['Embarazo', 'Ajuste renal', 'Código', 'Categoría'])
 		expect(ficha().findAll('dd').map((dd) => dd.text())).toEqual(['Sin dato', 'Sin dato', 'F-002', 'Otros'])
+	})
+
+	it('sends the pregnancy note typed in the form (#209)', async () => {
+		await edit('Losartán')
+		await type({ 'Nota de embarazo': 'Nota ficticia' })
+		await submit()
+
+		expect(axios.put.mock.calls[0][1].pregnancyNote).toBe('Nota ficticia')
 	})
 
 	it('shows each missing or wrong value beside its field and focuses the first one', async () => {

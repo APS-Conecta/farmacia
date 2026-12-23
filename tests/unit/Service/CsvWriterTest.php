@@ -42,6 +42,7 @@ final class CsvWriterTest extends TestCase {
 		'observaciones' => null,
 		'riesgoColinergicoAm' => false,
 		'fdaEmbarazo' => 'B',
+		'pregnancyNote' => 'Nota ficticia',
 		'ajusteRenal' => null,
 		'categoryId' => 3,
 		'retired' => false,
@@ -53,7 +54,7 @@ final class CsvWriterTest extends TestCase {
 	];
 
 	/** The canonical heading, in the reader's own documented order. */
-	private const HEADING = 'Código;Producto;Fármaco (DCI);Mg;Unidad;Presentación;Categoría;Trazador;GES;Restricciones;Abastece;Programa;Indicación;Dosificación;Precauciones;Observaciones;Riesgo colinérgico AM;FDA embarazo;Ajuste renal';
+	private const HEADING = 'Código;Producto;Fármaco (DCI);Mg;Unidad;Presentación;Categoría;Trazador;GES;Restricciones;Abastece;Programa;Indicación;Dosificación;Precauciones;Observaciones;Riesgo colinérgico AM;FDA embarazo;Embarazo nota;Ajuste renal';
 
 	protected function setUp(): void {
 		$this->writer = new CsvWriter();
@@ -83,6 +84,7 @@ final class CsvWriterTest extends TestCase {
 		self::assertSame(['Solo receta retenida'], $cells['restricciones']);
 		self::assertSame(['URGENCIAS', 'CECOSF'], $cells['abastece']);
 		self::assertSame('B', $cells['fdaEmbarazo']);
+		self::assertSame('Nota ficticia', $cells['pregnancyNote']);
 		self::assertSame('', $cells['programa'], 'a null field is an empty cell in a carried column, never a missing one');
 	}
 
@@ -105,6 +107,7 @@ final class CsvWriterTest extends TestCase {
 			'precauciones',
 			'observaciones',
 			'fdaEmbarazo',
+			'pregnancyNote',
 			'ajusteRenal',
 		];
 

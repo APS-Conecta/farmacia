@@ -130,6 +130,7 @@
 			<p class="medication-detail__hint">
 				Vacío = sin dato (no lo mismo que segura).
 			</p>
+			<NcTextField v-model="draft.pregnancyNote" class="medication-detail__field" label="Nota de embarazo" />
 
 			<NcTextArea v-model="draft.ajusteRenal" class="medication-detail__field" label="Ajuste renal (ERC)" />
 
@@ -391,7 +392,7 @@ export default {
 			const d = this.draft
 			return [
 				['Seguridad', [
-					['Embarazo', d.fdaEmbarazo ? `Categoría ${d.fdaEmbarazo}` : 'Sin dato'],
+					['Embarazo', [d.fdaEmbarazo ? `Categoría ${d.fdaEmbarazo}` : 'Sin dato', d.pregnancyNote].filter(Boolean).join('\n')],
 					['Ajuste renal', d.ajusteRenal || 'Sin dato'],
 					['Adulto mayor', d.riesgoColinergicoAm ? 'Riesgo colinérgico' : ''],
 				]],

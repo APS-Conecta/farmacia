@@ -116,6 +116,7 @@ export function blankDraft() {
 		observaciones: '',
 		riesgoColinergicoAm: false,
 		fdaEmbarazo: '',
+		pregnancyNote: '',
 		ajusteRenal: '',
 		// Display-only: stamped by the server on every write.
 		updatedAt: null,
@@ -161,6 +162,7 @@ export function draftFrom(medication) {
 		observaciones: medication.observaciones ?? '',
 		riesgoColinergicoAm: Boolean(medication.riesgoColinergicoAm),
 		fdaEmbarazo: medication.fdaEmbarazo ?? '',
+		pregnancyNote: medication.pregnancyNote ?? '',
 		ajusteRenal: medication.ajusteRenal ?? '',
 		updatedAt: medication.updatedAt ?? null,
 		updatedBy: medication.updatedBy ?? null,
