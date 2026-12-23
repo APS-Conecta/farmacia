@@ -498,6 +498,15 @@ button.button-vue.medication-list__plain :deep(.button-vue__wrapper .button-vue_
 	.medication-list__table:not(.medication-list__table--cards) .medication-list__tag { padding-inline: var(--default-grid-baseline); }
 }
 
+/* Narrower still, the name column takes what «Medicamento» needs to stay whole. */
+@container (max-width: 440px) {
+	.medication-list__table:not(.medication-list__table--cards) :is(th, td) { padding-inline: var(--default-grid-baseline); }
+	.medication-list__name { width: 31%; }
+	.medication-list__pregnancy,
+	.medication-list__breastfeeding { width: 25%; }
+	.medication-list__renal { width: 19%; }
+}
+
 .medication-list__table--cards,
 .medication-list__table--cards tbody {
 	display: block;
