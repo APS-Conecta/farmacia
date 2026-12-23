@@ -55,6 +55,8 @@ class CsvWriter {
 		'Riesgo colinérgico AM' => 'riesgoColinergicoAm',
 		'FDA embarazo' => 'fdaEmbarazo',
 		'Embarazo nota' => 'pregnancyNote',
+		'Lactancia' => 'breastfeedingLevel',
+		'Lactancia nota' => 'breastfeedingNote',
 		'Ajuste renal' => 'ajusteRenal',
 	];
 

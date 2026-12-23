@@ -6,6 +6,8 @@ declare(strict_types=1);
 
 namespace OCA\Farmacia\Tests\Unit\Service;
 
+use OCA\Farmacia\Db\BreastfeedingLevel;
+use OCA\Farmacia\Db\BreastfeedingLevelMapper;
 use OCA\Farmacia\Db\Category;
 use OCA\Farmacia\Db\CategoryMapper;
 use OCA\Farmacia\Db\Channel;
@@ -36,6 +38,7 @@ final class ImportServiceTest extends TestCase {
 	private CsvReader&MockObject $csv;
 	private CategoryMapper&MockObject $categories;
 	private ChannelMapper&MockObject $channels;
+	private BreastfeedingLevelMapper&MockObject $levels;
 	private MedicationMapper&MockObject $medications;
 	private MedicationChildren&MockObject $children;
 	private ImportBatchMapper&MockObject $batches;
@@ -49,6 +52,7 @@ final class ImportServiceTest extends TestCase {
 		$this->csv = $this->createMock(CsvReader::class);
 		$this->categories = $this->createMock(CategoryMapper::class);
 		$this->channels = $this->createMock(ChannelMapper::class);
+		$this->levels = $this->createMock(BreastfeedingLevelMapper::class);
 		$this->medications = $this->createMock(MedicationMapper::class);
 		$this->children = $this->createMock(MedicationChildren::class);
 		$this->batches = $this->createMock(ImportBatchMapper::class);
@@ -228,10 +232,62 @@ final class ImportServiceTest extends TestCase {
 		self::assertSame('unchanged', $doc['rows'][0]['disposition'], 'a column the file does not carry is a field the apply does not touch');
 	}
 
+	public static function lactationCells(): array {
+		return [
+			'accents and case' => [['breastfeedingLevel' => 'PRECAUCION'], 'update', ['breastfeedingLevelId' => 5]],
+			'the stored level' => [['breastfeedingLevel' => 'evitar', 'breastfeedingNote' => 'Aviso ficticio'], 'unchanged', ['breastfeedingLevelId' => 4, 'breastfeedingNote' => 'Aviso ficticio']],
+			'empty cells clear' => [['breastfeedingLevel' => '', 'breastfeedingNote' => ''], 'update', ['breastfeedingLevelId' => null, 'breastfeedingNote' => null]],
+			'no columns' => [[], 'unchanged', []],
+		];
+	}
+
+	/**
+	 * @dataProvider lactationCells
+	 */
+	public function testALactanciaCellIsMatchedByName(array $cells, string $disposition, array $input): void {
+		$this->wireLevels();
+		$this->csv->method('read')->willReturn([self::readRow(2, ['codigo' => 'F-001'] + $cells)]);
+
+		$row = $this->service->stage('csv', 'planilla.csv', null)['rows'][0];
+
+		self::assertSame($disposition, $row['disposition']);
+		self::assertEquals(['codigo' => 'F-001'] + $input, $this->service->derivedInput($row['payload']));
+	}
+
+	/** A dash is not an empty cell: it names no level. */
+	public function testAnUnknownNivelDeLactanciaStagesInvalidAndNamesIt(): void {
+		$this->wireLevels();
+		$this->csv->method('read')->willReturn([
+			self::readRow(2, ['codigo' => 'F-001', 'breastfeedingLevel' => 'Quizás']),
+			self::readRow(3, ['codigo' => 'F-002', 'producto' => 'Otro', 'categoria' => 'Otros', 'breastfeedingLevel' => '-']),
+		]);
+
+		$rows = $this->service->stage('csv', 'planilla.csv', null)['rows'];
+
+		self::assertSame(['invalid', 'invalid'], array_column($rows, 'status'));
+		self::assertStringContainsString('el nivel de lactancia «Quizás» no existe', (string)$rows[0]['notes']);
+		self::assertStringContainsString('el nivel de lactancia «-» no existe', (string)$rows[1]['notes']);
+	}
+
+	/** Two levels, and F-001 stored with the first one and a note. */
+	private function wireLevels(): void {
+		$this->wire();
+		$this->levels->method('findAll')->willReturn(array_map(static function (array $word): BreastfeedingLevel {
+			$level = new BreastfeedingLevel();
+			$level->setId($word[0]);
+			$level->setName($word[1]);
+			return $level;
+		}, [[4, 'Evitar'], [5, 'Precaución']]));
+		$stored = self::medication('F-001');
+		$stored->setBreastfeedingLevelId(4);
+		$stored->setBreastfeedingNote('Aviso ficticio');
+		$this->wireStored($stored);
+	}
+
 	private function serviceReading(CsvReader $csv): ImportService {
 		return new ImportService(
 			$csv, $this->categories, $this->channels, $this->medications,
-			$this->children, $this->batches, $this->rows,
+			$this->children, $this->batches, $this->rows, $this->levels,
 		);
 	}
 

@@ -65,7 +65,7 @@ class CsvReader {
 	 * Categoría, Trazador, GES, Restricciones, Abastece, Programa,
 	 * Indicación, Dosificación, Precauciones, Observaciones, Riesgo
 	 * colinérgico AM, FDA embarazo, Embarazo nota,
-	 * Ajuste renal.
+	 * Lactancia, Lactancia nota, Ajuste renal.
 	 */
 	private const COLUMNS = [
 		'codigo' => 'codigo',
@@ -91,6 +91,8 @@ class CsvReader {
 		'riesgo_colinergico' => 'riesgoColinergicoAm',
 		'fda_embarazo' => 'fdaEmbarazo',
 		'embarazo_nota' => 'pregnancyNote',
+		'lactancia' => 'breastfeedingLevel',
+		'lactancia_nota' => 'breastfeedingNote',
 		'ajuste_renal' => 'ajusteRenal',
 		'ajuste_renal_erc' => 'ajusteRenal',
 	];
@@ -123,7 +125,7 @@ class CsvReader {
 				. 'Las columnas que se leen son: Código, Producto, Fármaco (DCI), Mg, '
 				. 'Unidad, Presentación, Categoría, Trazador, GES, Restricciones, Abastece, '
 				. 'Programa, Indicación, Dosificación, Precauciones, Observaciones, '
-				. 'Riesgo colinérgico AM, FDA embarazo, Embarazo nota y Ajuste renal. Las demás se ignoran.',
+				. 'Riesgo colinérgico AM, FDA embarazo, Embarazo nota, Lactancia, Lactancia nota y Ajuste renal. Las demás se ignoran.',
 			);
 		}
 
