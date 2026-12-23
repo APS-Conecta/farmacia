@@ -190,6 +190,10 @@
 						{{ row.notes }}
 					</p>
 
+					<NcNoteCard v-if="twins[row.id]" type="warning">
+						{{ twins[row.id] }}
+					</NcNoteCard>
+
 					<NcCheckboxRadioSwitch
 						v-if="group === 'skipped' && review.batch.state === 'staged'"
 						v-model="restoreTicked"
@@ -246,7 +250,7 @@
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
-import { medicationName } from '../filters.js'
+import { medicationName, twinWarning } from '../filters.js'
 import { BATCH_STATE_LABELS, changeValue, FIELD_LABELS, groupOf, GROUPS, revertCounters } from '../import.js'
 
 export default {
@@ -260,6 +264,8 @@ export default {
 		/** The open review document — `{ batch, rows }` — or null while picking. */
 		review: { type: Object, default: null },
 		categories: { type: Array, required: true },
+		/** The active Medicamentos: a new row warns when one reads the same. */
+		medications: { type: Array, default: () => [] },
 		abastece: { type: Array, required: true },
 		breastfeedingLevels: { type: Array, required: true },
 		/** One request in flight — every input and button stands down. */
@@ -296,6 +302,14 @@ export default {
 
 		shown() {
 			return this.groups.find((g) => g.id === this.group)
+		},
+
+		/** By row id, what each new row of a Lote under review repeats. */
+		twins() {
+			const rows = this.review?.batch.state === 'staged' ? this.groups.find((g) => g.id === 'create').rows : []
+
+			// The one with the row's own código is the same Medicamento, not a second one.
+			return Object.fromEntries(rows.map((row) => [row.id, twinWarning(row.payload, this.medications.filter((m) => m.codigo !== row.codigo))]))
 		},
 
 		/** What a row of the group on screen offers; null for one the Lote leaves as it is. */

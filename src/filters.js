@@ -8,7 +8,7 @@
  */
 
 import { fold, textMatches } from './aps/filters.js'
-import { FDA_MEANINGS } from './payload.js'
+import { FDA_MEANINGS, twinOf } from './payload.js'
 
 export { fold }
 
@@ -179,6 +179,22 @@ export function concentration({ mg, unit }) {
 export function medicationName(medication) {
 	const { farmaco, producto } = medication
 	return farmaco ? [farmaco, concentration(medication)].filter(Boolean).join(' ') : producto
+}
+
+/**
+ * The sentence that names the Medicamento `record` repeats; '' when none does.
+ *
+ * @param record a form's draft, or the cells of a row under review
+ * @param medications the active Medicamentos it may repeat
+ */
+export function twinWarning(record, medications) {
+	const twin = twinOf(record, medications)
+	if (twin === null) {
+		return ''
+	}
+	const same = [medicationName(twin), twin.presentacion?.toLowerCase(), `código ${twin.codigo}`]
+
+	return `Ya existe uno igual: ${same.filter(Boolean).join(', ')}. Puedes guardarlo si es otro producto.`
 }
 
 /**

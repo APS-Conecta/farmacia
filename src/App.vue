@@ -90,6 +90,7 @@
 					:batches="importBatches"
 					:review="importDocument"
 					:categories="categories"
+					:medications="medications"
 					:abastece="abastece"
 					:breastfeedingLevels="breastfeedingLevels"
 					:busy="importBusy || listsStale"

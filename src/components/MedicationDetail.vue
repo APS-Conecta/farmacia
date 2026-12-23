@@ -306,8 +306,8 @@ import NcTextArea from '@nextcloud/vue/components/NcTextArea'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
 import UnitSelect from './UnitSelect.vue'
 import { fold } from '../aps/filters.js'
-import { concentration, medicationName, pregnancyLabel } from '../filters.js'
-import { changed, FDA_OPTIONS, problemsOf, twinOf } from '../payload.js'
+import { concentration, pregnancyLabel, twinWarning } from '../filters.js'
+import { changed, FDA_OPTIONS, problemsOf } from '../payload.js'
 import { presentationOptions, saysTablet } from '../presentaciones.js'
 
 export default {
@@ -383,15 +383,8 @@ export default {
 			return known || this.draft.categoryId !== null ? '' : label
 		},
 
-		/** The sentence that names the Medicamento the form repeats; '' when none does. */
 		twinWarning() {
-			const twin = twinOf(this.draft, this.medications)
-			if (twin === null) {
-				return ''
-			}
-			const same = [medicationName(twin), twin.presentacion?.toLowerCase(), `código ${twin.codigo}`]
-
-			return `Ya existe uno igual: ${same.filter(Boolean).join(', ')}. Puedes guardarlo si es otro producto.`
+			return twinWarning(this.draft, this.medications)
 		},
 
 		/** NcSelect clears to null, the draft keeps ''. */

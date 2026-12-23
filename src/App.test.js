@@ -2944,6 +2944,41 @@ describe('a row of the review is corrected with the same form (#214)', () => {
 		expect(cellsSent()).toEqual({ codigo: 'F-001', producto: 'Amoxicilina nueva', categoria: 'Otros' })
 	})
 
+	it('warns on a new row that repeats a Medicamento, and applies it like any other (#218)', async () => {
+		const same = { codigo: 'F-009', producto: 'Otra marca', farmaco: 'AMOXICILINA', mg: '500', unit: 'mg', presentacion: 'comprimido' }
+		const rows = [
+			same,
+			{ ...same, codigo: 'F-010', unit: 'g' },
+			// Added since the upload with this código: the row is not a second one.
+			{ ...same, codigo: 'F-001' },
+			// Only a retired Medicamento reads like this one.
+			{ ...same, codigo: 'F-011', farmaco: 'Losartán' },
+			// A Planilla without the «Fármaco (DCI)» column.
+			{ codigo: 'F-012', producto: 'Aerocámara' },
+		].map((cells, i) => stagedRow(i + 1, cells, { disposition: 'create', status: 'staged' }))
+		rows.push(stagedRow(6, { ...same, codigo: 'F-002' }, { disposition: 'update', status: 'staged', changes: [] }))
+		await openReview(rows)
+		Object.assign(wrapper.vm.medications[0], { farmaco: 'Amoxicilina', mg: '500', unit: 'mg', presentacion: 'Comprimido' })
+		wrapper.vm.retired = [{ ...wrapper.vm.medications[0], id: 9, codigo: 'F-009', farmaco: 'Losartán' }]
+		await click('Nuevos (5)')
+
+		const warnings = () => wrapper.findAll('.import-page__row').map((row) => row.find('.notecard--warning').exists() ? row.find('.notecard--warning').text() : null)
+		expect(warnings()).toEqual(['Ya existe uno igual: Amoxicilina 500 mg, comprimido, código F-001. Puedes guardarlo si es otro producto.', null, null, null, null])
+		await click('Cambian (1)')
+		expect(warnings()).toEqual([null])
+
+		await click('Nuevos (5)')
+		axios.post.mockResolvedValueOnce({ data: { batch: { ...STAGED, id: 21, state: 'applied' }, rows } })
+		axios.get.mockResolvedValueOnce({ data: [APPLIED] })
+		await click('Aplicar')
+		await flushPromises()
+
+		expect(axios.post).toHaveBeenLastCalledWith('/apps/farmacia/import/21/apply', { retire: [], shown: [], restore: [] })
+		expect(wrapper.find('.import-page').text()).toContain('Lote aplicado.')
+		// Applied: nothing is left to save.
+		expect(warnings()).toEqual([null, null, null, null, null])
+	})
+
 	/** Opens the form of one row of a Planilla, the stored Medicamentos filled in first. */
 	async function correct(payload, stored = {}, fields = { disposition: 'update', status: 'staged', changes: [] }) {
 		const row = stagedRow(1, payload, fields)
