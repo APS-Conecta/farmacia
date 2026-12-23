@@ -11,6 +11,7 @@ use APS\Common\XlsxReader;
 use OCA\Farmacia\Service\CsvWriter;
 use OCA\Farmacia\Service\ExportService;
 use OCA\Farmacia\Service\MedicationService;
+use OCA\Farmacia\Service\TextColumns;
 use OCA\Farmacia\Service\VocabularyService;
 use PHPUnit\Framework\TestCase;
 use ZipArchive;
@@ -56,5 +57,20 @@ final class ExportTemplateTest extends TestCase {
 			}
 		}
 		self::assertSame(['Código', 'Mg'], $asText);
+	}
+
+	public function testAWorkbookOfAnotherShapeIsRefusedRatherThanLeftUnformatted(): void {
+		$path = (string)tempnam(sys_get_temp_dir(), 'farmacia');
+		$zip = new ZipArchive();
+		$zip->open($path, ZipArchive::OVERWRITE);
+		$zip->addFromString('[Content_Types].xml', '<Types/>');
+		$zip->close();
+
+		$this->expectExceptionMessage("The Workbook's [Content_Types].xml has no </Types>.");
+		try {
+			TextColumns::apply($path, [1]);
+		} finally {
+			unlink($path);
+		}
 	}
 }
