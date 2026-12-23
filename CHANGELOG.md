@@ -7,6 +7,18 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-23
+
+Before you update:
+
+- **Only the two pharmacy cargos and Nextcloud administrators edit from now on.** The cargos are the groups
+  `role-jefe-farmacia` and `role-quimico-farmaceutico`: add the people who keep the list to one of them. Every other
+  account, TENS de Farmacia included, reads.
+- **Existing Medicamentos show «falta la unidad»** until pharmacy completes them («Falta la unidad», under «Por
+  completar»). No value or unit is assumed or converted.
+- The upgrade (`occ upgrade`) adds three empty columns to the Medicamento table: the unit, the «Sin disponibilidad»
+  date and the account that last changed it.
+
 ### Added
 
 - The «Tabla»/«Tarjetas» choice and the sort of the Medicamentos list survive the app's own reload, as the search and
@@ -55,6 +67,9 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
   (#198).
 - Screens, refusals, the OpenAPI descriptions, the app's summary and the README call the catalogue «Medicamentos» or
   «la lista»; `CONTEXT.md` names it «Lista de medicamentos» (#207).
+- Internal tidying with no change in what the app does: one `AuditLog` service builds the audit line, one reader and
+  one base mapper load a Medicamento's child lists, the GES number rule, the Categoría FDA list and the import row's
+  states are each written once, and the form locks once per section (#226, #227, #228, #229, #230, #232, #236, #240).
 
 ### Fixed
 
