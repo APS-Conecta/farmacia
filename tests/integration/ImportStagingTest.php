@@ -6,8 +6,6 @@ declare(strict_types=1);
 
 namespace OCA\Farmacia\Tests\Integration;
 
-use APS\Common\Csv;
-use APS\Common\XlsxWriter;
 use OCA\Farmacia\Db\Channel;
 use OCA\Farmacia\Db\ChannelMapper;
 use OCA\Farmacia\Db\MedicationMapper;
@@ -71,8 +69,7 @@ final class ImportStagingTest extends IntegrationTestCase {
 
 	public function testTheSamePlanillaAsAWorkbookStagesTheSameRowsFromOccToo(): void {
 		$csv = $this->fixtureContents() . "\nF-006;Sexto;;;;Otros;;;;;;;;;;;;\n";
-		$path = sys_get_temp_dir() . '/farmacia-' . bin2hex(random_bytes(6)) . '.xlsx';
-		XlsxWriter::write($path, Csv::rows($csv));
+		$path = $this->workbook($csv);
 		$staged = fn (array $doc): array => array_map(
 			static fn (array $row): array => array_diff_key($row, ['id' => 0, 'batchId' => 0]),
 			$doc['rows'],
@@ -89,6 +86,43 @@ final class ImportStagingTest extends IntegrationTestCase {
 		$xlsx = Server::get(ImportService::class)->review((int)end($this->createdBatches));
 		self::assertSame(basename($path), $xlsx['batch']['originalFilename']);
 		self::assertSame($staged($fromCsv), $staged($xlsx));
+	}
+
+	public function testAWorkbookValueThatReadsTwoWaysIsAProblemRowUnlessItIsStored(): void {
+		$changed = $this->medication('AMB-CHANGED', ['mg' => '5', 'unit' => 'mg']);
+		$kept = $this->medication('AMB-KEPT', ['mg' => '1.000', 'unit' => 'mg']);
+		$csv = "Código;Producto;Categoría;Mg;Unidad\n"
+			. "AMB-CHANGED;Producto de prueba;Otros;3.125;mg\n"
+			. "AMB-KEPT;Producto de prueba;Otros;1.000;mg\n"
+			. "AMB-TYPED;Escrito;Otros;3.125 mg;\n"
+			. "AMB-A;Número;Otros;0.025;mg\n"
+			. "AMB-B;Número;Otros;6.25;mg\n"
+			. "AMB-C;Número;Otros;12.5;mg\n"
+			. "AMB-D;Número;Otros;1000;mg\n";
+		$path = $this->workbook($csv);
+
+		try {
+			$doc = $this->stage((string)file_get_contents($path), 'ambigua.xlsx');
+			$command = $this->occImport($path, ['--apply' => true]);
+		} finally {
+			unlink($path);
+		}
+		$this->registerByCodigo('AMB-TYPED', 'AMB-A', 'AMB-B', 'AMB-C', 'AMB-D');
+
+		$rows = array_column($doc['rows'], null, 'codigo');
+		self::assertSame(['unsupported', 'invalid'], [$rows['AMB-CHANGED']['disposition'], $rows['AMB-CHANGED']['status']]);
+		self::assertSame(['mg' => '«3.125» puede ser 3,125 o 3125: escribe cuál es'], $rows['AMB-CHANGED']['payload']['problems']);
+		self::assertSame(['unchanged', []], [$rows['AMB-KEPT']['disposition'], $rows['AMB-KEPT']['payload']['problems']]);
+		self::assertSame(['3.125', 'mg'], [$rows['AMB-TYPED']['payload']['mg'], $rows['AMB-TYPED']['payload']['unit']]);
+		self::assertSame(['0,025', '6,25', '12,5', '1000'], array_map(static fn (string $codigo): string => $rows[$codigo]['payload']['mg'], ['AMB-A', 'AMB-B', 'AMB-C', 'AMB-D']));
+
+		self::assertSame(0, $command->getStatusCode(), $command->getDisplay());
+		$applied = array_column($this->import->review((int)end($this->createdBatches))['rows'], 'disposition', 'codigo');
+		self::assertSame(['unsupported', 'unchanged', 'create'], [$applied['AMB-CHANGED'], $applied['AMB-KEPT'], $applied['AMB-TYPED']]);
+		$medications = Server::get(MedicationMapper::class);
+		self::assertSame(['5', '1.000'], [$medications->find($changed)->getMg(), $medications->find($kept)->getMg()]);
+
+		self::assertSame([], $this->stage($csv)['rows'][0]['payload']['problems'], 'a CSV cell is typed text');
 	}
 
 	public function testACorrectionMovesAResolvedRowToStaged(): void {

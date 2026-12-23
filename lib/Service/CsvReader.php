@@ -120,7 +120,7 @@ class CsvReader {
 	 * @throws InvalidImportException when the file cannot be read at all, or two of its headings are one field
 	 */
 	public function read(string $contents, string $filename = ''): array {
-		$workbook = str_ends_with(strtolower($filename), '.xlsx');
+		$workbook = self::isWorkbook($filename);
 		$parsed = $workbook ? self::workbook($contents) : self::parsed(self::utf8($contents));
 		$columns = self::columns(array_shift($parsed) ?? []);
 
@@ -151,6 +151,20 @@ class CsvReader {
 		return $rows;
 	}
 
+	public static function isWorkbook(string $filename): bool {
+		return str_ends_with(strtolower($filename), '.xlsx');
+	}
+
+	/**
+	 * The refusal of a workbook's «Mg» value that may be a decimal number or thousands (Excel
+	 * stores 3,125 as «3.125»), or null when it reads one way.
+	 */
+	public static function twoReadings(string $mg): ?string {
+		return preg_match('/^\d{1,3}\.\d{3}$/', $mg) === 1
+			? sprintf('«%s» puede ser %s o %s: escribe cuál es', $mg, str_replace('.', ',', $mg), str_replace('.', '', $mg))
+			: null;
+	}
+
 	/**
 	 * The first sheet as `parsed()` gives a CSV, except that a row ends at its last stored cell:
 	 * `row()` reads the columns past it as empty, and no row is padded to the heading's width.
@@ -176,7 +190,8 @@ class CsvReader {
 	 *
 	 * shortcut: XlsxReader does not say whether a cell is a number, so a text cell «2.5» also
 	 * reads «2,5», and a number with a non-zero integer part and three decimals (1.125) keeps its
-	 * dot, as text with thousands does; when aps-common's reader tells the cell type, decide by it.
+	 * dot, as text with thousands does, so the import asks
+	 * which it is (twoReadings); when aps-common's reader tells the cell type, decide by it.
 	 */
 	private static function asShown(string $cell): string {
 		$number = (float)$cell;

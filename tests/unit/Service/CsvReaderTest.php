@@ -263,6 +263,11 @@ final class CsvReaderTest extends TestCase {
 		yield 'text with two thousands' => ['<is><t>1.000.000</t></is>', '1.000.000'];
 		yield 'text ratio' => ['<is><t>1:1.000</t></is>', '1:1.000'];
 		yield 'text with three decimals' => ['<is><t>1.125</t></is>', '1.125'];
+		yield 'three decimals under one' => ['<v>0.025</v>', '0,025'];
+		yield 'two decimals' => ['<v>6.25</v>', '6,25'];
+		yield 'one decimal' => ['<v>12.5</v>', '12,5'];
+		yield 'four digits' => ['<v>1000</v>', '1000'];
+		yield 'three decimals the import asks about' => ['<v>3.125</v>', '3.125'];
 		yield 'exponent form' => ['<v>2.5000000000000001E-2</v>', '0,025'];
 		yield 'exponent form of 17 digits' => ['<v>7.4999999999999997E-2</v>', '0,075'];
 		yield 'short exponent form' => ['<v>1E-3</v>', '0,001'];
@@ -277,6 +282,25 @@ final class CsvReaderTest extends TestCase {
 			. "<row r=\"2\"><c r=\"A2\"><v>12</v></c><c r=\"B2\"$type>$stored</c></row>"), 'planilla.xlsx');
 
 		self::assertSame(['codigo' => '12', 'mg' => $shown], $rows[0]['cells']);
+	}
+
+	/** @return iterable<string, array{string, bool}> a «Mg» value and whether it may be a decimal or thousands */
+	public static function dottedValues(): iterable {
+		yield 'one digit before the dot' => ['3.125', true];
+		yield 'three digits before the dot' => ['125.000', true];
+		yield 'four digits before the dot' => ['1234.567', false];
+		yield 'two after the dot' => ['3.12', false];
+		yield 'four after the dot' => ['3.1250', false];
+		yield 'two dots' => ['1.000.000', false];
+		yield 'ratio' => ['1:1.000', false];
+		yield 'pair' => ['875/125', false];
+		yield 'beside its unit' => ['3.125 mg', false];
+		yield 'comma' => ['3,125', false];
+	}
+
+	/** @dataProvider dottedValues */
+	public function testOnlyADotBeforeExactlyThreeDigitsReadsTwoWays(string $mg, bool $twoWays): void {
+		self::assertSame($twoWays, CsvReader::twoReadings($mg) !== null);
 	}
 
 	public function testASiNoCellStoredAsABooleanReadsAsItsFlag(): void {

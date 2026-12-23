@@ -45,6 +45,8 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- In an Excel Planilla, a «Mg» value such as «3.125», which may be 3,125 or 3125, is a problem of its row until the
+  person writes which; the value already stored stays as written (#293).
 - A list too narrow for the table, as beside the open panel on a small window, shows the cards whatever view is
   chosen, and «Tabla» and «Tarjetas» are not offered; the chosen view comes back when the list is wide again (#288).
 - After «Aplicar» or «Deshacer» the page reads the Medicamentos again without reloading, so a row of the next
