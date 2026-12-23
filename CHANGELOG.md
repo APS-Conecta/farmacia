@@ -34,6 +34,8 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 ### Fixed
 
 - The left menu does not cover the «se retiró.» notice, so a mouse reaches «Deshacer» and «Cerrar» (#266).
+- A «Descartar» or a «Deshacer» answered after the import page was left and opened again no longer changes the new
+  opening: it keeps its review, its busy state and no late refusal is shown (#273).
 
 ## [0.15.0] - 2026-12-23
 

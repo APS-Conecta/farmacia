@@ -543,6 +543,7 @@ describe('App lote undo (#43)', () => {
 		expect(wrapper.text()).toContain('37 deshechos')
 		expect(wrapper.text()).toContain('3 sin deshacer')
 		expect(dialogButton('Deshacer')).toBeUndefined()
+		expect(wrapper.findComponent(ImportPage).props('busy')).toBe(false)
 
 		await clickInDialog(BACK)
 
@@ -943,6 +944,24 @@ describe('a late Revisar answer lands only in the page that asked (#72)', () => 
 		// The upload's own lote joins the top of the list of runs.
 		expect(importPage().props('batches')).toEqual([STAGED, APPLIED])
 		// Its own answer still releases the busy its flight set.
+		expect(importPage().props('busy')).toBe(false)
+	})
+
+	it('a discard answered while its page is open shows its refusal, then closes its review', async () => {
+		await openImport()
+		await (await heldUpload()).resolve(APPLIABLE)
+		const refused = hold('post')
+		await clickInDialog('Descartar')
+		await refused.reject(UPLOAD_REFUSAL)
+
+		expect(importPage().props('error')).toBe(UPLOAD_SENTENCE)
+		expect(importPage().props('busy')).toBe(false)
+
+		axios.post.mockResolvedValueOnce({ data: {} })
+		axios.get.mockResolvedValueOnce({ data: [APPLIED] })
+		await clickInDialog('Descartar')
+
+		expect(importPage().props('review')).toBe(null)
 		expect(importPage().props('busy')).toBe(false)
 	})
 
