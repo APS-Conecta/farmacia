@@ -13,7 +13,7 @@ use PHPUnit\Framework\TestCase;
 /** The stored and wire spellings of a staged row's dispositions and statuses. */
 class ImportRowTest extends TestCase {
 	public function testDeclaresTheSpellingsAndDefaultsToThem(): void {
-		self::assertSame(['create', 'update', 'unchanged', 'skipped', 'duplicate', 'unsupported'], ImportRow::DISPOSITIONS);
+		self::assertSame(['create', 'update', 'unchanged', 'skipped', 'duplicate', 'unsupported', 'restore'], ImportRow::DISPOSITIONS);
 		self::assertSame('unresolved-vocabulary', ImportRow::STATUS_UNRESOLVED_VOCABULARY);
 
 		$row = new ImportRow();

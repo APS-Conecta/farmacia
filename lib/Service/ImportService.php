@@ -41,9 +41,8 @@ use OCP\AppFramework\Db\DoesNotExistException;
  * The dispositions, decided at stage time — what the apply would do today:
  * create (no stored medication carries the código), update (one does, and
  * the row would change it), unchanged (one does, and the derived row
- * matches it), skipped (one does, and it is RETIRED — retirement is a
- * local decision an import must not undo, territorio#ADR-0003's argument
- * restated), duplicate (the planilla repeats a código; the first row owns
+ * matches it), skipped (one does, and it is RETIRED — applying restores
+ * it only where a person ticked the row), duplicate (the planilla repeats a código; the first row owns
  * it and the note names its line), unsupported (the row itself will not
  * parse as a medication). A row that still owes vocabulary keeps its
  * disposition and counts as unsupported (ImportRow::outcome()).
@@ -531,15 +530,14 @@ class ImportService {
 			$disposition = $this->differs($stored, $this->derivedInput($payload)) ? ImportRow::DISPOSITION_UPDATE : ImportRow::DISPOSITION_UNCHANGED;
 		}
 
-		$status = $this->statusFor($disposition, $pending);
+		$status = $this->statusFor($pending);
 
 		return [
 			'payload' => $payload,
 			'disposition' => $disposition,
 			'status' => $status,
-			'notes' => $disposition === ImportRow::DISPOSITION_SKIPPED
-				? 'el registro está retirado: la importación no lo toca'
-				: (implode('; ', $owed) ?: null),
+			'notes' => implode('; ', $owed)
+				?: ($disposition === ImportRow::DISPOSITION_SKIPPED ? 'el registro está retirado: la importación solo lo restaura si lo marcas' : null),
 		];
 	}
 
@@ -604,14 +602,13 @@ class ImportService {
 	}
 
 	/**
-	 * The status a judged row derives from: a row the
-	 * import will not touch (skipped) is staged whatever a pending
-	 * vocabulary key still owes — it takes no correction and no writes.
+	 * The status a judged row derives from: one that still owes a word is left out,
+	 * a retired Medicamento's row included, because applying may restore it.
 	 *
 	 * @param array<string, mixed> $pending
 	 */
-	private function statusFor(string $disposition, array $pending): string {
-		return ($disposition === ImportRow::DISPOSITION_SKIPPED || $pending === []) ? ImportRow::STATUS_STAGED : ImportRow::STATUS_UNRESOLVED_VOCABULARY;
+	private function statusFor(array $pending): string {
+		return $pending === [] ? ImportRow::STATUS_STAGED : ImportRow::STATUS_UNRESOLVED_VOCABULARY;
 	}
 
 	/**

@@ -408,7 +408,7 @@ describe('ImportPage and what the Planilla no longer brings', () => {
 
 		expect(document.querySelector('.import-page__bar strong').textContent).toBe('Se retiran: 1')
 		findButton('Aplicar').click()
-		expect(wrapper.emitted('apply')).toEqual([[11, [{ id: 8, codigo: 'F-008' }], [7, 8]]])
+		expect(wrapper.emitted('apply')).toEqual([[11, [{ id: 8, codigo: 'F-008' }], [7, 8], []]])
 	})
 
 	it('unticks one whose código changed or that left the list', async () => {
@@ -428,6 +428,47 @@ describe('ImportPage and what the Planilla no longer brings', () => {
 		await openGroup('No vienen en la planilla (1)')
 
 		expect(document.querySelector('.import-page__row').textContent).toContain('Ficticio siete')
+		expect(document.querySelectorAll('.import-page__row input')).toHaveLength(0)
+	})
+})
+
+/** A retired Medicamento's row, as the review serves it. */
+function back(id) {
+	return judged(id, 'skipped', { codigo: `F-00${id}`, lineNumber: id })
+}
+
+describe('ImportPage and the retired Medicamentos the Planilla brings back', () => {
+	const retired = () => reactive({ batch: { id: 12, state: 'staged', retirements: [] }, rows: [back(4), back(5)], missing: [] })
+
+	it('lists them unticked, and applies a Lote with nothing but one ticked', async () => {
+		const wrapper = dialog(null, { review: retired() })
+		await openGroup('Están retirados (2)')
+
+		expect([...document.querySelectorAll('.import-page__row input')].map((box) => box.checked)).toEqual([false, false])
+		expect(findButton('Aplicar').disabled).toBe(true)
+
+		await tick('línea 5')
+
+		expect(document.querySelector('.import-page__bar strong').textContent).toBe('Se restauran: 1')
+		findButton('Aplicar').click()
+		expect(wrapper.emitted('apply')).toEqual([[12, [], [], [{ id: 5, codigo: 'F-005' }]]])
+	})
+
+	it('unticks one that the review no longer offers to restore', async () => {
+		const wrapper = dialog(null, { review: retired() })
+		await openGroup('Están retirados (2)')
+		await tick('línea 5')
+
+		await wrapper.setProps({ review: reactive({ batch: { id: 12, state: 'staged', retirements: [] }, rows: [judged(5, 'create')], missing: [] }) })
+
+		expect(document.querySelector('.import-page__bar strong').textContent).toBe('Nuevos: 1')
+	})
+
+	it('shows the restored ones of an applied Lote with nothing to tick', async () => {
+		dialog(null, { review: { batch: { id: 12, state: 'applied', retirements: [] }, rows: [judged(4, 'restore', { notes: 'restaurado con los valores de la planilla' })], missing: [] } })
+		await openGroup('Están retirados (1)')
+
+		expect(document.querySelector('.import-page__row').textContent).toContain('restaurado con los valores de la planilla')
 		expect(document.querySelectorAll('.import-page__row input')).toHaveLength(0)
 	})
 })

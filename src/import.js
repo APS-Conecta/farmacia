@@ -17,7 +17,7 @@ export const GROUPS = [
 	{ id: 'problems', label: 'Con problemas', hint: 'Corrige aquí mismo con la ficha. Lo que no corrijas no entra, y no impide aplicar lo demás.' },
 	{ id: 'create', label: 'Nuevos', hint: '' },
 	{ id: 'update', label: 'Cambian', hint: '' },
-	{ id: 'skipped', label: 'Están retirados', hint: 'Están retirados: la importación no los toca.' },
+	{ id: 'skipped', label: 'Están retirados', hint: 'Marca los que quieras restaurar: vuelven con los valores de la planilla.' },
 	{ id: 'missing', label: 'No vienen en la planilla', hint: 'Están en Farmacia, pero no en tu planilla. Marca los que quieras retirar.' },
 	{ id: 'unchanged', label: 'Sin cambios', hint: '' },
 ]
@@ -30,9 +30,10 @@ export const GROUPS = [
  * @return {string} a GROUPS id
  */
 export function groupOf(row) {
-	return row.status === 'unresolved-vocabulary' || ['unsupported', 'duplicate'].includes(row.disposition)
-		? 'problems'
-		: row.disposition
+	if (row.status === 'unresolved-vocabulary' || ['unsupported', 'duplicate'].includes(row.disposition)) {
+		return 'problems'
+	}
+	return row.disposition === 'restore' ? 'skipped' : row.disposition
 }
 
 /** A field of a changing row, as the form names it. */

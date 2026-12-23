@@ -21,10 +21,8 @@ use DateTime;
  * prompt and export log have no counterpart here.
  *
  * Retired records are deliberately absent: the export is the arsenal, the
- * same set the app shows, and a re-import would only skip them anyway —
- * retirement is a local decision an import must not undo (ImportService's
- * own rule). The retired set stays reachable in the app, which is where
- * recovering it belongs.
+ * same set the app shows, so importing it back restores nothing. The retired
+ * set stays reachable in the app, which is where recovering it belongs.
  */
 class ExportService {
 	public function __construct(

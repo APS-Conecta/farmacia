@@ -389,7 +389,7 @@ final class ImportServiceTest extends TestCase {
 
 		self::assertSame(1, $doc['batch']['skipped']);
 		self::assertSame('skipped', $doc['rows'][0]['disposition']);
-		self::assertSame('el registro está retirado: la importación no lo toca', $doc['rows'][0]['notes']);
+		self::assertSame('el registro está retirado: la importación solo lo restaura si lo marcas', $doc['rows'][0]['notes']);
 	}
 
 	public function testARepeatedCodigoStagesTheSecondRowAsDuplicateNamingTheFirstLine(): void {
