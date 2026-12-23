@@ -6,7 +6,6 @@ import { nextTick } from 'vue'
 import NcSelect from '@nextcloud/vue/components/NcSelect'
 import App from './App.vue'
 import ImportPage from './components/ImportPage.vue'
-import MedicationList from './components/MedicationList.vue'
 import VocabularyPage from './components/VocabularyPage.vue'
 
 /**
@@ -1047,11 +1046,17 @@ describe('a late Revisar answer lands only in the page that asked (#72)', () => 
 })
 
 const KEPT = 'farmacia.view'
+const PREGNANCY_C = 'Embarazo: C · Riesgo no descartado (1)'
 const DEFAULTS = { query: '', category: '', segment: '', channel: '', programa: '', pregnancy: '', breastfeeding: '', renal: '', elderly: '' }
 function fails(name) {
 	return () => {
 		throw new window.DOMException(name, name)
 	}
+}
+
+/** The banner's dropdown with this label, as a person finds it: by the label above it. */
+function dropdownBox(label) {
+	return wrapper.findAll('.filter-banner__dropdown').find((box) => box.find('label').text() === label)
 }
 
 /** The dropdown with this label: the banner's, or the one inside `within`. */
@@ -1062,15 +1067,26 @@ function dropdown(label, within) {
 
 /** Chooses an option of a dropdown as NcSelect reports it, by the option's text. */
 async function choose(label, text) {
-	const option = dropdown(label).props('options').find((candidate) => candidate.label.startsWith(`${text} (`))
-	dropdown(label).vm.$emit('update:modelValue', option)
-	await nextTick()
+	const box = dropdownBox(label)
+	await box.find('input').trigger('focus')
+	await box.find('.vs__selected-options').trigger('mousedown')
+	// NcSelect places its open list after a tick; let it, before choosing.
+	await flushPromises()
+	const option = [...document.querySelectorAll('[role="option"]')]
+		.find((candidate) => candidate.textContent.replace(/\s+/g, ' ').trim().startsWith(`${text} (`))
+	option.click()
+	await flushPromises()
 }
 
-/** What the person sees: the search and the chosen dropdowns. */
+/** What the person sees: the search field and each dropdown that shows a choice, as «label: choice». */
 function view() {
-	return { ...wrapper.getComponent(MedicationList).props('filter') }
+	const chosen = wrapper.findAll('.filter-banner__dropdown')
+		.filter((box) => box.find('.filter-banner__selected').exists())
+		.map((box) => `${box.find('label').text()}: ${box.find('.filter-banner__selected').text()}`)
+	return { query: field('Buscar').element.value, chosen }
 }
+
+const NOTHING_CHOSEN = { query: '', chosen: [] }
 
 /** The page the focus-reload loads: the app root mounted again. */
 async function remount() {
@@ -1120,9 +1136,9 @@ describe('the focus-reload keeps the view (#42)', () => {
 		expect(reload).toHaveBeenCalledTimes(1)
 
 		await remount()
-		expect(view()).toEqual({ ...DEFAULTS, pregnancy: 'C', query: 'amoxi' })
+		expect(view()).toEqual({ query: 'amoxi', chosen: [PREGNANCY_C] })
 		await remount()
-		expect(view()).toEqual(DEFAULTS)
+		expect(view()).toEqual(NOTHING_CHOSEN)
 	})
 
 	const listShown = () => ({
@@ -1163,7 +1179,7 @@ describe('the focus-reload keeps the view (#42)', () => {
 	])('mounts the defaults and throws nothing: %s', async (_, arrange) => {
 		const blocked = arrange()
 		await remount()
-		expect(view()).toEqual(DEFAULTS)
+		expect(view()).toEqual(NOTHING_CHOSEN)
 		expect(wrapper.find('.farmacia__state-failed').exists()).toBe(false)
 		if (blocked) {
 			expect(blocked).toHaveBeenCalled()
@@ -1272,7 +1288,7 @@ describe('the import reloads keep the view (#94)', () => {
 
 		expect(reload).toHaveBeenCalledTimes(1)
 		await remount()
-		expect(view()).toEqual({ ...DEFAULTS, pregnancy: 'C', query: 'amoxi' })
+		expect(view()).toEqual({ query: 'amoxi', chosen: [PREGNANCY_C] })
 	})
 
 	it.each(importReloads)('still reloads when the storage save throws: %s', async (_, drive) => {
@@ -1284,7 +1300,7 @@ describe('the import reloads keep the view (#94)', () => {
 		expect(full).toHaveBeenCalled()
 		expect(reload).toHaveBeenCalledTimes(1)
 		await remount()
-		expect(view()).toEqual(DEFAULTS)
+		expect(view()).toEqual(NOTHING_CHOSEN)
 	})
 
 	/** Each import refusal, driven the way a person drives it. */
@@ -1446,15 +1462,38 @@ function vocabularyPage() {
 }
 
 async function closeVocabulary() {
-	vocabularyPage().vm.$emit('close')
-	await nextTick()
+	await click(BACK)
 }
+
+/** The words of the open vocabulary page, as its rows show them. */
+function vocabularyRows() {
+	return wrapper.findAll('.vocabulary-page__name').map((row) => row.text())
+}
+
+/** The note card the open vocabulary page shows, or null when it shows none. */
+function vocabularyError() {
+	const card = wrapper.find('.vocabulary-page .notecard--error')
+	return card.exists() ? card.text() : null
+}
+
+/** Each vocabulary's rows, read by opening its page. */
+async function vocabularies() {
+	const rows = {}
+	for (const entry of [CATEGORIES_BUTTON, ABASTECE_BUTTON]) {
+		await openVocabulary(entry)
+		rows[entry] = vocabularyRows()
+	}
+	return rows
+}
+
+const ADD_FIELD = { [CATEGORIES_BUTTON]: 'Nueva categoría', [ABASTECE_BUTTON]: 'Nuevo canal' }
 
 /** Adds a word with the POST held open until the test answers it. */
 async function heldWrite(buttonLabel) {
 	await openVocabulary(buttonLabel)
 	const request = hold('post')
-	vocabularyPage().vm.$emit('create', 'Antibióticos')
+	await type({ [ADD_FIELD[buttonLabel]]: ADDED.label })
+	await click('Agregar')
 	return request
 }
 
@@ -1466,8 +1505,7 @@ describe('App vocabulary writes (#41)', () => {
 		await request.resolve(CATEGORIES_AFTER)
 
 		expect(axios.post).toHaveBeenCalledWith('/apps/farmacia/categories', { label: 'Antibióticos' })
-		expect(wrapper.vm.categories).toEqual(CATEGORIES_AFTER)
-		expect(wrapper.vm.abastece).toEqual(STATE.abastece)
+		expect(await vocabularies()).toEqual({ [CATEGORIES_BUTTON]: ['Otros', 'Antibióticos'], [ABASTECE_BUTTON]: ['CESFAM'] })
 	})
 
 	it('an abastece answer that lands in the Categorías page replaces abastece', async () => {
@@ -1477,9 +1515,8 @@ describe('App vocabulary writes (#41)', () => {
 
 		await request.resolve(ABASTECE_AFTER)
 
-		expect(wrapper.vm.abastece).toEqual(ABASTECE_AFTER)
-		expect(wrapper.vm.categories).toEqual(STATE.categories)
-		expect(vocabularyPage().props('entries')).toEqual(STATE.categories)
+		expect(vocabularyRows()).toEqual(['Otros'])
+		expect(await vocabularies()).toEqual({ [CATEGORIES_BUTTON]: ['Otros'], [ABASTECE_BUTTON]: ['CESFAM', 'Antibióticos'] })
 	})
 
 	it('a categories refusal does not show in the Abastece page', async () => {
@@ -1489,7 +1526,7 @@ describe('App vocabulary writes (#41)', () => {
 
 		await request.reject(TAKEN_REFUSAL)
 
-		expect(vocabularyPage().props('error')).toBe('')
+		expect(vocabularyError()).toBeNull()
 		expect(document.body.textContent).not.toContain(TAKEN)
 		expect(console.error).toHaveBeenCalledWith('farmacia: could not write the vocabulary (422)', expect.anything())
 	})
@@ -1498,14 +1535,14 @@ describe('App vocabulary writes (#41)', () => {
 		const answered = await heldWrite(CATEGORIES_BUTTON)
 		await answered.resolve(CATEGORIES_AFTER)
 
-		expect(wrapper.vm.categories).toEqual(CATEGORIES_AFTER)
-		expect(vocabularyPage().props('entries')).toEqual(CATEGORIES_AFTER)
-		expect(wrapper.vm.abastece).toEqual(STATE.abastece)
+		expect(vocabularyRows()).toEqual(['Otros', 'Antibióticos'])
+		expect(field('Nueva categoría').element.value).toBe('')
 
 		const refused = await heldWrite(CATEGORIES_BUTTON)
 		await refused.reject(TAKEN_REFUSAL)
 
-		expect(vocabularyPage().props('error')).toBe(TAKEN)
+		expect(vocabularyError()).toBe(TAKEN)
+		expect(await vocabularies()).toEqual({ [CATEGORIES_BUTTON]: ['Otros', 'Antibióticos'], [ABASTECE_BUTTON]: ['CESFAM'] })
 	})
 })
 
