@@ -491,7 +491,7 @@ final class MedicationRoundTripTest extends IntegrationTestCase {
 	}
 
 	public function testTheMigrationAddsThePregnancyNoteColumn(): void {
-		$this->upgradeColumn('pregnancy_note', '001500Date20261223000000');
+		$this->upgradeColumn('pregnancy_note', '001600Date20261223000000');
 
 		$id = $this->medication('PN-MIG', ['pregnancyNote' => 'Nota ficticia']);
 		self::assertSame('Nota ficticia', $this->service->read($id)['pregnancyNote']);

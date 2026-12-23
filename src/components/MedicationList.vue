@@ -133,7 +133,7 @@
 									Categoría {{ m.fdaEmbarazo }}
 								</span>
 								<template v-else>
-									Sin dato
+									{{ cellText(m, column.id) + ' ' }}
 								</template>
 								<small v-if="m.pregnancyNote">{{ m.pregnancyNote }}</small>
 							</template>
