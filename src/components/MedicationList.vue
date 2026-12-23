@@ -35,7 +35,7 @@
 				</NcButton>
 			</div>
 			<div
-				v-if="!phone"
+				v-if="!cardsOnly"
 				role="group"
 				aria-label="Vista"
 				class="medication-list__views">
@@ -68,11 +68,11 @@
 				</template>
 			</NcEmptyContent>
 
-			<!-- One markup for both views: «Tarjetas», and every phone, restyle the same rows as cards. -->
+			<!-- One markup for both views: «Tarjetas», every phone and a narrow list restyle the same rows as cards. -->
 			<table
 				v-if="displayed.length > 0"
 				class="medication-list__table"
-				:class="{ 'medication-list__table--cards': phone || cardsChosen }">
+				:class="{ 'medication-list__table--cards': cardsOnly || cardsChosen }">
 				<thead>
 					<tr>
 						<th
@@ -199,6 +199,8 @@ const LEVEL_TAGS = {
 
 // The widest screen that counts as a phone, in CSS pixels.
 const PHONE_WIDTH = 600
+// The widest list that shows cards whatever view is chosen: the table's words break inside themselves there.
+const NARROW_LIST_WIDTH = 440
 
 export default {
 	name: 'MedicationList',
@@ -229,10 +231,15 @@ export default {
 			sort: sortable ? { key, direction } : { key: 'name', direction: 1 },
 			cardsChosen: this.kept.cards === true,
 			phone: window.innerWidth <= PHONE_WIDTH,
+			narrow: false,
 		}
 	},
 
 	computed: {
+		cardsOnly() {
+			return this.phone || this.narrow
+		},
+
 		categoriesById() {
 			return indexCategories(this.categories)
 		},
@@ -267,10 +274,16 @@ export default {
 
 	mounted() {
 		window.addEventListener('resize', this.onResize)
+		// The list's own width, not the window's: the menu and the panel take from it. jsdom has no observer.
+		this.observer = window.ResizeObserver && new window.ResizeObserver(([entry]) => {
+			this.narrow = entry.contentRect.width <= NARROW_LIST_WIDTH
+		})
+		this.observer?.observe(this.$el)
 	},
 
 	beforeUnmount() {
 		window.removeEventListener('resize', this.onResize)
+		this.observer?.disconnect()
 	},
 
 	methods: {
@@ -496,15 +509,6 @@ button.button-vue.medication-list__plain :deep(.button-vue__wrapper .button-vue_
 	.medication-list__breastfeeding { width: 26%; }
 	.medication-list__renal { width: 21%; }
 	.medication-list__table:not(.medication-list__table--cards) .medication-list__tag { padding-inline: var(--default-grid-baseline); }
-}
-
-/* Narrower still, the name column takes what «Medicamento» needs to stay whole. */
-@container (max-width: 440px) {
-	.medication-list__table:not(.medication-list__table--cards) :is(th, td) { padding-inline: var(--default-grid-baseline); }
-	.medication-list__name { width: 31%; }
-	.medication-list__pregnancy,
-	.medication-list__breastfeeding { width: 25%; }
-	.medication-list__renal { width: 19%; }
 }
 
 .medication-list__table--cards,
