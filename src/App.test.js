@@ -3,10 +3,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
-import NcSelect from '@nextcloud/vue/components/NcSelect'
 import App from './App.vue'
-import ImportPage from './components/ImportPage.vue'
-import VocabularyPage from './components/VocabularyPage.vue'
 import { findButton, findButtonIn, refusal } from './test-support.js'
 
 /**
@@ -546,7 +543,7 @@ describe('App lote undo (#43)', () => {
 		expect(wrapper.text()).toContain('37 deshechos')
 		expect(wrapper.text()).toContain('3 sin deshacer')
 		expect(buttonOrDialog('Deshacer')).toBeUndefined()
-		expect(wrapper.findComponent(ImportPage).props('busy')).toBe(false)
+		expect(importBusy()).toBe(false)
 
 		await clickInDialog(BACK)
 
@@ -558,7 +555,7 @@ describe('App lote undo (#43)', () => {
 		await openImport()
 		await clickInDialog(BACK)
 
-		expect(wrapper.findComponent(VocabularyPage).exists()).toBe(false)
+		expect(wrapper.find('.vocabulary-page').exists()).toBe(false)
 		expect(wrapper.find('.medication-list').element.style.display).not.toBe('none')
 	})
 
@@ -661,15 +658,15 @@ describe('an apply or an undo reads both lists again (#274)', () => {
 		const retired = hold('get')
 		await clickInDialog('Deshacer')
 
-		expect(importPage().props('busy')).toBe(true)
+		expect(importBusy()).toBe(true)
 		// A page opened again meanwhile is busy too.
 		await reopenImport([REVERT])
-		expect(importPage().props('busy')).toBe(true)
+		expect(importBusy()).toBe(true)
 		await live.resolve([B])
-		expect(importPage().props('busy')).toBe(true)
+		expect(importBusy()).toBe(true)
 		await retired.resolve([C, { ...A, retired: true }])
 
-		expect(importPage().props('busy')).toBe(false)
+		expect(importBusy()).toBe(false)
 		await clickInDialog(BACK)
 		expect(rowNames()).toEqual(['Losartán'])
 		await type({ Buscar: 'Amoxicilina' })
@@ -686,8 +683,8 @@ describe('an apply or an undo reads both lists again (#274)', () => {
 		await clickInDialog('Deshacer')
 
 		expect(reload).toHaveBeenCalledTimes(1)
-		expect(importPage().props('busy')).toBe(true)
-		expect(importPage().props('error')).toBe('')
+		expect(importBusy()).toBe(true)
+		expect(importError()).toBe('')
 	})
 
 	it('drops the answer of a read a later undo has replaced', async () => {
@@ -777,7 +774,7 @@ describe('a late list read does not undo the undo (#96)', () => {
 		await stale.reject(new Error('the line went down'))
 
 		// isCurrent's own doctrine: the sentence is dropped, the log line stays.
-		expect(importPage().props('error')).toBe('')
+		expect(importError()).toBe('')
 		expect(wrapper.text()).not.toContain(LIST_SENTENCE)
 		expect(wrapper.text()).toContain('37 deshechos')
 		expect(console.error).toHaveBeenCalledWith('farmacia: could not read the import batches (sin respuesta)', 'the line went down')
@@ -789,7 +786,7 @@ describe('a late list read does not undo the undo (#96)', () => {
 
 		await read.reject(new Error('the line went down'))
 
-		expect(importPage().props('error')).toBe(LIST_SENTENCE)
+		expect(importError()).toBe(LIST_SENTENCE)
 		expect(wrapper.text()).toContain(LIST_SENTENCE)
 	})
 })
@@ -804,9 +801,28 @@ const APPLIABLE = { batch: STAGED, rows: [{ id: 1, batchId: 7, lineNumber: 2, co
 const UPLOAD_SENTENCE = 'El archivo no tiene filas debajo del encabezado.'
 const UPLOAD_REFUSAL = refusal(UPLOAD_SENTENCE)
 
-/** The import page, remounted on every open (v-if). */
-function importPage() {
-	return wrapper.findComponent(ImportPage)
+/** The step the import page shows as current: «1. Elegir archivo» while picking, «2. Revisar» on a review. */
+const PICKING = '1. Elegir archivo'
+const REVIEWING = '2. Revisar'
+function importStep() {
+	return wrapper.find('.import-page__steps [aria-current]').text()
+}
+
+/** The page stands down while a request flies: the picker's file input, or a review's «Descartar», is disabled. */
+function importBusy() {
+	const picker = wrapper.find('.import-page input[type="file"]')
+	return (picker.exists() ? picker : findButton(wrapper, 'Descartar')).element.disabled
+}
+
+/** The refusal sentence the import page shows at its top, or '' when it shows none. */
+function importError() {
+	const card = wrapper.find('.import-page .notecard--error')
+	return card.exists() ? card.text() : ''
+}
+
+/** The titles of the listed lotes, in the order shown. */
+function batchTitles() {
+	return wrapper.findAll('.import-page__batch strong').map((title) => title.text())
 }
 
 /** The listed runs a person sees, filtered to what one lote's row says. */
@@ -815,17 +831,21 @@ function batchEntries(what) {
 		.filter((entry) => entry.textContent.includes(what))
 }
 
-/** Sends the picker's Revisar and holds the upload open. */
+/** Picks a planilla and presses the picker's Revisar, holding the upload open. */
 async function heldUpload() {
 	const request = hold('post')
-	importPage().vm.$emit('upload', new window.File(['código,producto\n'], 'planilla.csv'))
+	const picker = wrapper.find('.import-page input[type="file"]')
+	Object.defineProperty(picker.element, 'files', { value: [new window.File(['código,producto\n'], 'planilla.csv')], configurable: true })
+	await picker.trigger('change')
+	await wrapper.find('button.import-page__review').trigger('click')
 	return request
 }
 
-/** Sends a listed lote's Revisar and holds the reopen open. */
+/** Presses a listed lote's Revisar and holds the reopen open. */
 async function heldReopen(id) {
 	const request = hold('get')
-	importPage().vm.$emit('openBatch', id)
+	findButtonIn('Revisar', batchEntries(`Lote #${id}`)[0]).click()
+	await flushPromises()
 	return request
 }
 
@@ -843,10 +863,10 @@ describe('a late Revisar answer lands only in the page that asked (#72)', () => 
 
 		await request.resolve(REVIEW)
 
-		expect(importPage().props('review')).toBe(null)
+		expect(importStep()).toBe(PICKING)
 		expect(wrapper.text()).not.toContain('Lote #7 en revisión')
 		// The reopened list already read the lote the upload staged.
-		expect(importPage().props('batches')).toEqual([APPLIED, STAGED])
+		expect(batchTitles()).toEqual(['Lote #12', 'Lote #7'])
 		expect(batchEntries('Lote #7')).toHaveLength(1)
 	})
 
@@ -857,7 +877,7 @@ describe('a late Revisar answer lands only in the page that asked (#72)', () => 
 
 		await request.reject(UPLOAD_REFUSAL)
 
-		expect(importPage().props('error')).toBe('')
+		expect(importError()).toBe('')
 		expect(wrapper.text()).not.toContain(UPLOAD_SENTENCE)
 		// isCurrent's own doctrine: the sentence is dropped, the log line stays.
 		expect(console.error).toHaveBeenCalledWith('farmacia: could not stage the planilla (422)', expect.anything())
@@ -870,7 +890,7 @@ describe('a late Revisar answer lands only in the page that asked (#72)', () => 
 
 		await request.resolve(REVIEW)
 
-		expect(importPage().props('review')).toBe(null)
+		expect(importStep()).toBe(PICKING)
 		expect(wrapper.text()).not.toContain('Lote #7 en revisión')
 	})
 
@@ -880,7 +900,7 @@ describe('a late Revisar answer lands only in the page that asked (#72)', () => 
 		await reopenImport([APPLIED, STAGED])
 
 		// The stale flight's busy never reaches the new opening's picker.
-		expect(importPage().props('busy')).toBe(false)
+		expect(importBusy()).toBe(false)
 
 		await request.resolve(REVIEW)
 	})
@@ -894,12 +914,12 @@ describe('a late Revisar answer lands only in the page that asked (#72)', () => 
 		await request.resolve(REVIEW)
 
 		// The new opening's own flight is still in the air.
-		expect(importPage().props('busy')).toBe(true)
+		expect(importBusy()).toBe(true)
 
 		await fresh.resolve(REVIEW)
 
-		expect(importPage().props('busy')).toBe(false)
-		expect(importPage().props('review')).toEqual(REVIEW)
+		expect(importBusy()).toBe(false)
+		expect(importStep()).toBe(REVIEWING)
 	})
 
 	it('an apply answered after a reopen leaves the new page busy until its own flight answers', async () => {
@@ -916,13 +936,13 @@ describe('a late Revisar answer lands only in the page that asked (#72)', () => 
 		axios.get.mockResolvedValueOnce({ data: [APPLIED] })
 		await apply.resolve({ batch: { ...STAGED, state: 'applied' }, rows: [] })
 
-		expect(importPage().props('review')).toBe(null)
-		expect(importPage().props('busy')).toBe(true)
+		expect(importStep()).toBe(PICKING)
+		expect(importBusy()).toBe(true)
 
 		await fresh.resolve(REVIEW)
 
-		expect(importPage().props('busy')).toBe(false)
-		expect(importPage().props('review')).toEqual(REVIEW)
+		expect(importBusy()).toBe(false)
+		expect(importStep()).toBe(REVIEWING)
 		vi.unstubAllGlobals()
 	})
 
@@ -941,13 +961,14 @@ describe('a late Revisar answer lands only in the page that asked (#72)', () => 
 		axios.get.mockResolvedValueOnce({ data: [APPLIED] })
 		await discard.resolve({})
 
-		expect(importPage().props('review')).toEqual(APPLIABLE)
-		expect(importPage().props('busy')).toBe(true)
+		expect(importStep()).toBe(REVIEWING)
+		expect(importBusy()).toBe(true)
 
 		axios.get.mockResolvedValueOnce({ data: [APPLIED] })
 		await apply.resolve({ batch: { ...STAGED, state: 'applied' }, rows: [] })
 
-		expect(importPage().props('busy')).toBe(false)
+		// The applied review has no Descartar left: its own answer landed, and the page shows it.
+		expect(wrapper.text()).toContain('Lote aplicado.')
 		vi.unstubAllGlobals()
 	})
 
@@ -964,12 +985,12 @@ describe('a late Revisar answer lands only in the page that asked (#72)', () => 
 		axios.get.mockResolvedValueOnce({ data: [REVERT, APPLIED] })
 		await undo.resolve(REVERT)
 
-		expect(importPage().props('busy')).toBe(true)
+		expect(importBusy()).toBe(true)
 
 		axios.get.mockResolvedValueOnce({ data: [REVERT, APPLIED] })
 		await discard.resolve({})
 
-		expect(importPage().props('busy')).toBe(false)
+		expect(importBusy()).toBe(false)
 		expect(window.location.reload).not.toHaveBeenCalled()
 		vi.unstubAllGlobals()
 	})
@@ -985,7 +1006,7 @@ describe('a late Revisar answer lands only in the page that asked (#72)', () => 
 
 		await request.reject(UPLOAD_REFUSAL)
 
-		expect(importPage().props('error')).toBe('')
+		expect(importError()).toBe('')
 	})
 
 	it('an upload answered while its page is open lands its review and lists its lote', async () => {
@@ -994,12 +1015,14 @@ describe('a late Revisar answer lands only in the page that asked (#72)', () => 
 
 		await request.resolve(REVIEW)
 
-		expect(importPage().props('review')).toEqual(REVIEW)
+		expect(importStep()).toBe(REVIEWING)
 		expect(wrapper.text()).toContain('Lote #7 en revisión')
-		// The upload's own lote joins the top of the list of runs.
-		expect(importPage().props('batches')).toEqual([STAGED, APPLIED])
 		// Its own answer still releases the busy its flight set.
-		expect(importPage().props('busy')).toBe(false)
+		expect(importBusy()).toBe(false)
+		// The upload's own lote joined the top of the list of runs: Descartar goes back to the picker, whose re-read answers nothing.
+		axios.post.mockResolvedValueOnce({ data: {} })
+		await clickInDialog('Descartar')
+		expect(batchTitles()).toEqual(['Lote #7', 'Lote #12'])
 	})
 
 	it('a discard answered while its page is open shows its refusal, then closes its review', async () => {
@@ -1009,15 +1032,15 @@ describe('a late Revisar answer lands only in the page that asked (#72)', () => 
 		await clickInDialog('Descartar')
 		await refused.reject(UPLOAD_REFUSAL)
 
-		expect(importPage().props('error')).toBe(UPLOAD_SENTENCE)
-		expect(importPage().props('busy')).toBe(false)
+		expect(importError()).toBe(UPLOAD_SENTENCE)
+		expect(importBusy()).toBe(false)
 
 		axios.post.mockResolvedValueOnce({ data: {} })
 		axios.get.mockResolvedValueOnce({ data: [APPLIED] })
 		await clickInDialog('Descartar')
 
-		expect(importPage().props('review')).toBe(null)
-		expect(importPage().props('busy')).toBe(false)
+		expect(importStep()).toBe(PICKING)
+		expect(importBusy()).toBe(false)
 	})
 
 	it('a reopen answered while its page is open lands its review', async () => {
@@ -1026,7 +1049,7 @@ describe('a late Revisar answer lands only in the page that asked (#72)', () => 
 
 		await request.resolve(REVIEW)
 
-		expect(importPage().props('review')).toEqual(REVIEW)
+		expect(importStep()).toBe(REVIEWING)
 		expect(wrapper.text()).toContain('Lote #7 en revisión')
 	})
 
@@ -1036,7 +1059,7 @@ describe('a late Revisar answer lands only in the page that asked (#72)', () => 
 
 		await request.reject(UPLOAD_REFUSAL)
 
-		expect(importPage().props('error')).toBe(UPLOAD_SENTENCE)
+		expect(importError()).toBe(UPLOAD_SENTENCE)
 		expect(wrapper.text()).toContain(UPLOAD_SENTENCE)
 	})
 })
@@ -1055,23 +1078,57 @@ function dropdownBox(label) {
 	return wrapper.findAll('.filter-banner__dropdown').find((box) => box.find('label').text() === label)
 }
 
-/** The dropdown with this label: the banner's, or the one inside `within`. */
-function dropdown(label, within) {
-	return wrapper.findAllComponents(NcSelect).find((select) => select.props('inputLabel') === label
-		&& (!within || within.element.contains(select.element)))
+/** Opens a dropdown as a person does, and returns the options it then offers. */
+async function openSelect(select) {
+	await select.find('input').trigger('focus')
+	await select.find('.vs__selected-options').trigger('mousedown')
+	// NcSelect places its open list after a tick; let it, before reading.
+	await flushPromises()
+	return [...document.querySelectorAll('[role="option"]')]
 }
 
-/** Chooses an option of a dropdown as NcSelect reports it, by the option's text. */
-async function choose(label, text) {
-	const box = dropdownBox(label)
-	await box.find('input').trigger('focus')
-	await box.find('.vs__selected-options').trigger('mousedown')
-	// NcSelect places its open list after a tick; let it, before choosing.
+/** An option as a person reads it. */
+function optionText(option) {
+	return option.textContent.replace(/\s+/g, ' ').trim()
+}
+
+/** The texts of the options a dropdown offers; the list is closed again after. */
+async function optionsOf(select) {
+	const texts = (await openSelect(select)).map(optionText)
+	await select.find('input').trigger('blur')
 	await flushPromises()
-	const option = [...document.querySelectorAll('[role="option"]')]
-		.find((candidate) => candidate.textContent.replace(/\s+/g, ' ').trim().startsWith(`${text} (`))
+	return texts
+}
+
+/** Chooses the option of a dropdown whose text `matches`. */
+async function pickFrom(select, matches) {
+	const option = (await openSelect(select)).find((candidate) => matches(optionText(candidate)))
 	option.click()
 	await flushPromises()
+}
+
+/** Chooses an option of a banner dropdown, by the option's text. */
+async function choose(label, text) {
+	await pickFrom(dropdownBox(label), (candidate) => candidate.startsWith(`${text} (`))
+}
+
+/** Chooses the option of the dropdown `label` that reads `text`, ignoring the kind some options add after it. */
+async function chooseOption(label, text, within = wrapper) {
+	await pickFrom(selectNamed(label, within), (option) => option === text || option.startsWith(`${text} `))
+}
+
+/** The dropdown a person finds by its label above it, or by the name a screen reader gives it, in the wrapper or within `within`. */
+function selectNamed(label, within = wrapper) {
+	return within.findAll('.v-select').find((select) => {
+		const input = select.find('input')
+		const labelled = within.findAll('label').find((candidate) => candidate.attributes('for') === input.attributes('id'))
+		return input.attributes('aria-label') === label || labelled?.text() === label
+	})
+}
+
+/** What a dropdown shows as chosen: its selected text, trimmed. */
+function chosenIn(select) {
+	return select.find('.vs__selected').text()
 }
 
 /** What the person sees: the search field and each dropdown that shows a choice, as «label: choice». */
@@ -1083,6 +1140,15 @@ function view() {
 }
 
 const NOTHING_CHOSEN = { query: '', chosen: [] }
+
+/** The app mounted over a server that stores `stored` (its state keys) in place of the fixtures' values. */
+function mountStoring(stored) {
+	const kept = { ...STATE }
+	Object.assign(STATE, stored)
+	wrapper.unmount()
+	wrapper = mount(App)
+	Object.assign(STATE, kept)
+}
 
 /** The page the focus-reload loads: the app root mounted again. */
 async function remount() {
@@ -1330,7 +1396,7 @@ describe('the filter banner (#196)', () => {
 
 	it('lists by the chosen dropdowns, says so in words and clears them', async () => {
 		expect(summary()).toBe('2 medicamentos')
-		expect(dropdown('Embarazo').props('options').map((option) => option.label)).toEqual([
+		expect(await optionsOf(dropdownBox('Embarazo'))).toEqual([
 			'X · Contraindicado (0)',
 			'D · Riesgo demostrado (0)',
 			'C · Riesgo no descartado (1)',
@@ -1358,7 +1424,7 @@ describe('the filter banner (#196)', () => {
 		wrapper = mount(App)
 		STATE.medications = [A, B]
 
-		expect(dropdown('Lactancia').props('options').map((option) => option.label))
+		expect(await optionsOf(dropdownBox('Lactancia')))
 			.toEqual(['Evitar (0)', 'Precaución (1)', 'Compatible (0)', 'Sin dato (1)'])
 		await choose('Lactancia', 'Precaución')
 		expect(rowNames()).toEqual(['Amoxicilina'])
@@ -1383,7 +1449,7 @@ describe('the filter banner (#196)', () => {
 		window.sessionStorage.setItem(KEPT, JSON.stringify({ ...DEFAULTS, programa: 'Salud mental' }))
 		wrapper = mount(App)
 
-		expect(dropdown('Programa').props('modelValue').label).toBe('Salud mental (0)')
+		expect(chosenIn(dropdownBox('Programa'))).toBe('Salud mental (0)')
 	})
 
 	it('says a chosen Categoría that left its vocabulary, and clears it', async () => {
@@ -1426,7 +1492,7 @@ describe('the filter banner (#196)', () => {
 		window.innerWidth = 400
 		wrapper = mount(App, { attachTo: document.body })
 		window.innerWidth = width
-		const shown = () => dropdown('Categoría').isVisible()
+		const shown = () => dropdownBox('Categoría').isVisible()
 
 		expect(shown()).toBe(false)
 		await click('Filtros')
@@ -1450,11 +1516,6 @@ const TAKEN_REFUSAL = refusal(TAKEN)
 /** The left menu's «Configuración» entries open either vocabulary. */
 async function openVocabulary(entry) {
 	await menu(entry)
-}
-
-/** The page remounts on every open (v-if), so it is looked up fresh. */
-function vocabularyPage() {
-	return wrapper.findComponent(VocabularyPage)
 }
 
 async function closeVocabulary() {
@@ -1542,49 +1603,63 @@ describe('App vocabulary writes (#41)', () => {
 	})
 })
 
+/** The key a person presses in the open vocabulary's add field. */
+async function pressEnterToAdd(label) {
+	await field(label).trigger('keyup', { key: 'Enter' })
+}
+
+const vocabularyAgregar = () => findButton(wrapper, 'Agregar').element
+
 describe('App vocabulary writes: one at a time (#71)', () => {
 	it('a second write while one is pending never leaves, and the one that flew lands', async () => {
 		const request = await heldWrite(CATEGORIES_BUTTON)
 
-		vocabularyPage().vm.$emit('create', 'Antibióticos')
-		vocabularyPage().vm.$emit('remove', 'otros')
-		await flushPromises()
+		await pressEnterToAdd('Nueva categoría')
 
-		// One write at a time: the second create and the removal never left.
+		// One write at a time: the second create never left, and the page stands down.
 		expect(axios.post).toHaveBeenCalledTimes(1)
-		expect(axios.delete).not.toHaveBeenCalled()
-		expect(vocabularyPage().props('busy')).toBe(true)
+		expect(vocabularyAgregar().disabled).toBe(true)
 
 		await request.resolve(CATEGORIES_AFTER)
 
 		// The write that flew is the one that lands, and the hold is gone.
-		expect(wrapper.vm.categories).toEqual(CATEGORIES_AFTER)
-		expect(vocabularyPage().props('busy')).toBe(false)
+		expect(vocabularyRows()).toEqual(['Otros', 'Antibióticos'])
+		await type({ 'Nueva categoría': 'Vitaminas' })
+		expect(vocabularyAgregar().disabled).toBe(false)
+
+		// A removal asked for before a write flies waits for it: its confirm button is held too.
+		await wrapper.find('[aria-label="Quitar «Antibióticos»"]').trigger('click')
+		const confirm = () => wrapper.find('.vocabulary-page__confirm + button')
+		const next = hold('post')
+		await click('Agregar')
+		expect(confirm().element.disabled).toBe(true)
+		await confirm().trigger('click')
+		expect(axios.delete).not.toHaveBeenCalled()
+		await next.resolve(CATEGORIES_AFTER)
 
 		const removal = hold('delete')
-		vocabularyPage().vm.$emit('remove', 'otros')
+		await confirm().trigger('click')
 
-		expect(axios.delete).toHaveBeenCalledWith('/apps/farmacia/categories/otros')
-		await removal.resolve([])
+		expect(axios.delete).toHaveBeenCalledWith('/apps/farmacia/categories/antibioticos')
+		await removal.resolve(STATE.categories)
 
-		expect(wrapper.vm.categories).toEqual([])
-		expect(vocabularyPage().props('entries')).toEqual([])
+		expect(vocabularyRows()).toEqual(['Otros'])
 	})
 
 	it('a refusal releases the hold: the sentence shows and the next write is sent', async () => {
 		const refused = await heldWrite(CATEGORIES_BUTTON)
 		await refused.reject(TAKEN_REFUSAL)
 
-		expect(vocabularyPage().props('error')).toBe(TAKEN)
-		expect(vocabularyPage().props('busy')).toBe(false)
+		expect(vocabularyError()).toBe(TAKEN)
+		expect(vocabularyAgregar().disabled).toBe(false)
 
 		const next = hold('post')
-		vocabularyPage().vm.$emit('create', 'Antibióticos')
+		await click('Agregar')
 
 		expect(axios.post).toHaveBeenCalledTimes(2)
 		await next.resolve(CATEGORIES_AFTER)
 
-		expect(wrapper.vm.categories).toEqual(CATEGORIES_AFTER)
+		expect(vocabularyRows()).toEqual(['Otros', 'Antibióticos'])
 	})
 })
 
@@ -1596,7 +1671,7 @@ describe('App vocabulary writes: a late answer after leaving the page (#87)', ()
 
 		await request.reject(TAKEN_REFUSAL)
 
-		expect(vocabularyPage().props('error')).toBe('')
+		expect(vocabularyError()).toBeNull()
 		expect(document.body.textContent).not.toContain(TAKEN)
 		expect(console.error).toHaveBeenCalledWith('farmacia: could not write the vocabulary (422)', expect.anything())
 	})
@@ -1608,9 +1683,8 @@ describe('App vocabulary writes: a late answer after leaving the page (#87)', ()
 
 		await request.resolve(CATEGORIES_AFTER)
 
-		expect(wrapper.vm.categories).toEqual(CATEGORIES_AFTER)
-		expect(vocabularyPage().props('entries')).toEqual(CATEGORIES_AFTER)
-		expect(wrapper.vm.abastece).toEqual(STATE.abastece)
+		expect(vocabularyRows()).toEqual(['Otros', 'Antibióticos'])
+		expect(await vocabularies()).toEqual({ [CATEGORIES_BUTTON]: ['Otros', 'Antibióticos'], [ABASTECE_BUTTON]: ['CESFAM'] })
 	})
 })
 
@@ -1637,7 +1711,9 @@ describe('the focus-reload waits for a write still in flight after leaving the p
 
 		await request.resolve(CATEGORIES_AFTER)
 
-		expect(wrapper.vm.categories).toEqual(CATEGORIES_AFTER)
+		await openVocabulary(CATEGORIES_BUTTON)
+		expect(vocabularyRows()).toEqual(['Otros', 'Antibióticos'])
+		await closeVocabulary()
 
 		// Nothing is in flight any more: the next return reloads, the
 		// focus-reload's own doctrine (#42).
@@ -1684,7 +1760,9 @@ describe('the focus-reload waits for a write still in flight after leaving the p
 
 		await word.resolve(CATEGORIES_AFTER)
 
-		expect(wrapper.vm.categories).toEqual(CATEGORIES_AFTER)
+		await openVocabulary(CATEGORIES_BUTTON)
+		expect(vocabularyRows()).toEqual(['Otros', 'Antibióticos'])
+		await closeVocabulary()
 
 		returnToWindow()
 		expect(reload).toHaveBeenCalledTimes(1)
@@ -1993,10 +2071,7 @@ async function edit(producto) {
 /** A new form with its category chosen, the one field a test cannot type. */
 async function addMedication() {
 	await click('Agregar medicamento')
-	const category = wrapper.findAllComponents(NcSelect)
-		.find((select) => select.props('inputLabel') === 'Categoría terapéutica (obligatoria)')
-	category.vm.$emit('update:modelValue', STATE.categories[0])
-	await nextTick()
+	await chooseOption('Categoría terapéutica (obligatoria)', STATE.categories[0].label)
 }
 
 /** Both presses of Retirar on Amoxicilina, answered. */
@@ -2056,10 +2131,9 @@ describe('the panel opens to read, and one form serves adding and editing (#197)
 
 	it('offers the breastfeeding levels in order and sends the chosen one with its note (#210)', async () => {
 		await edit('Losartán')
-		const levels = dropdown('Lactancia', wrapper.find('.app-sidebar'))
-		expect(levels.props('options').map((option) => option.name)).toEqual(['Evitar', 'Precaución', 'Compatible'])
+		expect(await optionsOf(selectNamed('Lactancia', wrapper.find('.app-sidebar')))).toEqual(['Evitar', 'Precaución', 'Compatible'])
 
-		levels.vm.$emit('update:modelValue', levels.props('options')[1])
+		await chooseOption('Lactancia', 'Precaución', wrapper.find('.app-sidebar'))
 		await type({ 'Nota de lactancia': 'Aviso ficticio' })
 		await submit()
 
@@ -2342,14 +2416,14 @@ describe('the left menu is the editors\' workplace (#198)', () => {
 		expect(sidebarName()).toBe('Editar Amoxi')
 		await click('Descartar cambios')
 		expect(sidebarName()).toBeNull()
-		expect(wrapper.findComponent(VocabularyPage).exists()).toBe(entry === 'Categorías')
+		expect(wrapper.find('.vocabulary-page').exists()).toBe(entry === 'Categorías')
 	})
 
 	it('goes back to the list for «Agregar medicamento»', async () => {
 		await menu('Categorías')
 		await click('Agregar medicamento')
 
-		expect(wrapper.findComponent(VocabularyPage).exists()).toBe(false)
+		expect(wrapper.find('.vocabulary-page').exists()).toBe(false)
 		expect(sidebarName()).toBe('Agregar medicamento')
 	})
 
@@ -2431,22 +2505,18 @@ describe('the Trazadores page keeps the list the pharmacy follows (#201)', () =>
 	})
 
 	const listed = () => wrapper.findAll('.trazadores-page__name').map((name) => name.text())
-	const selector = () => wrapper.findAllComponents(NcSelect)
-		.find((select) => select.props('inputLabel') === 'Medicamento para agregar como trazador')
-	const options = () => selector().props('options')
+	const selector = () => selectNamed('Medicamento para agregar como trazador')
+	const options = () => optionsOf(selector())
 	const counter = () => wrapper.findAll('.app-navigation-entry-wrapper')
 		.find((entry) => entry.find('a').text() === 'Trazadores').find('.app-navigation-entry__counter-wrapper').text()
-	const filterOption = () => dropdown('Seguimiento').props('options').find((option) => option.id === 'trazador').label
+	const filterOption = async () => (await optionsOf(dropdownBox('Seguimiento'))).find((option) => option.startsWith('Trazadores'))
 
-	async function pick(name) {
-		selector().vm.$emit('update:modelValue', options().find((option) => option.label.startsWith(name)))
-		await nextTick()
-	}
+	const pick = (name) => pickFrom(selector(), (option) => option.startsWith(name))
 
 	it('adds one to the list, the filter\'s count and the ficha, sending only the mark', async () => {
 		await menu('Trazadores')
 		expect(listed()).toEqual(['Losartán'])
-		expect(options().map((option) => option.label)).toEqual(['Amoxicilina · F-001 · Cápsula'])
+		expect(await options()).toEqual(['Amoxicilina · F-001 · Cápsula'])
 		expect(findButton(wrapper, 'Agregar').element.disabled).toBe(true)
 
 		await pick('Amoxicilina')
@@ -2457,12 +2527,12 @@ describe('the Trazadores page keeps the list the pharmacy follows (#201)', () =>
 
 		expect(axios.put.mock.calls).toEqual([['/apps/farmacia/medications/1', { trazador: true }]])
 		expect(listed()).toEqual(['Amoxicilina', 'Losartán'])
-		expect(options()).toEqual([])
-		expect(selector().props('modelValue')).toBeNull()
+		expect(await options()).toEqual([])
+		expect(selector().find('.vs__selected').exists()).toBe(false)
 		expect(counter()).toBe('2')
 
 		await menu('Medicamentos')
-		expect(filterOption()).toBe('Trazadores (2)')
+		expect(await filterOption()).toBe('Trazadores (2)')
 		await select('Amoxicilina')
 		expect(ficha().text()).toMatch(/Trazador\s*Sí/)
 	})
@@ -2479,7 +2549,7 @@ describe('the Trazadores page keeps the list the pharmacy follows (#201)', () =>
 		expect(counter()).toBe('0')
 
 		await menu('Medicamentos')
-		expect(filterOption()).toBe('Trazadores (0)')
+		expect(await filterOption()).toBe('Trazadores (0)')
 		await select('Losartán')
 		expect(ficha().text()).not.toContain('Trazador')
 	})
@@ -2493,7 +2563,7 @@ describe('the Trazadores page keeps the list the pharmacy follows (#201)', () =>
 
 		expect(wrapper.find('.trazadores-page .notecard--error').text()).toBe(SENTENCE)
 		expect(listed()).toEqual(['Losartán'])
-		expect(selector().props('modelValue').label).toBe('Amoxicilina · F-001 · Cápsula')
+		expect(chosenIn(selector())).toBe('Amoxicilina · F-001 · Cápsula')
 
 		await menu('Medicamentos')
 		await menu('Trazadores')
@@ -2546,7 +2616,7 @@ describe('every concentración carries its unit (#202)', () => {
 		STATE.medications = medications
 	})
 
-	const unitSelect = () => dropdown('Unidad')
+	const unitSelect = () => selectNamed('Unidad')
 
 	/** Types in «Unidad» as a person does, with its list open. */
 	async function search(text) {
@@ -2577,9 +2647,9 @@ describe('every concentración carries its unit (#202)', () => {
 	it('offers the units, the ones only the records use last, each with its kind', async () => {
 		await edit('Losartán 100 (falta la unidad)')
 
-		const options = unitSelect().props('options')
-		expect(options[0]).toBe('mg')
-		expect(options.at(-1)).toBe('mg/parche')
+		const options = await optionsOf(unitSelect())
+		expect(options[0]).toMatch(/^mg /)
+		expect(options.at(-1)).toMatch(/^mg\/parche /)
 		await search('mm')
 		expect([...document.querySelectorAll('[role="option"]')].map((option) => option.textContent.replace(/\s+/g, ' ').trim()))
 			.toContain('mmol Actividad')
@@ -2628,8 +2698,19 @@ describe('every concentración carries its unit (#202)', () => {
 
 /** Picks a unit in a unit selector, the form's «Unidad» by default; null clears it. */
 async function chooseUnit(unit, label = 'Unidad') {
-	dropdown(label).vm.$emit('update:modelValue', unit)
-	await nextTick()
+	const units = selectNamed(label)
+	if (unit === null) {
+		await units.find('.vs__clear').trigger('click')
+		return
+	}
+	// A unit the list does not offer is typed, and Enter takes it as the select's own tag.
+	if (!(await optionsOf(units)).some((option) => option.startsWith(`${unit} `))) {
+		await units.find('input').setValue(unit)
+		await units.find('input').trigger('keydown', { key: 'Enter', keyCode: 13 })
+		await flushPromises()
+		return
+	}
+	await chooseOption(label, unit)
 }
 
 describe('«Falta la unidad» lists what to complete (#204)', () => {
@@ -2652,13 +2733,7 @@ describe('«Falta la unidad» lists what to complete (#204)', () => {
 	const listed = () => wrapper.findAll('.unidad-page__name').map((name) => name.text())
 	const entry = () => wrapper.findAll('.app-navigation li').map((li) => li.text().replace(/\s+/g, ' '))
 		.find((text) => text.startsWith('Falta la unidad'))
-	const rowUnit = (name) => wrapper.findAllComponents(NcSelect)
-		.find((select) => select.props('ariaLabelCombobox') === `Unidad de ${name}`)
-
-	async function assign(name, unit) {
-		rowUnit(name).vm.$emit('update:modelValue', unit)
-		await nextTick()
-	}
+	const assign = (name, unit) => chooseUnit(unit, `Unidad de ${name}`)
 
 	async function tick(name) {
 		await wrapper.findAll('.unidad-page__row').find((row) => row.text().includes(name)).find('input[type="checkbox"]').setValue(true)
@@ -2870,6 +2945,12 @@ describe('the form warns when the same Medicamento already exists (#206)', () =>
 describe('App Niveles de lactancia (#212)', () => {
 	const LEVELS_BUTTON = 'Niveles de lactancia'
 	const AFTER = [{ id: 9, name: 'Nivel ficticio', colour: 'grey' }, ...STATE.breastfeedingLevels]
+	// A removal's answer no longer holds the removed level, so its row leaves the page.
+	const AFTER_REMOVAL = AFTER.filter((level) => level.name !== 'Precaución')
+	const RENAMED = 'Nivel ficticio'
+	const rowControl = (name) => wrapper.find(`.vocabulary-page [aria-label="${name}"]`)
+	const press = (name) => rowControl(name).trigger('click')
+	const confirmRemoval = (name) => press(`Quitar «${name}»`).then(() => wrapper.find('.vocabulary-page__confirm + button').trigger('click'))
 
 	it('the menu opens the levels in order, counting the Medicamentos of each', async () => {
 		const { medications } = STATE
@@ -2879,39 +2960,49 @@ describe('App Niveles de lactancia (#212)', () => {
 		STATE.medications = medications
 		await openVocabulary(LEVELS_BUTTON)
 
-		expect(vocabularyPage().props('entries').map((e) => e.label)).toEqual(['Evitar', 'Precaución', 'Compatible'])
-		expect(vocabularyPage().props('uses')).toEqual({ 1: 1 })
-		expect(vocabularyPage().text()).toContain('El embarazo usa las categorías FDA (A, B, C, D y X). Esa clasificación es fija.')
+		expect(vocabularyRows()).toEqual(['Evitar', 'Precaución', 'Compatible'])
+		expect(wrapper.findAll('.vocabulary-page__uses').map((uses) => uses.text())).toEqual(['0 medicamentos', '1 medicamento', '0 medicamentos'])
+		expect(wrapper.find('.vocabulary-page').text()).toContain('El embarazo usa las categorías FDA (A, B, C, D y X). Esa clasificación es fija.')
 	})
 
 	it.each([
-		['create', 'post', 'Nivel ficticio', ['/apps/farmacia/levels', { label: 'Nivel ficticio' }]],
-		['update', 'put', { slug: 1, label: 'Nivel ficticio' }, ['/apps/farmacia/levels/1', { label: 'Nivel ficticio' }]],
-		['update', 'put', { slug: 1, colour: 'red' }, ['/apps/farmacia/levels/1', { colour: 'red' }]],
-		['update', 'put', { slug: 1, move: -1 }, ['/apps/farmacia/levels/1', { move: -1 }]],
-		['remove', 'delete', 1, ['/apps/farmacia/levels/1']],
-	])('«%s» sends its write and the answer becomes the levels the list and the form read', async (event, verb, payload, sent) => {
+		['create', 'post', async () => {
+			await type({ 'Nuevo nivel': RENAMED })
+			await click('Agregar')
+		}, ['/apps/farmacia/levels', { label: RENAMED }]],
+		['rename', 'put', async () => {
+			await press('Renombrar «Precaución»')
+			await type({ 'Nuevo nombre del nivel': RENAMED })
+			await click('Guardar')
+		}, ['/apps/farmacia/levels/1', { label: RENAMED }]],
+		['recolour', 'put', () => pickFrom(selectNamed('Color de «Precaución»'), (option) => option === 'Rojo'), ['/apps/farmacia/levels/1', { colour: 'red' }]],
+		['move up', 'put', () => press('Subir «Precaución»'), ['/apps/farmacia/levels/1', { move: -1 }]],
+		['remove', 'delete', () => confirmRemoval('Precaución'), ['/apps/farmacia/levels/1']],
+	])('«%s» sends its write and the answer becomes the levels the list and the form read', async (_, verb, act, sent) => {
 		await openVocabulary(LEVELS_BUTTON)
 		const request = hold(verb)
-		vocabularyPage().vm.$emit(event, payload)
-		await request.resolve(AFTER)
+		await act()
+		const answer = verb === 'delete' ? AFTER_REMOVAL : AFTER
+		await request.resolve(answer)
 
 		expect(axios[verb]).toHaveBeenCalledWith(...sent)
-		expect(wrapper.vm.breastfeedingLevels).toEqual(AFTER)
-		expect(vocabularyPage().props('entries').map((e) => e.label)[0]).toBe('Nivel ficticio')
-		expect(wrapper.vm.categories).toEqual(STATE.categories)
-		expect(wrapper.vm.abastece).toEqual(STATE.abastece)
+		expect(vocabularyRows()).toEqual(answer.map((level) => level.name))
+		await closeVocabulary()
+		expect(await optionsOf(dropdownBox('Lactancia'))).toEqual([...answer.map((level) => `${level.name} (0)`), 'Sin dato (2)'])
+		expect(await vocabularies()).toMatchObject({ [CATEGORIES_BUTTON]: ['Otros'], [ABASTECE_BUTTON]: ['CESFAM'] })
 	})
 
 	it('a refused removal shows its sentence on the page and keeps the levels', async () => {
 		const sentence = 'No se puede quitar «Evitar»: hay 1 medicamento con este nivel.'
 		await openVocabulary(LEVELS_BUTTON)
 		const request = hold('delete')
-		vocabularyPage().vm.$emit('remove', 3)
+		await confirmRemoval('Evitar')
 		await request.reject(refusal(sentence))
 
-		expect(vocabularyPage().text()).toContain(sentence)
-		expect(wrapper.vm.breastfeedingLevels).toEqual(STATE.breastfeedingLevels)
+		expect(wrapper.find('.vocabulary-page').text()).toContain(sentence)
+		// The row stays on its question, where the sentence was read.
+		expect(wrapper.find('.vocabulary-page__confirm').text()).toBe('¿Quitar «Evitar»?')
+		expect(vocabularyRows()).toEqual(['Precaución', 'Compatible'])
 	})
 })
 
@@ -2968,7 +3059,7 @@ describe('a row of the review is corrected with the same form (#214)', () => {
 		expect(findButton(wrapper, 'Crear la categoría «Categoría ficticia»')).toBeUndefined()
 
 		await type({ 'Números GES, separados por coma': '7' })
-		dropdown('Unidad', wrapper.find('.app-sidebar')).vm.$emit('update:modelValue', 'mg')
+		await chooseUnit('mg')
 		const saved = hold('put')
 		await submit()
 		await saved.resolve(staged([moved(NEW)]))
@@ -2991,8 +3082,8 @@ describe('a row of the review is corrected with the same form (#214)', () => {
 		await openReview([NEW])
 		await click('Corregir')
 		await type({ 'Números GES, separados por coma': '7' })
-		dropdown('Unidad', wrapper.find('.app-sidebar')).vm.$emit('update:modelValue', 'mg')
-		dropdown('Categoría terapéutica (obligatoria)').vm.$emit('update:modelValue', STATE.categories[0])
+		await chooseUnit('mg')
+		await chooseOption('Categoría terapéutica (obligatoria)', STATE.categories[0].label)
 		const sentence = 'el código «F-009» ya apareció en la línea 1'
 		axios.put.mockResolvedValueOnce({ data: staged([stagedRow(1, { ...NEW.payload, problems: { codigo: sentence } }, { disposition: 'duplicate', status: 'staged' })]) })
 		await submit()
@@ -3005,8 +3096,8 @@ describe('a row of the review is corrected with the same form (#214)', () => {
 
 	it('fills a row of a narrow Planilla from the stored Medicamento and sends its columns only', async () => {
 		const row = stagedRow(1, { codigo: 'F-001', producto: 'Amoxicilina nueva' }, { disposition: 'update', status: 'staged', changes: [] })
+		mountStoring({ medications: [{ ...A, farmaco: 'Amoxicilina' }, B] })
 		await openReview([row])
-		wrapper.vm.medications[0].farmaco = 'Amoxicilina'
 		await click('Cambian (1)')
 		await click('Editar')
 
@@ -3033,9 +3124,9 @@ describe('a row of the review is corrected with the same form (#214)', () => {
 			{ codigo: 'F-012', producto: 'Aerocámara' },
 		].map((cells, i) => stagedRow(i + 1, cells, { disposition: 'create', status: 'staged' }))
 		rows.push(stagedRow(6, { ...same, codigo: 'F-002' }, { disposition: 'update', status: 'staged', changes: [] }))
+		const stored = { ...A, farmaco: 'Amoxicilina', mg: '500', unit: 'mg', presentacion: 'Comprimido' }
+		mountStoring({ medications: [stored, B], retired: [{ ...stored, id: 9, codigo: 'F-009', farmaco: 'Losartán' }] })
 		await openReview(rows)
-		Object.assign(wrapper.vm.medications[0], { farmaco: 'Amoxicilina', mg: '500', unit: 'mg', presentacion: 'Comprimido' })
-		wrapper.vm.retired = [{ ...wrapper.vm.medications[0], id: 9, codigo: 'F-009', farmaco: 'Losartán' }]
 		await click('Nuevos (5)')
 
 		const warnings = () => wrapper.findAll('.import-page__row').map((row) => row.find('.notecard--warning').exists() ? row.find('.notecard--warning').text() : null)
@@ -3056,12 +3147,10 @@ describe('a row of the review is corrected with the same form (#214)', () => {
 	})
 
 	/** Opens the form of one row of a Planilla, the stored Medicamentos filled in first. */
-	async function correct(payload, stored = {}, fields = { disposition: 'update', status: 'staged', changes: [] }) {
+	async function correct(payload, stored = {}, fields = { disposition: 'update', status: 'staged', changes: [] }, categories = STATE.categories) {
 		const row = stagedRow(1, payload, fields)
+		mountStoring({ medications: STATE.medications.map((medication, index) => ({ ...medication, ...stored[index] })), categories })
 		await openReview([row])
-		for (const [id, values] of Object.entries(stored)) {
-			Object.assign(wrapper.vm.medications[id], values)
-		}
 		if (fields.status === 'staged') {
 			await click('Cambian (1)')
 			await click('Editar')
@@ -3075,7 +3164,7 @@ describe('a row of the review is corrected with the same form (#214)', () => {
 		await submit()
 		await flushPromises()
 	}
-	const pick = (label, value) => dropdown(label, wrapper.find('.app-sidebar')).vm.$emit('update:modelValue', value)
+	const pick = (label, text) => chooseOption(label, text)
 	const HELD = { 0: { mg: '500', unit: 'mg' } }
 
 	it('opens the unit blank for a concentración of the Planilla that differs from the stored one', async () => {
@@ -3085,7 +3174,7 @@ describe('a row of the review is corrected with the same form (#214)', () => {
 		expect(axios.put).not.toHaveBeenCalled()
 		expect(problems()).toContain('Elige la unidad.')
 
-		pick('Unidad', 'mg')
+		await pick('Unidad', 'mg')
 		await save()
 
 		expect(cellsSent()).toMatchObject({ mg: '250', unit: 'mg' })
@@ -3151,8 +3240,7 @@ describe('a row of the review is corrected with the same form (#214)', () => {
 	const TWO = { 0: { farmaco: 'Fármaco A', mg: '500', unit: 'mg' }, 1: { farmaco: 'Fármaco B', mg: '20', unit: 'mg', categoryId: 2 } }
 	const SECOND = { id: 2, slug: 'dos', label: 'Dos' }
 	const changeCode = async () => {
-		await correct({ codigo: 'F-001', producto: 'PB' }, TWO)
-		wrapper.vm.categories = [...STATE.categories, SECOND]
+		await correct({ codigo: 'F-001', producto: 'PB' }, TWO, undefined, [...STATE.categories, SECOND])
 		await type({ 'Código (obligatorio)': 'F-002' })
 	}
 
@@ -3167,9 +3255,8 @@ describe('a row of the review is corrected with the same form (#214)', () => {
 	})
 
 	it('keeps the category the person chose across a changed código', async () => {
-		await correct({ codigo: 'F-001', producto: 'PB' }, TWO)
-		wrapper.vm.categories = [...STATE.categories, SECOND]
-		pick('Categoría terapéutica (obligatoria)', SECOND)
+		await correct({ codigo: 'F-001', producto: 'PB' }, TWO, undefined, [...STATE.categories, SECOND])
+		await pick('Categoría terapéutica (obligatoria)', SECOND.label)
 		await type({ 'Código (obligatorio)': 'F-009' })
 		await save()
 
@@ -3367,9 +3454,9 @@ describe('a row of the review is corrected with the same form (#214)', () => {
 		await openReview([NEW])
 		await click('Corregir')
 		await type({ 'Números GES, separados por coma': '7' })
-		dropdown('Unidad', wrapper.find('.app-sidebar')).vm.$emit('update:modelValue', 'mg')
+		await chooseUnit('mg')
 		if (verb === 'put') {
-			dropdown('Categoría terapéutica (obligatoria)').vm.$emit('update:modelValue', STATE.categories[0])
+			await chooseOption('Categoría terapéutica (obligatoria)', STATE.categories[0].label)
 		}
 		axios[verb].mockRejectedValueOnce(REFUSED)
 		if (verb === 'put') {
