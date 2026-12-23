@@ -24,6 +24,9 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
 - «Importar planilla» opens a page instead of a pop-up. The review groups the rows, each group with its count, and a
   row that changes shows every field, before → after. A Lote under review keeps the group on screen (#213).
+- A row of a Lote under review is corrected with the form that adds and edits a Medicamento, each problem beside its
+  field, and its missing category can be created there. The row is judged again as an upload judges it and moves to
+  its group. This replaces the vocabulary decision and its route, `POST /import/rows/{id}/decision` (#214).
 
 ### Fixed
 

@@ -6,8 +6,6 @@ declare(strict_types=1);
 
 namespace OCA\Farmacia\Tests\Integration;
 
-use OCA\Farmacia\Db\Channel;
-use OCA\Farmacia\Db\ChannelMapper;
 use OCA\Farmacia\Db\ImportBatch;
 use OCA\Farmacia\Db\ImportBatchMapper;
 use OCA\Farmacia\Db\Medication;
@@ -42,17 +40,6 @@ final class ApplyRevertTest extends IntegrationTestCase {
 		$this->medications = Server::get(MedicationService::class);
 	}
 
-	/** A channel to decide the fixture's owed rows with, registered for cleanup. */
-	private function aChannel(): int {
-		$channel = new Channel();
-		$channel->setSlug('urgencias-' . count($this->createdChannels));
-		$channel->setLabel('URGENCIAS (prueba)');
-		$channel = Server::get(ChannelMapper::class)->insert($channel);
-		$this->createdChannels[] = (int)$channel->getId();
-
-		return (int)$channel->getId();
-	}
-
 	/** @return array{?int, ?string} the level and the note */
 	private function lactation(Medication $medication): array {
 		return [$medication->getBreastfeedingLevelId(), $medication->getBreastfeedingNote()];
@@ -61,11 +48,11 @@ final class ApplyRevertTest extends IntegrationTestCase {
 	/** The fixture staged with every owed decision resolved. */
 	private function stagedFixture(): array {
 		$doc = $this->stage((string)file_get_contents(self::FIXTURE), 'planilla.csv');
-		$channel = $this->aChannel();
+		$this->addChannelTracked('Canal de revisión');
 
 		foreach ($doc['rows'] as $row) {
 			if ($row['status'] === 'unresolved-vocabulary') {
-				$this->import->decide((int)$row['id'], ['abastece' => [$channel]]);
+				$this->correct($row, ['abastece' => ['Canal de revisión']]);
 			}
 		}
 
@@ -121,7 +108,7 @@ final class ApplyRevertTest extends IntegrationTestCase {
 		}
 	}
 
-	public function testApplyRefusesARowWhoseStoredCodigoChangedBeforeTheDecision(): void {
+	public function testApplyRefusesARowWhoseStoredCodigoChangedBeforeItsCorrection(): void {
 		$id = $this->medication('AR-RENAME');
 		$doc = $this->stage("Código;Producto;Categoría\nAR-RENAME;Producto de prueba;Categoría inexistente\n", 'renombrado.csv');
 		$batchId = (int)$doc['batch']['id'];
@@ -132,8 +119,8 @@ final class ApplyRevertTest extends IntegrationTestCase {
 		// A colleague corrects the código in the sidebar while the lote waits for its review.
 		$this->medications->update($id, ['codigo' => 'AR-RENAMED']);
 
-		$decided = $this->import->decide((int)$row['id'], ['categoryId' => $this->categoryIdBySlug('otros')]);
-		self::assertSame('update', $decided['disposition'], 'a create would land a second medication under the old código');
+		$corrected = $this->correct($row, ['categoria' => 'Otros']);
+		self::assertSame('update', $corrected['disposition'], 'a create would land a second medication under the old código');
 
 		try {
 			$this->apply->apply($batchId);
@@ -265,8 +252,8 @@ final class ApplyRevertTest extends IntegrationTestCase {
 
 		$row = $discarded['rows'][0];
 		try {
-			$this->import->decide((int)$row['id'], ['categoryId' => $this->categoryIdBySlug('otros')]);
-			self::fail('a discarded batch no longer takes decisions');
+			$this->correct($row);
+			self::fail('a discarded batch no longer takes corrections');
 		} catch (InvalidImportException $e) {
 			self::assertSame('El lote ya no está en revisión.', $e->getMessage());
 		}

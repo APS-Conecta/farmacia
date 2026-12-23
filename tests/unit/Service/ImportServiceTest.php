@@ -23,12 +23,13 @@ use OCA\Farmacia\Service\CsvReader;
 use OCA\Farmacia\Service\ImportService;
 use OCA\Farmacia\Service\MedicationChildren;
 use OCA\Farmacia\Service\MedicationService;
+use OCP\AppFramework\Db\DoesNotExistException;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 
 /**
  * The staging's judgement: the disposition each planilla row earns, the
- * status the review triages it by, and the decisions that move a row
+ * status the review triages it by, and the corrections that move a row
  * between them. The mappers are mocked because what has to be OBSERVED
  * here is the judgement itself — which rows land as what, and which
  * refusals fire before anything is written (the VocabularyServiceTest
@@ -171,6 +172,72 @@ final class ImportServiceTest extends TestCase {
 			'abastece' => ['URGENCIAS', 'CECOSF'],
 			'fdaEmbarazo' => 'B',
 		];
+	}
+
+	/** One staged row, as the Lote holds it. */
+	private static function heldRow(int $id, array $cells, string $disposition): ImportRow {
+		$row = new ImportRow();
+		$row->setId($id);
+		$row->setBatchId(11);
+		$row->setLineNumber($id + 1);
+		$row->setCodigo($cells['codigo']);
+		$row->setPayload((string)json_encode($cells));
+		$row->setDisposition($disposition);
+		$row->setStatus(ImportRow::STATUS_STAGED);
+		return $row;
+	}
+
+	/**
+	 * The Lote correct() reads, in the given state, with no stored Medicamento.
+	 *
+	 * @param list<ImportRow> $held
+	 */
+	private function wireLote(array $held, string $state = ImportBatch::STATE_STAGED): void {
+		$this->wire();
+		$this->medications->method('findAll')->willReturn([]);
+		$this->medications->method('findRetired')->willReturn([]);
+		$this->medications->method('findByCodigo')->willThrowException(new DoesNotExistException('none'));
+		$batch = new ImportBatch();
+		$batch->setId(11);
+		$batch->setState($state);
+		$this->batches->method('find')->willReturn($batch);
+		$this->rows->method('find')->willReturn($held[0]);
+		$this->rows->method('findAllForBatch')->willReturn($held);
+	}
+
+	private const CORRECTION = ['codigo' => 'F-009', 'producto' => 'Producto de prueba', 'categoria' => 'Otros'];
+
+	public function testCorrectRefusesALoteNoLongerInReview(): void {
+		$this->wireLote([self::heldRow(1, self::CORRECTION, ImportRow::DISPOSITION_CREATE)], ImportBatch::STATE_APPLIED);
+
+		$this->expectException(InvalidImportException::class);
+		$this->expectExceptionMessage('El lote ya no está en revisión.');
+
+		$this->service->correct(1, self::CORRECTION);
+	}
+
+	/** @dataProvider judgedAgainstARecord */
+	public function testCorrectKeepsARowAnUpdateWhenItsRecordChangedCodigo(string $before): void {
+		$this->wireLote([self::heldRow(1, self::CORRECTION, $before)]);
+
+		$doc = $this->service->correct(1, self::CORRECTION);
+
+		self::assertSame(['update', 'staged'], [$doc['rows'][0]['disposition'], $doc['rows'][0]['status']]);
+	}
+
+	public static function judgedAgainstARecord(): array {
+		return ['update' => [ImportRow::DISPOSITION_UPDATE], 'unchanged' => [ImportRow::DISPOSITION_UNCHANGED]];
+	}
+
+	public function testCorrectingTheFirstCodigoMakesItsDuplicateACreate(): void {
+		$this->wireLote([
+			self::heldRow(1, self::CORRECTION, ImportRow::DISPOSITION_CREATE),
+			self::heldRow(2, self::CORRECTION, ImportRow::DISPOSITION_DUPLICATE),
+		]);
+
+		$doc = $this->service->correct(1, ['codigo' => 'F-010'] + self::CORRECTION);
+
+		self::assertSame(['create', 'create'], array_column($doc['rows'], 'disposition'));
 	}
 
 	public function testANewCodigoStagesAsACreate(): void {
@@ -554,7 +621,7 @@ final class ImportServiceTest extends TestCase {
 		$this->medications->method('findRetired')->willReturn([]);
 		$cells = self::fullCells('F-009');
 		// The kept list is 100 matched ids plus 101 unknown labels: past the cap,
-		// so the row stages invalid instead of waiting on its decisions.
+		// so the row stages invalid instead of waiting on its channels.
 		$cells['abastece'] = array_merge(
 			['URGENCIAS', 'CECOSF'],
 			array_map(static fn (int $i): string => "Canal $i", range(1, 98)),
@@ -641,7 +708,7 @@ final class ImportServiceTest extends TestCase {
 		$doc = $this->service->stage('csv', 'planilla.csv', null);
 
 		self::assertSame('create', $doc['rows'][0]['disposition']);
-		self::assertSame('unresolved-vocabulary', $doc['rows'][0]['status'], 'at the cap the row still owes its decision');
+		self::assertSame('unresolved-vocabulary', $doc['rows'][0]['status'], 'at the cap the row still owes its channels');
 		self::assertStringNotContainsString('pasa de 200', (string)$doc['rows'][0]['notes']);
 	}
 
@@ -681,7 +748,7 @@ final class ImportServiceTest extends TestCase {
 		$doc = $this->service->stage('csv', 'planilla.csv', null);
 
 		$row = $doc['rows'][0];
-		self::assertSame('create', $row['disposition'], 'provisional: what the apply would do once the review decides');
+		self::assertSame('create', $row['disposition'], 'provisional: what the apply would do once the row is corrected');
 		self::assertSame('unresolved-vocabulary', $row['status']);
 		self::assertSame('Cardiovasculres', $row['payload']['pending']['categoria']);
 		self::assertSame(['SECO'], $row['payload']['pending']['abastece']);
@@ -739,7 +806,7 @@ final class ImportServiceTest extends TestCase {
 		$doc = $this->service->stage('csv', 'planilla.csv', null);
 
 		[$new, $stored, $blank] = $doc['rows'];
-		self::assertSame(['unsupported', 'invalid'], [$new['disposition'], $new['status']], 'no review decision can supply a producto');
+		self::assertSame(['unsupported', 'invalid'], [$new['disposition'], $new['status']], 'neither a category nor a channel supplies a producto');
 		self::assertStringContainsString('la fila no trae producto', (string)$new['notes']);
 		self::assertSame(['update', 'staged'], [$stored['disposition'], $stored['status']]);
 		self::assertSame('la fila no trae código', $blank['notes']);
@@ -809,139 +876,6 @@ final class ImportServiceTest extends TestCase {
 		self::assertSame('update', $doc['rows'][0]['disposition']);
 		self::assertSame('staged', $doc['rows'][0]['status']);
 		self::assertStringNotContainsString('«|»', (string)$doc['rows'][0]['notes']);
-	}
-
-	public function testDecideResolvesTheCategoryAndMovesTheRowToStaged(): void {
-		$this->wire();
-		// decide() reads ONE record now (L2-08): the código the row carries
-		// resolves or it does not — F-009 is unstored, so it does not.
-		$this->medications->method('findByCodigo')->willThrowException(new \OCP\AppFramework\Db\DoesNotExistException('no'));
-		$row = $this->undecidedRow(['categoria' => null]);
-		$this->rows->method('find')->willReturn($row);
-		$this->batches->method('find')->willReturn($this->stagedBatch());
-		$this->categories->method('find')->willReturn(self::category(2, 'salud_mental_incluye_tto_oh', 'Salud mental (incluye tto OH)'));
-
-		$updated = $this->service->decide((int)$row->getId(), ['categoryId' => 2]);
-
-		self::assertSame('staged', $updated['status']);
-		self::assertSame('create', $updated['disposition']);
-		self::assertSame(2, $updated['payload']['categoryId']);
-		self::assertSame([], $updated['payload']['pending']);
-		self::assertNull($updated['notes'], 'the decision settled the Categoría: the recomposed note mentions none');
-	}
-
-	/** @return array<string, array{string}> the dispositions a row judged against a stored record carries */
-	public static function judgedAgainstAStoredRecord(): array {
-		return ['update' => ['update'], 'unchanged' => ['unchanged']];
-	}
-
-	/** @dataProvider judgedAgainstAStoredRecord */
-	public function testDecideKeepsARowJudgedAgainstAVanishedRecordAnUpdate(string $prior): void {
-		$this->wire();
-		// The stored código was edited after the upload: it no longer resolves.
-		$this->medications->method('findByCodigo')->willThrowException(new \OCP\AppFramework\Db\DoesNotExistException('no'));
-		$row = $this->undecidedRow(['categoria' => 'Cardiovasculres']);
-		$row->setDisposition($prior);
-		$this->rows->method('find')->willReturn($row);
-		$this->batches->method('find')->willReturn($this->stagedBatch());
-		$this->categories->method('find')->willReturn(self::category(2, 'salud_mental_incluye_tto_oh', 'Salud mental (incluye tto OH)'));
-
-		$updated = $this->service->decide((int)$row->getId(), ['categoryId' => 2]);
-
-		self::assertSame('update', $updated['disposition'], 'a create would land a second medication under the old código');
-	}
-
-	public function testDecideReDerivesACreateRowAgainstAHandMadeRecord(): void {
-		$this->wire();
-		// Someone created F-009 by hand after the upload: the row now meets it.
-		$stored = new Medication();
-		$stored->setCodigo('F-009');
-		$stored->setProducto('Otro nombre');
-		$stored->setRetired(false);
-		$this->medications->method('findByCodigo')->willReturn($stored);
-		$row = $this->undecidedRow(['categoria' => null]);
-		$this->rows->method('find')->willReturn($row);
-		$this->batches->method('find')->willReturn($this->stagedBatch());
-		$this->categories->method('find')->willReturn(self::category(2, 'salud_mental_incluye_tto_oh', 'Salud mental (incluye tto OH)'));
-
-		$updated = $this->service->decide((int)$row->getId(), ['categoryId' => 2]);
-
-		self::assertSame('update', $updated['disposition']);
-	}
-
-	public function testDecideCanLeaveAChannelUnassigned(): void {
-		$this->wire();
-		$this->medications->method('findByCodigo')->willThrowException(new \OCP\AppFramework\Db\DoesNotExistException('no'));
-		$row = $this->undecidedRow(['abastece' => ['SECO']]);
-		$this->rows->method('find')->willReturn($row);
-		$this->batches->method('find')->willReturn($this->stagedBatch());
-
-		$updated = $this->service->decide((int)$row->getId(), ['abastece' => []]);
-
-		self::assertSame('staged', $updated['status'], '«dejar sin canal» is an answer, not a pending');
-		self::assertSame([], $updated['payload']['abasteceIds']);
-		self::assertSame([], $updated['payload']['pending']);
-	}
-
-	public function testDecideOnAnAppliedBatchIsRefused(): void {
-		$this->wire();
-		$row = $this->undecidedRow(['categoria' => 'Cardiovasculres']);
-		$this->rows->method('find')->willReturn($row);
-		$batch = new ImportBatch();
-		$batch->setId(11);
-		$batch->setState(ImportBatch::STATE_APPLIED);
-		$this->batches->method('find')->willReturn($batch);
-
-		try {
-			$this->service->decide((int)$row->getId(), ['categoryId' => 1]);
-			self::fail('a decision on an applied batch must be refused');
-		} catch (InvalidImportException $e) {
-			self::assertSame('El lote ya no está en revisión.', $e->getMessage());
-		}
-	}
-
-	public function testDecideOnADuplicateRowIsRefused(): void {
-		$this->wire();
-		$row = $this->undecidedRow([]);
-		$row->setDisposition('duplicate');
-		$this->rows->method('find')->willReturn($row);
-		$this->batches->method('find')->willReturn($this->stagedBatch());
-
-		try {
-			$this->service->decide((int)$row->getId(), ['categoryId' => 1]);
-			self::fail('a duplicate row is not waiting for a decision');
-		} catch (InvalidImportException $e) {
-			self::assertSame('La fila no espera una decisión.', $e->getMessage());
-		}
-	}
-
-	public function testDecideRefusesAnUnknownCategoryId(): void {
-		$this->wire();
-		$row = $this->undecidedRow(['categoria' => 'Cardiovasculres']);
-		$this->rows->method('find')->willReturn($row);
-		$this->batches->method('find')->willReturn($this->stagedBatch());
-		$this->categories->method('find')->willThrowException(new \OCP\AppFramework\Db\DoesNotExistException('no'));
-
-		try {
-			$this->service->decide((int)$row->getId(), ['categoryId' => 999]);
-			self::fail('an unknown category id must be refused');
-		} catch (InvalidImportException $e) {
-			self::assertSame('La categoría 999 no existe.', $e->getMessage());
-		}
-	}
-
-	public function testDecideRefusesInvalidChannelIdType(): void {
-		$this->wire();
-		$row = $this->undecidedRow(['abastece' => ['SECO']]);
-		$this->rows->method('find')->willReturn($row);
-		$this->batches->method('find')->willReturn($this->stagedBatch());
-
-		try {
-			$this->service->decide((int)$row->getId(), ['abastece' => ['invalid']]);
-			self::fail('a non-numeric channel id must be refused');
-		} catch (InvalidImportException $e) {
-			self::assertSame('Cada canal de abastece es un número.', $e->getMessage());
-		}
 	}
 
 	public function testTheEmptyPlanillaIsRefused(): void {
@@ -1061,35 +995,7 @@ final class ImportServiceTest extends TestCase {
 		self::assertSame('planilla_a?o.csv', $doc['batch']['originalFilename'], 'the lote\'s file-name label is scrubbed to valid UTF-8 on every supported PHP version');
 	}
 
-	/** A staged batch, as the review reopens it. */
-	private function stagedBatch(): ImportBatch {
-		$batch = new ImportBatch();
-		$batch->setId(11);
-		$batch->setState(ImportBatch::STATE_STAGED);
-		return $batch;
-	}
-
-	/** A row as the staging left it: in a staged batch, awaiting decisions. */
-	private function undecidedRow(array $pending): ImportRow {
-		$payload = [
-			'codigo' => 'F-009',
-			'producto' => 'Producto de prueba',
-			'categoryId' => null,
-			'abasteceIds' => [],
-			'pending' => $pending,
-		];
-		$row = new ImportRow();
-		$row->setId(31);
-		$row->setBatchId(11);
-		$row->setLineNumber(2);
-		$row->setCodigo('F-009');
-		$row->setPayload((string)json_encode($payload, JSON_UNESCAPED_UNICODE));
-		$row->setDisposition('create');
-		$row->setStatus($pending === [] ? 'staged' : 'unresolved-vocabulary');
-		return $row;
-	}
-
-	/** The staged shape of a row that owes its category decision because it carries no Categoría: a missing column and a cell blank after trim stage the same row — unresolved, pending `categoria` null, and the note that says the fila carries none. */
+	/** The staged shape of a row that owes its category because it carries no Categoría: a missing column and a cell blank after trim stage the same row — unresolved, pending `categoria` null, and the note that says the fila carries none. */
 	private function assertAsksForTheCategory(array $row): void {
 		self::assertSame('unresolved-vocabulary', $row['status']);
 		self::assertArrayHasKey('categoria', $row['payload']['pending']);

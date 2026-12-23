@@ -73,7 +73,7 @@ class ApplyService {
 	 * MedicationService inside one transaction, each update row carries its
 	 * before-image from now on, and the batch closes as applied with its
 	 * counters re-tallied from the rows as they were walked — the stage-time
-	 * plan is stale the moment a review decision re-derived a row.
+	 * plan is stale the moment a correction re-judged a row.
 	 *
 	 * Rows the review triaged as invalid (unsupported) never land, and do not
 	 * stop the others: one bad row costing the person the other four hundred
@@ -143,7 +143,7 @@ class ApplyService {
 	/**
 	 * Close a staged batch without landing anything. The rows stay — they are
 	 * the record of what was refused — but every door that could still move
-	 * them is shut: decide() and apply() both read the state and refuse a
+	 * them is shut: correct() and apply() both read the state and refuse a
 	 * batch that is no longer in review.
 	 *
 	 * @return array{batch: array<string, mixed>, rows: list<array<string, mixed>>}

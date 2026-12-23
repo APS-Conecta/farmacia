@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { blankDraft, draftFrom, FDA_OPTIONS, mergeMedication, payload, problemsOf, twinOf, unitKind, unitOptions } from '../src/payload.js'
+import { blankDraft, draftFrom, draftFromRow, FDA_OPTIONS, mergeMedication, payload, problemsOf, rowCells, twinOf, unitKind, unitOptions } from '../src/payload.js'
 
 // fileURLToPath, not .pathname — territorio's twins.test.js note, still true.
 // '../', not '../../': farmacia's js suite lives IN src/ (one level deep);
@@ -240,5 +240,49 @@ describe('twinOf', () => {
 		const draft = { ...blankDraft(), farmaco: 'Fentanilo', mg: '50', unit: typed }
 
 		expect(twinOf(draft, [twin])).toBe(twin)
+	})
+})
+
+describe('a staged row in the form (#214)', () => {
+	const WORDS = {
+		medications: [],
+		categories: [{ id: 1, label: 'Otros' }],
+		abastece: [{ id: 2, label: 'CESFAM' }],
+		breastfeedingLevels: [{ id: 3, name: 'Evitar' }],
+	}
+	const cells = {
+		codigo: 'F-001',
+		producto: 'Producto ficticio',
+		farmaco: 'Fármaco ficticio',
+		mg: '500',
+		unit: 'mg',
+		presentacion: 'comprimido',
+		categoria: 'Otros',
+		trazador: 'Sí',
+		ges: ['7', '8'],
+		restricciones: ['solo adultos'],
+		abastece: ['CESFAM'],
+		programa: 'Programa ficticio',
+		indicacion: 'Indicación ficticia',
+		dosificacion: 'Dosis ficticia',
+		precauciones: 'Precaución ficticia',
+		observaciones: 'Comentario ficticio',
+		riesgoColinergicoAm: 'No',
+		fdaEmbarazo: 'B',
+		pregnancyNote: 'Nota ficticia',
+		breastfeedingLevel: 'Evitar',
+		breastfeedingNote: 'Otra nota',
+		ajusteRenal: 'Ajuste ficticio',
+	}
+
+	it('sends back every column of the Planilla as the row brought it', () => {
+		// A repeated row carries the Planilla's own cells, no ids resolved.
+		const draft = draftFromRow({ id: 5, lineNumber: 2, payload: cells }, WORDS)
+
+		expect([draft.categoryId, draft.abastece, draft.breastfeedingLevelId, draft.trazador, draft.riesgoColinergicoAm])
+			.toEqual([1, [2], 3, true, false])
+		expect(rowCells(draft, WORDS)).toEqual(cells)
+		expect(payload(draft)).not.toHaveProperty('row')
+		expect(payload(draft)).not.toHaveProperty('rowProblems')
 	})
 })

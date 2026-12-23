@@ -21,7 +21,7 @@ use OCP\Server;
  * and watching the app hold.
  *
  * The provable Nth-row failure uses no mocks and no planted exceptions: a
- * batch is staged whose third row decides into a category that is REMOVED
+ * batch is staged whose third row is corrected into a category that is REMOVED
  * before the apply runs. The apply reaches that row, MedicationService
  * refuses («La categoría N no existe.»), ApplyService::write re-says it naming
  * the line, and the outer transaction must roll the whole walk back to
@@ -32,7 +32,7 @@ class ApplyRollbackTest extends IntegrationTestCase {
 	public function testARowFailingMidApplyLandsNothingAndKeepsTheBatchStaged(): void {
 		// [1] Stage a three-row planilla: two clean rows plus one whose
 		//     categoría cell names a label no category carries yet — the
-		//     decision the review exists to carry.
+		//     correction the review exists to carry.
 		$doc = $this->stage(
 			"Código;Producto;Categoría\n"
 			. "FILAS-1;Producto uno;Otros\n"
@@ -42,8 +42,8 @@ class ApplyRollbackTest extends IntegrationTestCase {
 		);
 		$batchId = (int)$doc['batch']['id'];
 
-		// [2] Create the category the planilla named, and decide the third row
-		//     into it — the vocabulary decision, carried by the review.
+		// [2] Create the category the Planilla named, and correct the third row
+		//     into it — the correction the review carries.
 		$vocabulary = Server::get(VocabularyService::class);
 		$slug = 'prueba_de_reversion';
 		$added = $vocabulary->addCategory('Prueba de reversión');
@@ -56,11 +56,10 @@ class ApplyRollbackTest extends IntegrationTestCase {
 		$decided = null;
 		foreach ($doc['rows'] as $row) {
 			if ($row['status'] === 'unresolved-vocabulary') {
-				$decided = Server::get(\OCA\Farmacia\Service\ImportService::class)
-					->decide((int)$row['id'], ['categoryId' => $categoryId]);
+				$decided = $this->correct($row);
 			}
 		}
-		self::assertNotNull($decided, 'the third row should have owed its category decision');
+		self::assertNotNull($decided, 'the third row should have owed its category correction');
 		self::assertSame('create', $decided['disposition']);
 
 		// [4] Remove the category — legitimately: nothing references it yet,

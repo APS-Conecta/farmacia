@@ -8,6 +8,9 @@
  * record is edited at a time, and copying it back and forth would only add a
  * second place for the two to disagree.
  *
+ * A row of an import under review is edited in the same draft: `draftFromRow()`
+ * fills it and `rowCells()` sends it back in the Planilla's words.
+ *
  * `retired`, `updatedAt`, `updatedBy` and `unavailableSince` ride the draft for
  * display only — retirement and the «Sin disponibilidad» mark are each their own
  * guarded action (never part of a save) and the server stamps updated_at itself;
@@ -175,6 +178,187 @@ export function draftFrom(medication) {
 	}
 }
 
+/** The Planilla's cells a draft field holds as typed. */
+const TEXT_CELLS = ['codigo', 'producto', 'farmaco', 'mg', 'unit', 'presentacion', 'programa', 'indicacion', 'dosificacion', 'precauciones', 'observaciones', 'pregnancyNote', 'breastfeedingNote', 'ajusteRenal']
+
+/** The cells every correction sends: the row's identity and what a new record can't lack. */
+const ALWAYS_SENT = ['codigo', 'producto', 'categoria']
+
+/** MedicationService::flag's «sí» answers. */
+const YES = ['si', '1', 'true']
+
+/**
+ * The id of the word that reads the same, accents and case aside; null when none does.
+ *
+ * @param words
+ * @param key
+ * @param text
+ */
+function wordId(words, key, text) {
+	return words.find((word) => fold(word[key]) === fold(text))?.id ?? null
+}
+
+/** The controls a cell with a problem waits for, by draft field: the Planilla's column. */
+const AS_WRITTEN = { breastfeedingLevelId: 'breastfeedingLevel', abastece: 'abastece', trazador: 'trazador', riesgoColinergicoAm: 'riesgoColinergicoAm' }
+
+/**
+ * Whether the concentración differs from the one the Medicamento with its código holds:
+ * the unit shown beside it is then not the stored one to assume.
+ *
+ * @param draft
+ * @param words
+ */
+function mgDiffers(draft, words) {
+	const stored = words.medications.find((m) => m.codigo === draft.codigo.trim())
+
+	return draft.mg.trim() !== (stored?.mg ?? '').trim()
+}
+
+/**
+ * Whether the person changed this field of a row's form: an operated control counts
+ * even back at its first value.
+ *
+ * @param draft
+ * @param opened the draft as it was before the person touched it
+ * @param key
+ */
+export function changed(draft, opened, key) {
+	return draft.row.operated.includes(key) || JSON.stringify(draft[key]) !== JSON.stringify(opened[key])
+}
+
+/**
+ * A staged row, as the form edits it: what the stored Medicamento with its código holds,
+ * overlaid with the row's own cells. `row` keeps those cells, the código the form was
+ * filled for and the fields the person operated.
+ *
+ * @param row ImportRow::toClient()
+ * @param words { medications, categories, abastece, breastfeedingLevels }
+ */
+export function draftFromRow(row, words) {
+	const cells = row.payload
+	const stored = words.medications.find((m) => m.codigo === cells.codigo?.trim())
+	const draft = {
+		...(stored ? draftFrom(stored) : blankDraft()),
+		id: null,
+		key: `row-${row.id}-${++newDraftCount}`,
+		row: { id: row.id, lineNumber: row.lineNumber, cells, codigo: (cells.codigo ?? '').trim(), category: cells.categoria ?? '', operated: [] },
+		rowProblems: cells.problems ?? {},
+	}
+
+	for (const key of TEXT_CELLS.filter((key) => key in cells)) {
+		draft[key] = cells[key]
+	}
+	for (const key of ['trazador', 'riesgoColinergicoAm'].filter((key) => key in cells)) {
+		draft[key] = YES.includes(fold(cells[key]))
+	}
+	if ('fdaEmbarazo' in cells) {
+		draft.fdaEmbarazo = cells.fdaEmbarazo.trim().toUpperCase()
+	}
+	if ('ges' in cells) {
+		draft.ges = cells.ges.join(', ')
+	}
+	if ('restricciones' in cells) {
+		draft.restricciones = cells.restricciones.join('\n')
+	}
+	if ('categoria' in cells) {
+		draft.categoryId = cells.categoryId ?? wordId(words.categories, 'label', cells.categoria)
+	}
+	if ('abastece' in cells) {
+		draft.abastece = cells.abasteceIds ?? cells.abastece.map((label) => wordId(words.abastece, 'label', label)).filter(Boolean)
+	}
+	if ('breastfeedingLevel' in cells) {
+		draft.breastfeedingLevelId = cells.breastfeedingLevelId ?? wordId(words.breastfeedingLevels, 'name', cells.breastfeedingLevel)
+	}
+	if (!('unit' in cells) && mgDiffers(draft, words)) {
+		draft.unit = ''
+	}
+
+	return draft
+}
+
+/**
+ * The row's form, before the person touches it, for one código.
+ *
+ * @param draft
+ * @param codigo
+ * @param words
+ */
+function openingOf(draft, codigo, words) {
+	const { id, lineNumber, cells } = draft.row
+
+	return draftFromRow({ id, lineNumber, payload: { ...cells, codigo } }, words)
+}
+
+/**
+ * The person changed the código: every field that is neither a column of the Planilla nor
+ * changed by them takes what the Medicamento with the new código holds.
+ *
+ * @param draft mutated in place
+ * @param words
+ */
+export function refill(draft, words) {
+	const before = openingOf(draft, draft.row.codigo, words)
+	const after = openingOf(draft, draft.codigo.trim(), words)
+	const { operated } = draft.row
+
+	for (const key of Object.keys(after).filter((key) => !['id', 'key', 'row', 'rowProblems', 'codigo', 'unit'].includes(key))) {
+		if (!changed(draft, before, key)) {
+			draft[key] = after[key]
+		} else if (!operated.includes(key)) {
+			operated.push(key)
+		}
+	}
+	if (!operated.includes('unit')) {
+		draft.unit = !('unit' in draft.row.cells) && mgDiffers(draft, words) ? '' : after.unit
+	}
+	draft.row.codigo = draft.codigo.trim()
+}
+
+/**
+ * A draft in the Planilla's words: names for ids, «Sí» or «No» for flags.
+ *
+ * @param draft
+ * @param words
+ */
+function cellsOf(draft, words) {
+	return {
+		...Object.fromEntries(TEXT_CELLS.map((key) => [key, draft[key]])),
+		categoria: words.categories.find((c) => c.id === draft.categoryId)?.label ?? '',
+		ges: entries(draft.ges, ','),
+		restricciones: entries(draft.restricciones, '\n'),
+		abastece: words.abastece.filter((c) => draft.abastece.includes(c.id)).map((c) => c.label),
+		trazador: draft.trazador ? 'Sí' : 'No',
+		riesgoColinergicoAm: draft.riesgoColinergicoAm ? 'Sí' : 'No',
+		fdaEmbarazo: draft.fdaEmbarazo,
+		breastfeedingLevel: words.breastfeedingLevels.find((l) => l.id === draft.breastfeedingLevelId)?.name ?? '',
+	}
+}
+
+/**
+ * What «Guardar fila» sends: the columns the Planilla brought and the ones the person changed,
+ * so a column the file lacks still leaves the stored data untouched. A concentración that
+ * differs from the stored one goes with its unit, and a cell with a problem goes back as
+ * written until its control is operated.
+ *
+ * @param draft
+ * @param words
+ */
+export function rowCells(draft, words) {
+	const { cells, operated } = draft.row
+	const before = cellsOf(openingOf(draft, draft.codigo.trim(), words), words)
+	const newMg = mgDiffers(draft, words)
+	const sent = Object.entries(cellsOf(draft, words)).filter(([key, value]) => ALWAYS_SENT.includes(key)
+		|| key in cells
+		|| operated.includes(key)
+		|| (key === 'unit' && newMg)
+		|| JSON.stringify(value) !== JSON.stringify(before[key]))
+	const written = Object.entries(AS_WRITTEN)
+		.filter(([field, column]) => column in cells && field in draft.rowProblems && !operated.includes(field))
+		.map(([, column]) => [column, cells[column]])
+
+	return Object.fromEntries([...sent, ...written])
+}
+
 /**
  * What Guardar posts. The whole editable record, always: the create contract
  * is "a create states the WHOLE record" and the update's no-op check compares
@@ -193,7 +377,7 @@ export function payload(draft) {
 	// the mark behind unavailableSince are their own guarded actions; key only mounts the
 	// sidebar. Everything else is the record's editable content.
 	// eslint-disable-next-line no-unused-vars -- the rest pattern leaves these fields out of the payload.
-	const { id, key, updatedAt, updatedBy, unavailableSince, retired, ...fields } = draft
+	const { id, key, row, rowProblems, updatedAt, updatedBy, unavailableSince, retired, ...fields } = draft
 
 	return {
 		...fields,

@@ -83,7 +83,7 @@
 			<!--
 				Not an audit log — a batch staged before lunch reopens here
 				after the page closed (ImportBatchMapper::findRecent's own
-				words), with every decision already made still in it.
+				words), with every correction already saved still in it.
 			-->
 			<section v-if="batches.length > 0" class="import-page__batches">
 				<h4>Lotes recientes</h4>
@@ -184,60 +184,13 @@
 							: 'Hoy no cambia nada en este medicamento.' }}
 					</p>
 
-					<template v-if="row.status === 'unresolved-vocabulary'">
-						<NcButton
-							v-if="deciding !== row.id"
-							variant="tertiary"
-							:disabled="busy"
-							@click="startDecision(row)">
-							Resolver
-						</NcButton>
-
-						<div v-else class="import-page__decision">
-							<!-- Exactly the shape MedicationDetail edits, so the
-								two ways of saying a category or a channel are
-								one shape.
-							-->
-							<NcSelect
-								v-if="owed.categoria"
-								v-model="categoryChoice"
-								class="import-page__field"
-								inputLabel="Categoría terapéutica"
-								:options="categories"
-								:clearable="false"
-								label="label" />
-
-							<NcSelect
-								v-if="owed.abastece"
-								v-model="abasteceChoice"
-								class="import-page__field"
-								inputLabel="Abastece"
-								:options="abastece"
-								multiple
-								label="label" />
-							<p v-if="owed.abastece" class="import-page__hint">
-								Sin marcar ningún canal se deja el medicamento sin canal.
-							</p>
-
-							<p class="import-page__hint">
-								Si falta la palabra, declárala en «Configuración»
-								(«Categorías» o «Canales de abastece») y vuelve a abrir
-								este lote desde «Lotes recientes».
-							</p>
-
-							<div class="import-page__decision-actions">
-								<NcButton
-									variant="primary"
-									:disabled="busy || !decisionReady"
-									@click="commitDecision(row)">
-									Resolver
-								</NcButton>
-								<NcButton variant="tertiary" :disabled="busy" @click="deciding = null">
-									Cancelar
-								</NcButton>
-							</div>
-						</div>
-					</template>
+					<NcButton
+						v-if="action !== null && review.batch.state === 'staged'"
+						variant="tertiary"
+						:disabled="busy"
+						@click="$emit('correct', row)">
+						{{ action }}
+					</NcButton>
 				</li>
 			</ul>
 
@@ -263,14 +216,13 @@
 <script>
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
-import NcSelect from '@nextcloud/vue/components/NcSelect'
 import { medicationName } from '../filters.js'
-import { BATCH_STATE_LABELS, changeValue, decisionFor, FIELD_LABELS, groupOf, GROUPS, pendingRows, decisionReady as ready, revertCounters } from '../import.js'
+import { BATCH_STATE_LABELS, changeValue, FIELD_LABELS, groupOf, GROUPS, pendingRows, revertCounters } from '../import.js'
 
 export default {
 	name: 'ImportPage',
 
-	components: { NcButton, NcNoteCard, NcSelect },
+	components: { NcButton, NcNoteCard },
 
 	props: {
 		/** The recent runs, as `import#batches` served them. */
@@ -286,7 +238,7 @@ export default {
 		error: { type: String, default: '' },
 	},
 
-	emits: ['close', 'upload', 'openBatch', 'decide', 'apply', 'discard', 'revert'],
+	emits: ['close', 'upload', 'openBatch', 'correct', 'apply', 'discard', 'revert'],
 
 	data() {
 		return {
@@ -297,17 +249,6 @@ export default {
 			file: null,
 			/** The GROUPS id on screen. */
 			group: 'problems',
-			/**
-			 * Which row has its editor open, as the row's id, or null — one
-			 * key, never a flag per kind (CapasPanel's `editing` doctrine).
-			 */
-			deciding: null,
-			/**
-			 * The picks of every editor opened this session, keyed by row id
-			 * and seeded from what the staging already resolved: a refused
-			 * decision must not cost the person their picks.
-			 */
-			decisions: {},
 		}
 	},
 
@@ -327,6 +268,11 @@ export default {
 			return this.groups.find((g) => g.id === this.group)
 		},
 
+		/** What a row of the group on screen offers; null for one the Lote leaves as it is. */
+		action() {
+			return { problems: 'Corregir', create: 'Editar', update: 'Editar' }[this.group] ?? null
+		},
+
 		/** What applying does, in the counts of the groups. */
 		summary() {
 			const parts = this.groups
@@ -343,72 +289,15 @@ export default {
 		words() {
 			return { categories: this.categories, abastece: this.abastece, breastfeedingLevels: this.breastfeedingLevels }
 		},
-
-		/** The row under the editor, or null. */
-		decisionRow() {
-			if (this.review === null || this.deciding === null) {
-				return null
-			}
-			return this.review.rows.find((row) => row.id === this.deciding) ?? null
-		},
-
-		/**
-		 * Which vocabulary decisions the row under the editor is owed — the
-		 * payload's own `pending` map decides what the editor shows, so the
-		 * editor can never offer a decision the server would refuse.
-		 */
-		owed() {
-			const pending = this.decisionRow?.payload?.pending ?? {}
-			return {
-				categoria: 'categoria' in pending,
-				abastece: 'abastece' in pending,
-			}
-		},
-
-		/**
-		 * Object options keyed by `label`; the decision keeps the id, the
-		 * select keeps the object — MedicationDetail's computed shape.
-		 */
-		categoryChoice: {
-			get() {
-				return this.categories.find((c) => c.id === this.decisions[this.deciding]?.categoryId) ?? null
-			},
-
-			set(object) {
-				this.decisions[this.deciding].categoryId = object?.id ?? null
-			},
-		},
-
-		/** The channel objects the multiple select binds; ids in and out. */
-		abasteceChoice: {
-			get() {
-				return (this.decisions[this.deciding]?.abasteceIds ?? [])
-					.map((id) => this.abastece.find((c) => c.id === id))
-					.filter(Boolean)
-			},
-
-			set(objects) {
-				this.decisions[this.deciding].abasteceIds = objects.map((c) => c.id)
-			},
-		},
-
-		/**
-		 * The rule lives in import.js now (L2-18) — same semantics, tested.
-		 */
-		decisionReady() {
-			return ready(this.decisionRow, this.decisions[this.deciding], Boolean(this.owed?.categoria))
-		},
 	},
 
 	watch: {
 		// The per-review reset, keyed on the lote under review and not on the document (#107): a
-		// refreshed document of the same lote keeps the group, the open editor and the picks.
+		// refreshed document of the same Lote keeps the group.
 		'review.batch.id': {
 			immediate: true,
 			handler() {
 				this.group = this.groups.find((g) => g.rows.length > 0)?.id ?? 'problems'
-				this.deciding = null
-				this.decisions = {}
 				this.file = null
 			},
 		},
@@ -421,31 +310,6 @@ export default {
 
 		pick(event) {
 			this.file = event.target.files?.[0] ?? null
-		},
-
-		startDecision(row) {
-			// Seeded from what the staging already resolved, once per row:
-			// the picks made before a refusal survive the re-open (a refused
-			// decision must not cost the person their picks), and the unknown
-			// labels stay in the note's words — they are not options, they did
-			// not match.
-			if (this.decisions[row.id] === undefined) {
-				this.decisions[row.id] = {
-					categoryId: row.payload.categoryId ?? null,
-					abasteceIds: [...(row.payload.abasteceIds ?? [])],
-				}
-			}
-			this.deciding = row.id
-		},
-
-		commitDecision(row) {
-			// The disabled Resolver is guarded again here: the same check in
-			// two places is cheaper than the sentence it prevents.
-			if (!this.decisionReady) {
-				return
-			}
-			this.deciding = null
-			this.$emit('decide', { rowId: row.id, ...decisionFor(row, this.decisions[row.id]) })
 		},
 	},
 }
@@ -598,21 +462,5 @@ export default {
 .import-page__notes {
 	margin: var(--default-grid-baseline) 0 0;
 	color: var(--color-text-maxcontrast);
-}
-
-.import-page__decision {
-	display: flex;
-	flex-direction: column;
-	gap: calc(var(--default-grid-baseline) * 2);
-	margin-top: calc(var(--default-grid-baseline) * 2);
-}
-
-.import-page__field {
-	max-width: 340px;
-}
-
-.import-page__decision-actions {
-	display: flex;
-	gap: var(--default-grid-baseline);
 }
 </style>

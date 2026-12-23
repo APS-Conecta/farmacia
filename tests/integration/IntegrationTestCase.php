@@ -241,4 +241,15 @@ abstract class IntegrationTestCase extends TestCase {
 
 		return $review;
 	}
+
+	/**
+	 * Corrects a staged row, its payload overlaid with `$cells`.
+	 *
+	 * @return array<string, mixed> the answered document's row on `$line`, the corrected one's when none is named
+	 */
+	protected function correct(array $row, array $cells = [], ?int $line = null): array {
+		$doc = Server::get(ImportService::class)->correct((int)$row['id'], $cells + $row['payload']);
+
+		return array_column($doc['rows'], null, 'lineNumber')[$line ?? $row['lineNumber']];
+	}
 }

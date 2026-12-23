@@ -42,8 +42,8 @@ class Import extends Command {
 			->addOption('actor', null, InputOption::VALUE_REQUIRED, 'Quién ejecuta la importación', 'occ')
 			// The clean-planilla path: stage and land in one run, for the file
 			// whose every row resolved at stage time. A planilla that still
-			// owes decisions is refused here and stays staged — the decisions
-			// are the review screen's to take, and the refusal says so.
+			// owes a category or a channel is refused here and stays staged — those rows
+			// are the review screen's to correct, and the refusal says so.
 			->addOption('apply', null, InputOption::VALUE_NONE, 'Aplicar el lote inmediatamente después de revisarlo');
 	}
 

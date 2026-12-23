@@ -44,8 +44,7 @@ function dialog(rows, props = {}) {
 	})
 }
 
-/** The button labelled `label`: the editor's primary Resolver that
- *  decisionReady gates, or the first step's Revisar. */
+/** The button labelled `label`, or undefined. */
 function findButton(label) {
 	return [...document.querySelectorAll('button')]
 		.find((button) => button.textContent.trim() === label)
@@ -75,58 +74,9 @@ function fileHint() {
 		.find((hint) => hint.textContent.includes(' KB'))?.textContent.trim()
 }
 
-async function openEditor(wrapper, theRow) {
-	wrapper.vm.startDecision(theRow)
-	await nextTick()
-	return findButton('Resolver')
-}
-
 describe('ImportPage picking step', () => {
 	it('shows no stray comment marker as text', () => {
 		expect(dialog(null).text()).not.toContain('-->')
-	})
-})
-
-describe('ImportPage decisionReady (L2-18)', () => {
-	it('is false with no row under decision', async () => {
-		const wrapper = dialog([row(1, { categoria: 'Desconocida' })])
-		await nextTick()
-
-		// With no editor open there is no gated button to read — the state
-		// is the computed's, and the computed is the module's rule.
-		expect(wrapper.vm.decisionReady).toBe(false)
-		wrapper.unmount()
-	})
-
-	it('is disabled while a category is owed and none is picked', async () => {
-		const theRow = row(1, { categoria: 'Desconocida' })
-		const wrapper = dialog([theRow])
-		const button = await openEditor(wrapper, theRow)
-
-		expect(button).toBeDefined()
-		expect(button.disabled).toBe(true)
-		wrapper.unmount()
-	})
-
-	it('is enabled once the owed category is picked', async () => {
-		const theRow = row(1, { categoria: 'Desconocida' })
-		const wrapper = dialog([theRow])
-		const button = await openEditor(wrapper, theRow)
-
-		wrapper.vm.decisions[1].categoryId = 2
-		await nextTick()
-
-		expect(button.disabled).toBe(false)
-		wrapper.unmount()
-	})
-
-	it('is enabled when no category is owed — none picked is the channel answer', async () => {
-		const theRow = row(1, { abastece: ['SECO'] })
-		const wrapper = dialog([theRow])
-		const button = await openEditor(wrapper, theRow)
-
-		expect(button.disabled).toBe(false)
-		wrapper.unmount()
 	})
 })
 
@@ -218,7 +168,7 @@ describe('ImportPage recent batches', () => {
 	})
 })
 
-/** The row as decideRow patches it back: staged, owing nothing. */
+/** The row as a correction answers it: staged, owing nothing. */
 function decided(theRow) {
 	return { ...theRow, status: 'staged', payload: { ...theRow.payload, pending: {} } }
 }
@@ -244,7 +194,7 @@ async function openGroup(label) {
 
 const OWED = { categoria: 'Desconocida' }
 
-/** One row per disposition, and one that owes a decision. */
+/** One row per disposition, and one that owes a category. */
 const MIXED = [
 	row(1, OWED),
 	judged(2, 'unsupported', { status: 'invalid' }),
@@ -324,7 +274,7 @@ describe('ImportPage groups', () => {
 		expect(document.querySelector('[aria-pressed="true"]').textContent.trim()).toBe('Con problemas (3)')
 	})
 
-	it('moves a row out of «Con problemas» once its decision lands', async () => {
+	it('moves a row out of «Con problemas» once its correction lands', async () => {
 		const wrapper = dialog([row(1, OWED), judged(2, 'create')])
 		await nextTick()
 		wrapper.props('review').rows.splice(0, 1, judged(1, 'create'))
@@ -372,12 +322,26 @@ describe('ImportPage groups', () => {
 		expect(findButton('Descartar')).toBeUndefined()
 	})
 
-	it('names the pages where a missing word is declared', async () => {
-		const theRow = row(1, { abastece: ['SECO'] })
-		const wrapper = dialog([theRow])
-		await openEditor(wrapper, theRow)
+	it.each([
+		['Con problemas (3)', 'Corregir', 3],
+		['Nuevos (1)', 'Editar', 1],
+		['Cambian (1)', 'Editar', 1],
+		['Están retirados (1)', null, 0],
+		['Sin cambios (1)', null, 0],
+	])('«%s» offers %s on each row and hands the row over', async (label, action, rows) => {
+		const wrapper = dialog(MIXED)
+		await openGroup(label)
 
-		expect(document.querySelector('.import-page__decision').textContent.replace(/\s+/g, ' '))
-			.toContain('declárala en «Configuración» («Categorías» o «Canales de abastece»)')
+		const offered = [...document.querySelectorAll('.import-page__row button')]
+		expect(offered.map((b) => b.textContent.trim())).toEqual(Array(rows).fill(action))
+		offered[0]?.click()
+		expect(wrapper.emitted('correct')?.[0][0]).toBe(wrapper.vm.shown.rows.filter(() => action !== null)[0])
+	})
+
+	it('offers no correction on a lote no longer in review', async () => {
+		dialog(null, { review: { batch: { id: 3, state: 'applied' }, rows: MIXED } })
+		await nextTick()
+
+		expect(document.querySelectorAll('.import-page__row button')).toHaveLength(0)
 	})
 })
