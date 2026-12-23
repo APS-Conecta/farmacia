@@ -48,6 +48,8 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- On a computer, a narrow list (as beside the open panel at a 1024 px window) shows two filters a row, and a chosen
+  value wraps so it reads in full (#297).
 - Each level of «Niveles de lactancia» fits on one line on a desktop window, «Quitar» included, and the use count
   keeps a gap before the colour (#298).
 - In an Excel Planilla, a «Mg» value such as «3.125», which may be 3,125 or 3125, is a problem of its row until the

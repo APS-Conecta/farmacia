@@ -48,7 +48,7 @@
 					:options="dropdown.options"
 					placeholder="Todos"
 					@update:modelValue="set(dropdown.key, $event?.id ?? '')">
-					<!-- NcSelect's own cuts the middle of a label, where the meaning is: an option wraps, the choice cuts its end. -->
+					<!-- NcSelect's own cuts the middle of a label, where the meaning is: an option wraps, the choice cuts its end, or wraps in a narrow list. -->
 					<template #option="option">
 						<span class="filter-banner__option">{{ option.label }}</span>
 					</template>
@@ -151,6 +151,7 @@ export default {
 
 <style scoped>
 .filter-banner {
+	container-type: inline-size;
 	padding-bottom: calc(var(--default-grid-baseline) * 2);
 	border-bottom: 1px solid var(--color-border);
 }
@@ -203,6 +204,38 @@ export default {
 
 .filter-banner__dropdown :deep(.vs__selected) {
 	min-width: 0;
+}
+
+/* A narrow list beside the open panel: two filters a row, and the choice wraps to stay readable. Not a phone. */
+@media (min-width: 601px) {
+	@container (max-width: 407px) {
+		.filter-banner__row {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+			/* A wrapped choice grows its box downwards, under labels that stay level. */
+			align-items: start;
+		}
+
+		.filter-banner__selected {
+			white-space: normal;
+			overflow-wrap: anywhere;
+		}
+
+		/* NcSelect fixes the choice's height to one line and pads it: here the words need both. */
+		.filter-banner__row .filter-banner__dropdown :deep(.vs__selected) {
+			height: auto;
+			margin-inline: 0;
+			padding-inline: var(--default-grid-baseline) 0;
+		}
+
+		/* NcSelect takes an open dropdown's choice out of the flow, which cuts a wrapped one. */
+		.filter-banner__row .filter-banner__dropdown.vs--open :deep(.vs__selected) {
+			position: static;
+		}
+
+		.filter-banner__row .filter-banner__dropdown :deep(.vs__dropdown-toggle) {
+			max-height: none;
+		}
+	}
 }
 
 .filter-banner__dropdown--active :deep(.vs__dropdown-toggle) {
