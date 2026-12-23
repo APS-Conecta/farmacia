@@ -147,6 +147,7 @@
 					:kept="kept"
 					@update:filter="filter = $event"
 					@select="openDraft"
+					@print="printing = $event"
 					@manageTrazadores="openPage('trazadores')" />
 
 				<NcNoteCard v-if="retiredNotice" class="farmacia__notice" type="success">
@@ -208,6 +209,15 @@
 				v-if="exporting"
 				@close="closeExport"
 				@download="downloadExport" />
+
+			<PrintDialog
+				v-if="printing"
+				v-bind="printing"
+				:establishment="establishment"
+				:categories="categories"
+				:abastece="abastece"
+				:breastfeedingLevels="breastfeedingLevels"
+				@close="printing = null" />
 		</template>
 	</NcContent>
 </template>
@@ -233,6 +243,7 @@ import ExportDialog from './components/ExportDialog.vue'
 import ImportPage from './components/ImportPage.vue'
 import MedicationDetail from './components/MedicationDetail.vue'
 import MedicationList from './components/MedicationList.vue'
+import PrintDialog from './components/PrintDialog.vue'
 import TrazadoresPage from './components/TrazadoresPage.vue'
 import UnidadPage from './components/UnidadPage.vue'
 import VocabularyPage from './components/VocabularyPage.vue'
@@ -306,6 +317,7 @@ export default {
 		ImportPage,
 		MedicationDetail,
 		MedicationList,
+		PrintDialog,
 		TrazadoresPage,
 		UnidadPage,
 		VocabularyPage,
@@ -332,6 +344,7 @@ export default {
 		return {
 			// Whether this account edits; the server refuses the rest anyway.
 			canEdit: readState('edits'),
+			establishment: readState('establishment'),
 			medications: readState('medications'),
 			retired: readState('retired'),
 			categories: readState('categories'),
@@ -380,6 +393,8 @@ export default {
 			listsRead: 0,
 			// The export's said-before screen: one flag, nothing to hold.
 			exporting: false,
+			// What the open print preview prints, as the list showed it; null while closed.
+			printing: null,
 			// The page shown instead of the list: 'unidad' | 'trazadores' | 'categories' | 'abastece' | null.
 			vocabulary: null,
 			vocabularyError: '',
@@ -492,20 +507,20 @@ export default {
 
 		/** Any initial-state key that failed its read (L2-22). */
 		stateFailed() {
-			return this.canEdit === null || this.medications === null || this.retired === null
+			return this.canEdit === null || this.establishment === null || this.medications === null || this.retired === null
 				|| this.categories === null || this.abastece === null || this.breastfeedingLevels === null
 		},
 
 		/**
 		 * Everything a reload would eat: an open Medicamento draft, a
-		 * Medicamento write in flight, the import page, the export dialog,
+		 * Medicamento write in flight, the import page, the export dialog, the print preview,
 		 * the vocabulary editor, and every request still owed an answer —
 		 * Cerrar ends a dialog's opening, and «Volver» the import's, never a flight (flights). The
 		 * focus-reload reads this guard.
 		 */
 		holdingSomething() {
 			return this.draft !== null || this.writing || this.importing
-				|| this.exporting || this.vocabulary !== null || this.flights > 0
+				|| this.exporting || this.printing !== null || this.vocabulary !== null || this.flights > 0
 		},
 	},
 

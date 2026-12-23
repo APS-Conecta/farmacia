@@ -12,6 +12,7 @@ use OCA\Farmacia\Controller\PageController;
 use OCA\Farmacia\Service\MedicationService;
 use OCA\Farmacia\Service\VocabularyService;
 use OCP\AppFramework\Services\IInitialState;
+use OCP\Defaults;
 use OCP\IRequest;
 use OCP\Server;
 
@@ -30,6 +31,7 @@ final class AccessTest extends IntegrationTestCase {
 			Server::get(MedicationService::class),
 			Server::get(VocabularyService::class),
 			Server::get(Access::class),
+			Server::get(Defaults::class),
 		))->index();
 
 		return $state;
@@ -54,6 +56,8 @@ final class AccessTest extends IntegrationTestCase {
 		foreach (['role-tens-farmacia', null] as $group) {
 			$this->signIn($group);
 			$state = $this->pageState();
+			self::assertSame(Server::get(Defaults::class)->getName(), $state['establishment']);
+			self::assertNotSame('', $state['establishment']);
 			self::assertFalse($state['edits'], ($group ?? 'no group') . ' reads');
 			self::assertSame([], $state['retired']);
 		}

@@ -15,6 +15,7 @@ use OCP\AppFramework\Http\Attribute\NoAdminRequired;
 use OCP\AppFramework\Http\Attribute\NoCSRFRequired;
 use OCP\AppFramework\Http\TemplateResponse;
 use OCP\AppFramework\Services\IInitialState;
+use OCP\Defaults;
 use OCP\IRequest;
 use OCP\Util;
 
@@ -25,6 +26,7 @@ class PageController extends Controller {
 		private MedicationService $medications,
 		private VocabularyService $vocabulary,
 		private Access $access,
+		private Defaults $defaults,
 	) {
 		parent::__construct(Application::APP_ID, $request);
 	}
@@ -40,6 +42,8 @@ class PageController extends Controller {
 		// guard), so filtering that for retired always yields [].
 		$edits = $this->access->edits();
 		$this->initialState->provideInitialState('edits', $edits);
+		// The instance's name, which every printed sheet carries.
+		$this->initialState->provideInitialState('establishment', $this->defaults->getName());
 		$this->initialState->provideInitialState('medications', $this->medications->listAll());
 		// The retired list is for editors (ADR-0006): a reader's page never carries it.
 		$this->initialState->provideInitialState('retired', $edits ? $this->medications->listRetired() : []);

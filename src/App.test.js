@@ -32,6 +32,7 @@ const C = { id: 3, codigo: 'F-003', producto: 'Clorfenamina', categoryId: 1, ret
 
 const STATE = {
 	edits: true,
+	establishment: 'CESFAM de prueba',
 	medications: [A, B],
 	retired: [C],
 	categories: [{ id: 1, slug: 'otros', label: 'Otros' }],
@@ -3306,5 +3307,152 @@ describe('a row of the review is corrected with the same form (#214)', () => {
 		expect(sidebarName()).toBe('Corregir fila 2')
 		expect(problems()).toContain(SENTENCE)
 		expect(button(action).attributes('disabled')).toBeUndefined()
+	})
+})
+
+describe('«Imprimir»: «Tabla completa»', () => {
+	/** The sheets of the open preview. */
+	function sheets() {
+		return [...document.querySelectorAll('.farmacia-preview .farmacia-sheet')]
+	}
+
+	const headings = () => [...sheets()[0].querySelectorAll('thead th')].map((th) => th.textContent)
+
+	async function print() {
+		await click('Imprimir')
+		await flushPromises()
+	}
+
+	it('previews every filtered Medicamento once, under its category, with what each sheet carries', async () => {
+		await type({ Buscar: 'amox' })
+		await print()
+
+		expect(sheets()).toHaveLength(1)
+		const [sheet] = sheets()
+		expect([...sheet.querySelectorAll('tbody tr')].map((tr) => tr.cells[0].textContent)).toEqual(['Otros', 'AmoxicilinaF-001'])
+		for (const text of [
+			'Medicamentos · CESFAM de prueba',
+			'«amox»',
+			new Date().toLocaleDateString('es-CL'),
+			'Hoja 1 de 1',
+			'Embarazo: X contraindicado · D riesgo demostrado · C riesgo no descartado · B sin riesgo en animales · A sin riesgo en estudios',
+		]) {
+			expect(sheet.textContent).toContain(text)
+		}
+		expect(document.body.textContent).toContain('1 hoja tamaño carta, horizontal, con 1 medicamento. Se imprime lo que tienes filtrado.')
+	})
+
+	it('leaves out a column with no data and keeps the safety columns, which read «Sin dato»', async () => {
+		await print()
+
+		expect(headings()).toEqual(['Medicamento', 'Embarazo', 'Lactancia', 'Ajuste renal'])
+		const losartan = [...sheets()[0].querySelectorAll('tbody tr')].find((tr) => tr.textContent.startsWith('Losartán'))
+		expect([...losartan.cells].slice(1).map((td) => td.textContent)).toEqual(['Sin dato', 'Sin dato', 'Sin dato'])
+		expect(sheets()[0].textContent).toContain('Todos los medicamentos')
+	})
+
+	it('prints every column that has data, and says a missing unit', async () => {
+		const full = {
+			...A,
+			farmaco: 'Amoxicilina',
+			mg: '500',
+			unit: null,
+			presentacion: 'Comprimido',
+			programa: 'PSCV',
+			ges: [7, 21],
+			restricciones: ['Solo médico'],
+			abastece: [1],
+			indicacion: 'Infección',
+			dosificacion: 'Cada 8 horas',
+			precauciones: 'Alergia',
+			observaciones: 'Con comida',
+			riesgoColinergicoAm: true,
+			trazador: true,
+			unavailableSince: '2026-01-01',
+			pregnancyNote: 'Nota e',
+			breastfeedingLevelId: 1,
+			breastfeedingNote: 'Nota l',
+			ajusteRenal: 'Reducir dosis',
+		}
+		wrapper.unmount()
+		const plain = STATE.medications
+		STATE.medications = [full]
+		wrapper = mount(App)
+		STATE.medications = plain
+		await print()
+
+		expect(headings()).toEqual(['Medicamento', 'Indicación y dosis', 'Precauciones', 'Embarazo', 'Lactancia', 'Ajuste renal', 'GES', 'Programa', 'Abastece', 'Comentarios'])
+		const cells = [...sheets()[0].querySelectorAll('tbody tr')[1].cells].map((td) => [...td.children].map((line) => line.textContent))
+		expect(cells).toEqual([
+			['Amoxicilina 500 (falta la unidad)', 'Comprimido · F-001', 'Sin disponibilidad', 'Riesgo colinérgico', 'Trazador'],
+			['Infección', 'Cada 8 horas', 'Solo médico'],
+			['Alergia'],
+			['Categoría C', 'Nota e'],
+			['Precaución', 'Nota l'],
+			['Reducir dosis'],
+			['7, 21'],
+			['PSCV'],
+			['CESFAM'],
+			['Con comida'],
+		])
+	})
+
+	it('offers Carta first and Oficio, sets the page size and prints a copy of the sheets', async () => {
+		const pageRule = () => [...document.head.querySelectorAll('style')].map((style) => style.textContent).find((css) => css.startsWith('@page'))
+		window.print = vi.fn(() => window.dispatchEvent(new Event('beforeprint')))
+		await print()
+
+		expect(pageRule()).toBe('@page { size: 279.4mm 215.9mm; margin: 0 }')
+		expect(sheets()[0].style.width).toBe('279.4mm')
+		const oficio = [...document.querySelectorAll('input[type="radio"]')].find((radio) => radio.value === 'oficio')
+		oficio.click()
+		await flushPromises()
+		expect(pageRule()).toBe('@page { size: 330.2mm 215.9mm; margin: 0 }')
+		expect(sheets()[0].style.width).toBe('330.2mm')
+
+		// Shrunk to fit the preview; while the browser prints it has no width, and the sheets stay as they were.
+		const preview = document.querySelector('.farmacia-print-dialog__preview')
+		const shrunk = document.querySelector('.farmacia-preview')
+		Object.defineProperty(shrunk, 'offsetWidth', { value: 1000 })
+		let width = 500
+		Object.defineProperty(preview, 'clientWidth', { get: () => width })
+		window.dispatchEvent(new Event('resize'))
+		expect(shrunk.style.transform).toBe('scale(0.5)')
+		width = 0
+		window.dispatchEvent(new Event('resize'))
+		expect(shrunk.style.transform).toBe('scale(0.5)')
+
+		const imprimir = [...document.querySelectorAll('.farmacia-print-dialog__options button')].find((candidate) => candidate.textContent.trim() === 'Imprimir')
+		imprimir.click()
+		expect(window.print).toHaveBeenCalled()
+		expect(document.querySelectorAll('body > .farmacia-print .farmacia-sheet')).toHaveLength(1)
+		window.dispatchEvent(new Event('afterprint'))
+		expect(document.querySelector('.farmacia-print')).toBeNull()
+
+		wrapper.unmount()
+		expect(pageRule()).toBeUndefined()
+		expect(document.body.classList.contains('farmacia-printing')).toBe(false)
+		wrapper = mount(App)
+	})
+
+	it('is offered to an account that does not edit', async () => {
+		wrapper.unmount()
+		STATE.edits = false
+		wrapper = mount(App)
+		STATE.edits = true
+
+		expect(button('Imprimir')).toBeDefined()
+	})
+
+	it('does not reload under an open preview when the window comes back', async () => {
+		const reload = vi.fn()
+		vi.stubGlobal('location', { reload })
+		await print()
+
+		window.dispatchEvent(new Event('blur'))
+		window.dispatchEvent(new Event('focus'))
+
+		expect(reload).not.toHaveBeenCalled()
+		vi.unstubAllGlobals()
 	})
 })

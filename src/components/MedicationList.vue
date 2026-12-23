@@ -7,7 +7,8 @@
 			:breastfeedingLevels="breastfeedingLevels"
 			:filter="filter"
 			:phone="phone"
-			@update:filter="$emit('update:filter', $event)" />
+			@update:filter="$emit('update:filter', $event)"
+			@print="$emit('print', { medications: displayed, words })" />
 
 		<div class="medication-list__header">
 			<div class="medication-list__summary">
@@ -215,7 +216,7 @@ export default {
 		kept: { type: Object, default: () => ({}) },
 	},
 
-	emits: ['select', 'update:filter', 'manageTrazadores'],
+	emits: ['select', 'update:filter', 'manageTrazadores', 'print'],
 
 	data() {
 		const { key, direction } = this.kept.sort ?? {}
