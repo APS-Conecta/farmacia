@@ -3310,7 +3310,31 @@ describe('a row of the review is corrected with the same form (#214)', () => {
 	})
 })
 
-describe('«Imprimir»: «Tabla completa»', () => {
+/** A Medicamento with every field filled in, but the unit. */
+const FULL = {
+	...A,
+	farmaco: 'Amoxicilina',
+	mg: '500',
+	unit: null,
+	presentacion: 'Comprimido',
+	programa: 'PSCV',
+	ges: [7, 21],
+	restricciones: ['Solo médico'],
+	abastece: [1],
+	indicacion: 'Infección',
+	dosificacion: 'Cada 8 horas',
+	precauciones: 'Alergia',
+	observaciones: 'Con comida',
+	riesgoColinergicoAm: true,
+	trazador: true,
+	unavailableSince: '2026-01-01',
+	pregnancyNote: 'Nota e',
+	breastfeedingLevelId: 1,
+	breastfeedingNote: 'Nota l',
+	ajusteRenal: 'Reducir dosis',
+}
+
+describe('«Imprimir»', () => {
 	/** The sheets of the open preview. */
 	function sheets() {
 		return [...document.querySelectorAll('.farmacia-preview .farmacia-sheet')]
@@ -3351,34 +3375,15 @@ describe('«Imprimir»: «Tabla completa»', () => {
 		expect(sheets()[0].textContent).toContain('Todos los medicamentos')
 	})
 
-	it('prints every column that has data, and says a missing unit', async () => {
-		const full = {
-			...A,
-			farmaco: 'Amoxicilina',
-			mg: '500',
-			unit: null,
-			presentacion: 'Comprimido',
-			programa: 'PSCV',
-			ges: [7, 21],
-			restricciones: ['Solo médico'],
-			abastece: [1],
-			indicacion: 'Infección',
-			dosificacion: 'Cada 8 horas',
-			precauciones: 'Alergia',
-			observaciones: 'Con comida',
-			riesgoColinergicoAm: true,
-			trazador: true,
-			unavailableSince: '2026-01-01',
-			pregnancyNote: 'Nota e',
-			breastfeedingLevelId: 1,
-			breastfeedingNote: 'Nota l',
-			ajusteRenal: 'Reducir dosis',
-		}
-		wrapper.unmount()
+	const show = async (medication) => {
 		const plain = STATE.medications
-		STATE.medications = [full]
-		wrapper = mount(App)
+		STATE.medications = [medication]
+		await remount()
 		STATE.medications = plain
+	}
+
+	it('prints every column that has data, and says a missing unit', async () => {
+		await show(FULL)
 		await print()
 
 		expect(headings()).toEqual(['Medicamento', 'Indicación y dosis', 'Precauciones', 'Embarazo', 'Lactancia', 'Ajuste renal', 'GES', 'Programa', 'Abastece', 'Comentarios'])
@@ -3397,6 +3402,54 @@ describe('«Imprimir»: «Tabla completa»', () => {
 		])
 	})
 
+	const choose = async (value) => {
+		[...document.querySelectorAll('input[type="radio"]')].find((radio) => radio.value === value).click()
+		await flushPromises()
+	}
+	const cardLines = () => [...sheets()[0].querySelectorAll('.farmacia-sheet__card > div')]
+		.map((cell) => [...cell.children].map((line) => [line.dataset.term, line.textContent].filter(Boolean).join(': ')))
+
+	it.each([
+		['tarjetas', 2, [[
+			'Amoxicilina 500 (falta la unidad)',
+			'Comprimido · F-001',
+			'Sin disponibilidad',
+			'Riesgo colinérgico',
+			'Trazador',
+			'Infección',
+			'Cada 8 horas',
+			'Solo médico',
+			'Embarazo: Categoría C',
+			'Nota e',
+			'Lactancia: Precaución',
+			'Nota l',
+			'Ajuste renal: Reducir dosis',
+			'GES: 7, 21',
+			'Abastece: CESFAM',
+			'Comentarios: Con comida',
+		]]],
+		['fichas', 1, [
+			['Amoxicilina 500 (falta la unidad)', 'Comprimido · F-001', 'Sin disponibilidad', 'Riesgo colinérgico', 'Trazador'],
+			['Producto: Amoxi', 'Indicación: Infección', 'Dosificación: Cada 8 horas', 'Precauciones: Alergia', 'Restricciones: Solo médico', 'Comentarios: Con comida'],
+			['Embarazo: Categoría C', 'Nota e', 'Lactancia: Precaución', 'Nota l', 'Ajuste renal: Reducir dosis', 'GES: 7, 21', 'Programa: PSCV', 'Abastece: CESFAM'],
+		]],
+	])('previews «%s» upright, on either paper', async (layout, perSheet, expected) => {
+		await show({ ...FULL, producto: 'Amoxi' })
+		await print()
+		await choose(layout)
+
+		expect(cardLines()).toEqual(expected)
+		expect(sheets()[0].querySelectorAll('.farmacia-sheet__column')).toHaveLength(perSheet)
+		for (const [paper, height] of [['carta', '279.4mm'], ['oficio', '330.2mm']]) {
+			await choose(paper)
+			expect([sheets()[0].style.width, sheets()[0].style.height]).toEqual(['215.9mm', height])
+			expect(document.head.textContent).toContain(`@page { size: 215.9mm ${height}; margin: 0 }`)
+			expect(document.body.textContent).toContain(`1 hoja tamaño ${paper}, vertical, con 1 medicamento.`)
+		}
+		await choose('tabla')
+		expect(sheets()[0].style.width).toBe('330.2mm')
+	})
+
 	it('offers Carta first and Oficio, sets the page size and prints a copy of the sheets', async () => {
 		const pageRule = () => [...document.head.querySelectorAll('style')].map((style) => style.textContent).find((css) => css.startsWith('@page'))
 		window.print = vi.fn(() => window.dispatchEvent(new Event('beforeprint')))
@@ -3404,9 +3457,7 @@ describe('«Imprimir»: «Tabla completa»', () => {
 
 		expect(pageRule()).toBe('@page { size: 279.4mm 215.9mm; margin: 0 }')
 		expect(sheets()[0].style.width).toBe('279.4mm')
-		const oficio = [...document.querySelectorAll('input[type="radio"]')].find((radio) => radio.value === 'oficio')
-		oficio.click()
-		await flushPromises()
+		await choose('oficio')
 		expect(pageRule()).toBe('@page { size: 330.2mm 215.9mm; margin: 0 }')
 		expect(sheets()[0].style.width).toBe('330.2mm')
 

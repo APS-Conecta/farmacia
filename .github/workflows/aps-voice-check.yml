@@ -11,4 +11,4 @@ jobs:
     permissions:
       contents: read
     with:
-      paths: appinfo/info.xml lib templates README.md docs/adr docs/threat-model.md src/App.vue src/App.test.js src/api.js src/components src/filters.js src/filters.test.js src/import.js src/import.test.js src/main.js src/payload.js src/payload.test.js
+      paths: appinfo/info.xml lib templates README.md docs/adr docs/threat-model.md src/App.vue src/App.test.js src/api.js src/components src/filters.js src/filters.test.js src/import.js src/import.test.js src/main.js src/payload.js src/payload.test.js src/print.js src/print.test.js

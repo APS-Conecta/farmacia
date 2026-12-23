@@ -3,7 +3,7 @@
 
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest'
-import { byCategory, fillSheets, PAPERS, tableColumns } from './print.js'
+import { byCategory, cardCells, fillSheets, PAPERS, tableColumns } from './print.js'
 
 const COLUMNS = [
 	{ title: 'Medicamento', width: 1, lines: (m) => [m.name] },
@@ -17,9 +17,15 @@ function holds(limit) {
 			.flatMap((line) => line.textContent.split(/\s+/).filter(Boolean)).length || 1)), 0) <= limit
 }
 
-function fill(groups, limit) {
+/** A column that holds `limit` words of its titles and cards. */
+function columnHolds(limit) {
+	return (column) => [...column.querySelectorAll('h2, [data-line]')]
+		.flatMap((node) => node.textContent.split(/\s+/).filter(Boolean)).length <= limit
+}
+
+function fill(groups, limit, options = { columns: COLUMNS, fits: holds(limit) }) {
 	const container = document.createElement('div')
-	const count = fillSheets(container, { groups, columns: COLUMNS, title: 'T', filters: 'F', legend: 'L', date: 'D', paper: PAPERS.carta, fits: holds(limit) })
+	const count = fillSheets(container, { groups, title: 'T', filters: 'F', legend: 'L', date: 'D', paper: PAPERS.carta, ...options })
 	const sheets = [...container.children]
 	expect(sheets).toHaveLength(count)
 	return sheets
@@ -79,12 +85,52 @@ describe('the sheets of «Tabla completa»', () => {
 	})
 })
 
+describe('the sheets of «Tarjetas» and «Fichas completas»', () => {
+	const cells = (m) => [[m.name], [{ term: 'Nota', text: m.note }]]
+	const columns = (sheet) => [...sheet.querySelectorAll('.farmacia-sheet__column')]
+		.map((column) => [...column.children].map((node) => node.matches('h2')
+			? node.textContent
+			: [...node.querySelectorAll('[data-line]')].map((line) => [line.dataset.term, line.textContent].filter(Boolean).join(': '))))
+	const cards = (groups, limit) => fill(groups, limit, { layout: 'tarjetas', cells, fits: columnHolds(limit) })
+
+	it('fills one upright column and then the other, repeating the category', () => {
+		// A repeated title of two words and a card of two fill a column of four.
+		const sheets = cards([{ label: 'Cardio', medications: ['a', 'b', 'c'].map(one) }], 4)
+
+		expect(sheets.map(columns)).toEqual([
+			[['Cardio', ['a', 'Nota: x']], ['Cardio (continuación)', ['b', 'Nota: x']]],
+			[['Cardio (continuación)', ['c', 'Nota: x']], []],
+		])
+		expect(sheets.map((sheet) => [sheet.style.width, sheet.style.height])).toEqual([['215.9mm', '279.4mm'], ['215.9mm', '279.4mm']])
+		expect(sheets[1].textContent).toContain('Hoja 2 de 2')
+	})
+
+	it('splits only a card longer than a column, keeps its terms and loses nothing', () => {
+		const sheets = cards([{ label: 'Cardio', medications: [one('a'), { name: 'b', note: 'n1 n2 n3 n4 n5' }] }], 6)
+
+		expect(sheets.map(columns)).toEqual([
+			[['Cardio', ['a', 'Nota: x']], ['Cardio (continuación)', ['b', 'Nota: n1 n2 n3']]],
+			[['Cardio (continuación)', ['b (continuación)', 'Nota: n4 n5']], []],
+		])
+	})
+})
+
 describe('what a sheet holds', () => {
 	it('says the concentración under a product that has no active ingredient', () => {
 		const medication = { producto: 'Suero', codigo: 'F-9', mg: '0,9', unit: null }
 		const [name] = tableColumns([medication], { abastece: [], levels: [] })
 
 		expect(name.lines(medication)).toEqual(['Suero', 'F-9 · 0,9 (falta la unidad)'])
+	})
+
+	it('leaves an empty field out of a card, but not the safety ones', () => {
+		const cells = cardCells('fichas', { abastece: [], levels: [] })
+
+		expect(cells({ producto: 'Suero', codigo: 'F-9', restricciones: [] })).toEqual([
+			['Suero', 'F-9'],
+			[],
+			[{ term: 'Embarazo', text: 'Sin dato' }, { term: 'Lactancia', text: 'Sin dato' }, { term: 'Ajuste renal', text: 'Sin dato' }],
+		])
 	})
 
 	it('keeps a Medicamento whose category the page does not know', () => {
