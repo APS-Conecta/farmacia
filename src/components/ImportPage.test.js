@@ -84,6 +84,14 @@ describe('ImportPage picking step', () => {
 	it('shows no stray comment marker as text', () => {
 		expect(dialog(null).text()).not.toContain('-->')
 	})
+
+	it('offers the empty template as a download', () => {
+		dialog(null)
+
+		const link = [...document.querySelectorAll('a')].find((a) => a.textContent.trim() === 'Descargar plantilla vacía')
+		expect(link.getAttribute('href')).toMatch(/\/apps\/farmacia\/export\/template$/)
+		expect(link.hasAttribute('download')).toBe(true)
+	})
 })
 
 describe('ImportPage picked file', () => {
@@ -476,14 +484,5 @@ describe('ImportPage and the retired Medicamentos the Planilla brings back', () 
 
 		expect(document.querySelector('.import-page__row').textContent).toContain('restaurado con los valores de la planilla')
 		expect(document.querySelectorAll('.import-page__row input')).toHaveLength(0)
-	})
-})
-
-describe('choosing the file', () => {
-	it('offers the empty template as a download', () => {
-		dialog(null)
-
-		const link = [...document.querySelectorAll('a')].find((a) => a.textContent.trim() === 'Descargar plantilla vacía')
-		expect(link.getAttribute('href')).toMatch(/\/apps\/farmacia\/export\/template$/)
 	})
 })

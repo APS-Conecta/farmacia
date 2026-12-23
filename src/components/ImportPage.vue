@@ -80,11 +80,12 @@
 				Revisar
 			</NcButton>
 
-			<!-- A plain link: the browser navigates to the download, as it does for the export. -->
+			<!-- A download link, like the export's: the page never leaves. -->
 			<NcButton
 				class="import-page__review"
 				variant="tertiary"
-				:href="templateUrl">
+				:href="templateUrl"
+				:download="true">
 				Descargar plantilla vacía
 			</NcButton>
 

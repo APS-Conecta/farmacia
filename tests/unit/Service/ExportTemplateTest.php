@@ -73,4 +73,9 @@ final class ExportTemplateTest extends TestCase {
 			unlink($path);
 		}
 	}
+
+	public function testAWorkbookThatCannotBeOpenedIsRefused(): void {
+		$this->expectExceptionMessage('The Workbook could not be written.');
+		TextColumns::apply(sys_get_temp_dir() . '/farmacia-no-such-dir/x.xlsx', [1]);
+	}
 }
