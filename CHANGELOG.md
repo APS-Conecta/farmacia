@@ -49,6 +49,8 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 - The left menu does not cover the «se retiró.» notice, so a mouse reaches «Deshacer» and «Cerrar» (#266).
 - A «Descartar» or a «Deshacer» answered after the import page was left and opened again no longer changes the new
   opening: it keeps its review, its busy state and no late refusal is shown (#273).
+- In the table, «Indicación y dosis» is at least 10em wide whenever it shows: the columns are reshared, and on
+  a narrower list GES and Abastece, then «Comentarios» and «Indicación y dosis», hide sooner (#284).
 
 ## [0.15.0] - 2026-12-23
 
