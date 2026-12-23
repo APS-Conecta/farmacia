@@ -67,6 +67,7 @@ class ImportService {
 		private ImportBatchMapper $batches,
 		private ImportRowMapper $rows,
 		private BreastfeedingLevelMapper $levels,
+		private MedicationService $medicationService,
 	) {
 	}
 
@@ -177,7 +178,7 @@ class ImportService {
 
 			return [
 				'batch' => $batch->toClient(),
-				'rows' => array_map(static fn (ImportRow $r): array => $r->toClient(), $entities),
+				'rows' => array_map(fn (ImportRow $r): array => $this->present($r, $batch), $entities),
 			];
 		});
 	}
@@ -195,7 +196,7 @@ class ImportService {
 
 		return [
 			'batch' => $batch->toClient(),
-			'rows' => array_map(static fn (ImportRow $r): array => $r->toClient(), $this->rows->findAllForBatch($batchId)),
+			'rows' => array_map(fn (ImportRow $r): array => $this->present($r, $batch), $this->rows->findAllForBatch($batchId)),
 		];
 	}
 
@@ -332,7 +333,32 @@ class ImportService {
 
 		$this->rows->update($row);
 
-		return $row->toClient();
+		return $this->present($row, $batch);
+	}
+
+	/**
+	 * The row as the review shows it. A row in review that would update its record also says what it
+	 * would change; `changes` is null where the record can no longer take it.
+	 *
+	 * @return array<string, mixed>
+	 */
+	private function present(ImportRow $row, ImportBatch $batch): array {
+		$client = $row->toClient();
+		if ($batch->getState() !== ImportBatch::STATE_STAGED
+			|| $row->getDisposition() !== ImportRow::DISPOSITION_UPDATE
+			|| $row->getStatus() !== ImportRow::STATUS_STAGED) {
+			return $client;
+		}
+		try {
+			$client['changes'] = $this->medicationService->changes(
+				(int)$this->medications->findByCodigo($row->getCodigo())->getId(),
+				$this->derivedInput($client['payload']),
+			);
+		} catch (DoesNotExistException|InvalidMedicationException) {
+			$client['changes'] = null;
+		}
+
+		return $client;
 	}
 
 	/**

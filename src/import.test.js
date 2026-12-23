@@ -1,29 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { BATCH_STATE_LABELS, counters, decisionFor, decisionReady, DISPOSITION_LABELS, pendingRows, revertCounters } from '../src/import.js'
-
-const BATCH = {
-	created: 5,
-	updated: 0,
-	unchanged: 1,
-	skipped: 0,
-	duplicates: 2,
-	unsupported: 0,
-}
-
-describe('counters', () => {
-	it('keeps the occ sentence words and drops the zero counts', () => {
-		expect(counters(BATCH)).toBe('5 por crear · 1 sin cambios · 2 duplicados')
-	})
-
-	it('reads all six when the planilla is mixed', () => {
-		expect(counters({ created: 1, updated: 2, unchanged: 3, skipped: 4, duplicates: 5, unsupported: 6 }))
-			.toBe('1 por crear · 2 por actualizar · 3 sin cambios · 4 omitidos por retirados · 5 duplicados · 6 con problemas')
-	})
-
-	it('is an empty line when the planilla counts nothing', () => {
-		expect(counters({ created: 0, updated: 0, unchanged: 0, skipped: 0, duplicates: 0, unsupported: 0 })).toBe('')
-	})
-})
+import { BATCH_STATE_LABELS, changeValue, decisionFor, decisionReady, groupOf, GROUPS, pendingRows, revertCounters } from '../src/import.js'
 
 describe('revertCounters', () => {
 	it('says how many records the undo put back and how many it left as they were', () => {
@@ -100,12 +76,30 @@ describe('decisionReady', () => {
 })
 
 describe('the labels the backend owns', () => {
-	it('cover every disposition the stage writes', () => {
-		expect(Object.keys(DISPOSITION_LABELS).sort())
-			.toEqual(['create', 'duplicate', 'skipped', 'unchanged', 'unsupported', 'update'])
+	it('puts every disposition the backend owns in a group', () => {
+		for (const disposition of ['create', 'update', 'unchanged', 'skipped', 'duplicate', 'unsupported']) {
+			expect(GROUPS.map((g) => g.id)).toContain(groupOf({ status: 'staged', disposition }))
+		}
+		expect(groupOf({ status: 'unresolved-vocabulary', disposition: 'update' })).toBe('problems')
 	})
 
 	it('cover every batch state the lifecycle writes', () => {
 		expect(Object.keys(BATCH_STATE_LABELS).sort()).toEqual(['applied', 'discarded', 'staged'])
+	})
+})
+
+describe('changeValue', () => {
+	const words = { categories: [], abastece: [{ id: 4, label: 'CESFAM' }], breastfeedingLevels: [{ id: 3, name: 'Evitar' }] }
+
+	it('reads ids by their name and lists joined', () => {
+		expect(changeValue('abastece', [4], words)).toBe('CESFAM')
+		expect(changeValue('breastfeedingLevelId', 3, words)).toBe('Evitar')
+		expect(changeValue('restricciones', ['A', 'B'], words)).toBe('A · B')
+	})
+
+	it('says an emptied value is empty, never blank', () => {
+		for (const value of [null, '', []]) {
+			expect(changeValue('indicacion', value, words)).toBe('vacío')
+		}
 	})
 })

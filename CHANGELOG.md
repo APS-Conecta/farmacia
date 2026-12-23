@@ -18,6 +18,11 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
   not exist makes the row one with a problem; an empty cell clears the data, and a Planilla without the column leaves
   it as it is (#211).
 
+### Changed
+
+- «Importar planilla» opens a page instead of a pop-up. The review groups the rows, each group with its count, and a
+  row that changes shows every field, before → after. A Lote under review keeps the group on screen (#213).
+
 ### Fixed
 
 - The left menu does not cover the «se retiró.» notice, so a mouse reaches «Deshacer» and «Cerrar» (#266).

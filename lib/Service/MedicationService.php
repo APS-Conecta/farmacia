@@ -199,6 +199,34 @@ class MedicationService {
 		});
 	}
 
+	/**
+	 * What an import's update() would change, field by field, through the same code that writes, and
+	 * writing nothing.
+	 *
+	 * @param array<string, mixed> $input
+	 * @return list<array{field: string, before: mixed, after: mixed}>
+	 * @throws InvalidMedicationException when the update would be refused
+	 */
+	public function changes(int $id, array $input): array {
+		$medication = $this->findActive($id);
+		$before = $medication->comparable() + $this->children->for($id);
+		$after = $this->apply($medication, $input, whole: false, fromPlanilla: true)->comparable() + $before;
+		foreach (['ges' => 'gesList', 'restricciones' => 'restrictionList', 'abastece' => 'channelList'] as $key => $list) {
+			if (array_key_exists($key, $input)) {
+				$after[$key] = $this->$list(self::listIn($input, $key));
+			}
+		}
+
+		$changes = [];
+		foreach ($before as $field => $value) {
+			if ($after[$field] !== $value) {
+				$changes[] = ['field' => $field, 'before' => $value, 'after' => $after[$field]];
+			}
+		}
+
+		return $changes;
+	}
+
 	public function retire(int $id): array {
 		$medication = $this->medications->find($id);
 		if ($medication->getRetired()) {
