@@ -13,7 +13,7 @@ use OCP\IUserSession;
 use Psr\Log\LoggerInterface;
 
 /**
- * Writes the one FARMACIA_AUDIT line an audited action leaves in nextcloud.log
+ * Writes the one audit line, tagged Application::AUDIT_TAG, an audited action leaves in nextcloud.log
  * (ADR-0005): the actor, the remote IP and the UTC time are read here, so a
  * controller only says which action happened to which Medicamento or Lote.
  */
