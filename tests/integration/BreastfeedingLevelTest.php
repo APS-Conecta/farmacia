@@ -28,7 +28,7 @@ final class BreastfeedingLevelTest extends IntegrationTestCase {
 		$levels = $this->vocabulary->breastfeedingLevels();
 		self::assertSame(['id' => $id, 'name' => $name, 'colour' => 'grey'], $levels[count($levels) - 1]);
 
-		$medicationId = $this->medicationWithLevel($id);
+		$medicationId = $this->medication('LAC-' . uniqid(), ['breastfeedingLevelId' => $id]);
 		$this->vocabulary->updateBreastfeedingLevel($id, "$name renombrado", 'red');
 
 		self::assertSame("$name renombrado", $this->medications->read($medicationId)['breastfeedingLevel']);
@@ -79,7 +79,7 @@ final class BreastfeedingLevelTest extends IntegrationTestCase {
 	public function testALevelInUseByARetiredMedicamentoIsRefusedAndAnUnusedOneGoes(): void {
 		$used = $this->addLevelTracked('Ocupado ' . uniqid());
 		$unused = $this->addLevelTracked('Libre ' . uniqid());
-		$this->medications->retire($this->medicationWithLevel($used));
+		$this->medications->retire($this->medication('LAC-' . uniqid(), ['breastfeedingLevelId' => $used]));
 
 		self::assertNotContains($unused, array_column($this->vocabulary->removeBreastfeedingLevel($unused), 'id'));
 
@@ -89,17 +89,5 @@ final class BreastfeedingLevelTest extends IntegrationTestCase {
 		} catch (InvalidVocabularyException $e) {
 			self::assertStringContainsString('hay 1 medicamento con este nivel, incluidos los retirados', $e->getMessage());
 		}
-	}
-
-	private function medicationWithLevel(int $levelId): int {
-		$id = (int)$this->medications->create([
-			'codigo' => 'LAC-' . uniqid(),
-			'producto' => 'Producto de prueba',
-			'categoryId' => $this->categoryIdBySlug('otros'),
-			'breastfeedingLevelId' => $levelId,
-		])['id'];
-		$this->created[] = $id;
-
-		return $id;
 	}
 }

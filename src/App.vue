@@ -1164,7 +1164,7 @@ export default {
 		},
 
 		/**
-		 * Both vocabularies answer every write with the whole served list
+		 * Every vocabulary answers every write with the whole served list
 		 * (VocabularyService's own shape), so the client replaces its copy
 		 * — one description of the list, never two that can disagree. The
 		 * fresh list coming back down the `entries` prop is what shows the

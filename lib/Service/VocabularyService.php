@@ -39,7 +39,7 @@ use Throwable;
  * rule runs over.
  */
 class VocabularyService {
-	/** farmacia_category.label and farmacia_abastece.label are VARCHAR(128). */
+	/** farmacia_category.label, farmacia_abastece.label and farmacia_breastfeeding.name are VARCHAR(128). */
 	private const LABEL_LENGTH = 128;
 
 	private const NAME_TAKEN = 'Ya existe %s con ese nombre.';
@@ -264,10 +264,12 @@ class VocabularyService {
 	 * vocabulary that holds rows, an overlapping add or rename blocks
 	 * here until the earlier one has committed, and the name check that
 	 * follows the lock sees the word that write committed; two adds
-	 * racing on an empty vocabulary lock no rows and never block, and
-	 * the unique slug index refuses the colliding pair — so of two
-	 * writes whose labels fold to the same word exactly one is
-	 * refused.
+	 * racing on an empty vocabulary lock no rows and never block. For
+	 * categories and channels the unique slug index refuses the colliding
+	 * pair, so of two writes whose labels fold to the same word exactly
+	 * one is refused; a level has no slug and its unique index compares
+	 * exact names, so with no level left two racing adds whose names
+	 * differ only in case or accents can both land.
 	 */
 	private function lockVocabulary(CategoryMapper|ChannelMapper|BreastfeedingLevelMapper $mapper): void {
 		$qb = $this->db->getQueryBuilder();
@@ -427,8 +429,8 @@ class VocabularyService {
 	 * joins a medication's GES numbers and channels with the separator, so
 	 * a vocabulary label carrying it would come back from a spreadsheet as
 	 * two values — the word is refused where it is typed rather than
-	 * corrupted where it is exported. Both vocabularies: one rule, stated
-	 * once, over both tables.
+	 * corrupted where it is exported. All three vocabularies: one rule,
+	 * stated once, over the three tables.
 	 *
 	 * The fold refusal holds for both doors: the import resolves a word
 	 * by the fold of its label, so a label with no letter or number would
