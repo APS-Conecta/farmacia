@@ -1934,6 +1934,20 @@ describe('the panel opens to read, and one form serves adding and editing (#197)
 		expect(wrapper.find('.farmacia__notice').exists()).toBe(false)
 	})
 
+	// jsdom has no layout, so this reads which box the notice is laid out against.
+	it('places the retire notice against the content area, not the whole window', async () => {
+		wrapper.unmount()
+		wrapper = mount(App, { attachTo: document.body })
+		await retireAmoxicilina()
+
+		let box = wrapper.find('.farmacia__notice').element.parentElement
+		while (box && !['relative', 'absolute', 'fixed', 'sticky'].includes(getComputedStyle(box).position)) {
+			box = box.parentElement
+		}
+
+		expect(box?.tagName).toBe('MAIN')
+	})
+
 	it('keeps the notice and says why when «Deshacer» is refused', async () => {
 		await retireAmoxicilina()
 		const restore = hold('post')

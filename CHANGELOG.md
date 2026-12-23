@@ -18,6 +18,10 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
   not exist makes the row one with a problem; an empty cell clears the data, and a Planilla without the column leaves
   it as it is (#211).
 
+### Fixed
+
+- The left menu does not cover the «se retiró.» notice, so a mouse reaches «Deshacer» and «Cerrar» (#266).
+
 ## [0.15.0] - 2026-12-23
 
 Before you update:
