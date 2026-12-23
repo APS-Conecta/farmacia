@@ -250,10 +250,10 @@ class ImportService {
 		}
 
 		$cells = CsvReader::corrected($input);
-		$cells += array_intersect_key(json_decode($row->getPayload(), true) ?? [], ['mgTyped' => 0]);
 		$workbook = CsvReader::isWorkbook((string)$batch->getOriginalFilename());
 		$codigoOf = static fn (array $payload): string => trim((string)($payload['codigo'] ?? ''));
 		$payloadOf = static fn (ImportRow $r): array => json_decode($r->getPayload(), true) ?? [];
+		$cells += array_intersect_key($payloadOf($row), ['mgTyped' => 0]);
 		$touched = array_filter([$codigoOf($payloadOf($row)), $codigoOf($cells)]);
 
 		$categories = $this->categoryIndex();
