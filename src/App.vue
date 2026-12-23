@@ -556,7 +556,7 @@ export default {
 
 	methods: {
 		/**
-		 * The eleven catch blocks' one shape (L2-15): run the request, read
+		 * The shared catch shape (L2-15): run the request, read
 		 * the server's sentence or the fallback into a named error, never log
 		 * the object. writeWord proved the shape; this is the shape, shared.
 		 * A function-valued fallback (reopenBatch's 404) REPLACES the
