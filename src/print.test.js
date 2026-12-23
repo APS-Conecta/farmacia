@@ -94,7 +94,7 @@ describe('the sheets of «Tarjetas» and «Fichas completas»', () => {
 	const cards = (groups, limit) => fill(groups, limit, { layout: 'tarjetas', cells, fits: columnHolds(limit) })
 
 	it('fills one upright column and then the other, repeating the category', () => {
-		// A title and one card of two words fill a column of three.
+		// A repeated title of two words and a card of two fill a column of four.
 		const sheets = cards([{ label: 'Cardio', medications: ['a', 'b', 'c'].map(one) }], 4)
 
 		expect(sheets.map(columns)).toEqual([

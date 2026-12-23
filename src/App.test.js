@@ -3375,12 +3375,15 @@ describe('«Imprimir»', () => {
 		expect(sheets()[0].textContent).toContain('Todos los medicamentos')
 	})
 
-	it('prints every column that has data, and says a missing unit', async () => {
-		wrapper.unmount()
+	const show = async (medication) => {
 		const plain = STATE.medications
-		STATE.medications = [FULL]
-		wrapper = mount(App)
+		STATE.medications = [medication]
+		await remount()
 		STATE.medications = plain
+	}
+
+	it('prints every column that has data, and says a missing unit', async () => {
+		await show(FULL)
 		await print()
 
 		expect(headings()).toEqual(['Medicamento', 'Indicación y dosis', 'Precauciones', 'Embarazo', 'Lactancia', 'Ajuste renal', 'GES', 'Programa', 'Abastece', 'Comentarios'])
@@ -3431,11 +3434,7 @@ describe('«Imprimir»', () => {
 			['Embarazo: Categoría C', 'Nota e', 'Lactancia: Precaución', 'Nota l', 'Ajuste renal: Reducir dosis', 'GES: 7, 21', 'Programa: PSCV', 'Abastece: CESFAM'],
 		]],
 	])('previews «%s» upright, on either paper', async (layout, perSheet, expected) => {
-		wrapper.unmount()
-		const plain = STATE.medications
-		STATE.medications = [{ ...FULL, producto: 'Amoxi' }]
-		wrapper = mount(App)
-		STATE.medications = plain
+		await show({ ...FULL, producto: 'Amoxi' })
 		await print()
 		await choose(layout)
 
@@ -3458,9 +3457,7 @@ describe('«Imprimir»', () => {
 
 		expect(pageRule()).toBe('@page { size: 279.4mm 215.9mm; margin: 0 }')
 		expect(sheets()[0].style.width).toBe('279.4mm')
-		const oficio = [...document.querySelectorAll('input[type="radio"]')].find((radio) => radio.value === 'oficio')
-		oficio.click()
-		await flushPromises()
+		await choose('oficio')
 		expect(pageRule()).toBe('@page { size: 330.2mm 215.9mm; margin: 0 }')
 		expect(sheets()[0].style.width).toBe('330.2mm')
 
