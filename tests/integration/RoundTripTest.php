@@ -50,12 +50,15 @@ final class RoundTripTest extends IntegrationTestCase {
 			'abastece' => [$channel],
 			'fdaEmbarazo' => 'B',
 			'pregnancyNote' => 'Nota ficticia junto a la letra',
+			'breastfeedingLevelId' => $this->levelId('Precaución'),
+			'breastfeedingNote' => 'Aviso ficticio',
 			'trazador' => true,
 		]);
 		$this->medication('RT-002', [
 			'producto' => 'Enalapril 10 mg comprimidos',
 			'ajusteRenal' => 'Reducir dosis en insuficiencia renal',
 			'pregnancyNote' => 'Nota ficticia sin letra',
+			'breastfeedingNote' => 'Aviso ficticio sin nivel',
 		]);
 		// A value without its unit, as an import leaves one.
 		$this->created[] = (int)Server::get(MedicationService::class)->create([
@@ -82,6 +85,9 @@ final class RoundTripTest extends IntegrationTestCase {
 			self::assertSame('staged', $row['status']);
 			self::assertNull($row['notes']);
 		}
+		$cells = array_column(array_column($review['rows'], 'payload'), null, 'codigo');
+		self::assertSame('Precaución', $cells['RT-001']['breastfeedingLevel']);
+		self::assertSame('Aviso ficticio sin nivel', $cells['RT-002']['breastfeedingNote']);
 	}
 
 	public function testARestrictionCarryingTheSeparatorSurfacesForReview(): void {

@@ -7,6 +7,7 @@ declare(strict_types=1);
 namespace OCA\Farmacia\Service;
 
 use DateTime;
+use OCA\Farmacia\Db\BreastfeedingLevelMapper;
 use OCA\Farmacia\Db\CategoryMapper;
 use OCA\Farmacia\Db\ChannelMapper;
 use OCA\Farmacia\Db\ImportBatch;
@@ -65,6 +66,7 @@ class ImportService {
 		private MedicationChildren $children,
 		private ImportBatchMapper $batches,
 		private ImportRowMapper $rows,
+		private BreastfeedingLevelMapper $levels,
 	) {
 	}
 
@@ -100,6 +102,7 @@ class ImportService {
 
 		$categories = $this->categoryIndex();
 		$channels = $this->channelIndex();
+		$levels = $this->levelIndex();
 		$stored = $this->storedByCodigo();
 
 		$counts = array_fill_keys(ImportRow::DISPOSITIONS, 0);
@@ -129,6 +132,7 @@ class ImportService {
 					$codigo === '' ? null : ($stored[$codigo] ?? null),
 					$categories,
 					$channels,
+					$levels,
 				);
 				if ($codigo !== '') {
 					$firstLine[$codigo] = $line;
@@ -339,9 +343,10 @@ class ImportService {
 	 * @param ?array<string, mixed> $stored the stored medication carrying this código, if any
 	 * @param array<string, int> $categories folded slug → category id
 	 * @param array<string, int> $channels folded slug → channel id
+	 * @param array<string, int> $levels folded slug → breastfeeding level id
 	 * @return array{payload: array<string, mixed>, disposition: string, status: string, notes: ?string}
 	 */
-	private function judge(array $cells, ?array $stored, array $categories, array $channels): array {
+	private function judge(array $cells, ?array $stored, array $categories, array $channels, array $levels): array {
 		$payload = $cells;
 		$problems = [];
 		$pending = [];
@@ -407,6 +412,15 @@ class ImportService {
 		foreach (MedicationService::CELL_CAPS as $key => [$max, $column]) {
 			if (array_key_exists($key, $payload) && mb_strlen(trim((string)$payload[$key])) > $max) {
 				$problems[] = sprintf('la celda %s pasa de %d caracteres', $column, $max);
+			}
+		}
+
+		// An empty cell is «sin dato»; a name no level answers to is a problem, not a decision.
+		if (array_key_exists('breastfeedingLevel', $payload)) {
+			$name = trim((string)$payload['breastfeedingLevel']);
+			$payload['breastfeedingLevelId'] = $levels[VocabularyService::slugFor($name)] ?? null;
+			if ($name !== '' && $payload['breastfeedingLevelId'] === null) {
+				$problems[] = sprintf('el nivel de lactancia «%s» no existe', $name);
 			}
 		}
 
@@ -621,6 +635,16 @@ class ImportService {
 		return $index;
 	}
 
+	/** @return array<string, int> folded slug → breastfeeding level id */
+	private function levelIndex(): array {
+		$index = [];
+		foreach ($this->levels->findAll() as $level) {
+			$index[VocabularyService::slugFor($level->getName())] = (int)$level->getId();
+		}
+
+		return $index;
+	}
+
 	/** @return array<string, int> folded slug → channel id */
 	private function channelIndex(): array {
 		$index = [];
@@ -712,7 +736,7 @@ class ImportService {
 			$input['producto'] = trim((string)$payload['producto']);
 		}
 
-		foreach (['farmaco', 'mg', 'unit', 'presentacion', 'programa', 'indicacion', 'dosificacion', 'precauciones', 'observaciones', 'ajusteRenal', 'pregnancyNote'] as $key) {
+		foreach (['farmaco', 'mg', 'unit', 'presentacion', 'programa', 'indicacion', 'dosificacion', 'precauciones', 'observaciones', 'ajusteRenal', 'pregnancyNote', 'breastfeedingNote'] as $key) {
 			if (array_key_exists($key, $payload)) {
 				$value = trim((string)$payload[$key]);
 				$input[$key] = $value === '' ? null : $value;
@@ -733,6 +757,9 @@ class ImportService {
 		}
 		if (array_key_exists('fdaEmbarazo', $payload)) {
 			$input['fdaEmbarazo'] = strtoupper(trim((string)$payload['fdaEmbarazo'])) ?: null;
+		}
+		if (array_key_exists('breastfeedingLevel', $payload)) {
+			$input['breastfeedingLevelId'] = $payload['breastfeedingLevelId'] ?? null;
 		}
 		if (array_key_exists('ges', $payload)) {
 			$input['ges'] = $this->derivedGes($payload['ges']);
