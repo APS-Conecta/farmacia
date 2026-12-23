@@ -7,10 +7,13 @@ declare(strict_types=1);
 namespace OCA\Farmacia\Service;
 
 use APS\Common\Csv;
+use APS\Common\InvalidXlsxException;
+use APS\Common\XlsxReader;
 use OCA\Farmacia\Exception\InvalidImportException;
 
 /**
- * Reads the planilla: the CSV a CESFAM's spreadsheet exports.
+ * Reads the planilla: a CESFAM's Excel workbook (its first sheet), or the CSV
+ * its spreadsheet exports. Both give the same rows of cells.
  *
  * The headings are the Spanish ones the people using this app already see —
  * and the ones the app's own export emits, so re-importing it is a file this
@@ -109,11 +112,14 @@ class CsvReader {
 	 * is the number a person finds in the gutter, not the file's physical
 	 * line (a quoted cell can hold a line break).
 	 *
+	 * A file named `.xlsx` is read as a workbook, any other as CSV.
+	 *
 	 * @return list<array{line: int, cells: array<string, mixed>}>
 	 * @throws InvalidImportException when the file cannot be read at all, or two of its headings are one field
 	 */
-	public function read(string $csv): array {
-		$parsed = self::parsed(self::utf8($csv));
+	public function read(string $contents, string $filename = ''): array {
+		$workbook = str_ends_with(strtolower($filename), '.xlsx');
+		$parsed = $workbook ? self::workbook($contents) : self::parsed(self::utf8($contents));
 		$columns = self::columns(array_shift($parsed) ?? []);
 
 		if ($columns === []) {
@@ -133,11 +139,53 @@ class CsvReader {
 		foreach ($parsed as $index => $cells) {
 			$row = self::row($columns, $cells, $index + 2);
 			if ($row !== null) {
+				if ($workbook && isset($row['cells']['mg'])) {
+					$row['cells']['mg'] = self::asShown($row['cells']['mg']);
+				}
 				$rows[] = $row;
 			}
 		}
 
 		return $rows;
+	}
+
+	/**
+	 * The first sheet as `parsed()` gives a CSV. A workbook does not store the blank cells that
+	 * end a row: under a heading they are empty cells, not a record cut short.
+	 *
+	 * @return list<list<?string>>
+	 * @throws InvalidImportException
+	 */
+	private static function workbook(string $contents): array {
+		$path = (string)tempnam(sys_get_temp_dir(), 'farmacia');
+		try {
+			file_put_contents($path, $contents);
+			$rows = XlsxReader::rows($path);
+		} catch (InvalidXlsxException $e) {
+			throw new InvalidImportException($e->getMessage());
+		} finally {
+			unlink($path);
+		}
+		$width = count($rows[0] ?? []);
+
+		return array_map(static fn (array $cells): array => array_pad($cells, $width, ''), $rows);
+	}
+
+	/**
+	 * A «Mg» number as es-CL Excel shows it: a workbook stores 0,5 as «0.5», sometimes with 17
+	 * digits. Text with thousands («1.000») is left as typed.
+	 *
+	 * shortcut: XlsxReader does not say whether a cell is a number, so a text cell «2.5» also
+	 * reads «2,5»; when aps-common's reader tells the cell type, decide by it.
+	 */
+	private static function asShown(string $cell): string {
+		$number = (float)$cell;
+		$stored = $cell === (string)$number || $cell === sprintf('%.17G', $number);
+		if (!$stored || preg_match('/^[1-9]\d{0,2}(\.\d{3})+$/', $cell) === 1) {
+			return $cell;
+		}
+
+		return str_replace('.', ',', (string)$number);
 	}
 
 	/** @return list<string> the payload keys a Planilla's columns fill */

@@ -6,6 +6,9 @@ declare(strict_types=1);
 
 namespace OCA\Farmacia\Tests\Integration;
 
+use APS\Common\Csv;
+use APS\Common\XlsxWriter;
+use OCA\Farmacia\Command\Import;
 use OCA\Farmacia\Db\Channel;
 use OCA\Farmacia\Db\ChannelMapper;
 use OCA\Farmacia\Db\MedicationMapper;
@@ -13,6 +16,8 @@ use OCA\Farmacia\Service\ApplyService;
 use OCA\Farmacia\Service\ImportService;
 use OCA\Farmacia\Service\MedicationService;
 use OCP\Server;
+use Symfony\Component\Console\Input\ArrayInput;
+use Symfony\Component\Console\Output\BufferedOutput;
 
 /**
  * Staging against the real database: the entities' camelCase properties
@@ -65,6 +70,30 @@ final class ImportStagingTest extends IntegrationTestCase {
 		self::assertNull($first['beforeValues'], 'before-images are captured at apply time, never at stage');
 
 		self::assertSame($before, count(Server::get(MedicationService::class)->listAll()), 'staging is the whole point: no medication row was written');
+	}
+
+	public function testTheSamePlanillaAsAWorkbookStagesTheSameRowsFromOccToo(): void {
+		$csv = $this->fixtureContents() . "\nF-006;Sexto;;;;Otros;;;;;;;;;;;;\n";
+		$path = sys_get_temp_dir() . '/farmacia-' . bin2hex(random_bytes(6)) . '.xlsx';
+		XlsxWriter::write($path, Csv::rows($csv));
+		$staged = fn (array $doc): array => array_map(
+			static fn (array $row): array => array_diff_key($row, ['id' => 0, 'batchId' => 0]),
+			$doc['rows'],
+		);
+
+		try {
+			$fromCsv = $this->stage($csv);
+			$output = new BufferedOutput();
+			$exit = Server::get(Import::class)->run(new ArrayInput(['archivo' => $path, '--actor' => 'test']), $output);
+		} finally {
+			unlink($path);
+		}
+
+		self::assertSame(0, $exit, $output->fetch());
+		$batch = Server::get(ImportService::class)->batches()[0];
+		$this->createdBatches[] = (int)$batch['id'];
+		self::assertSame(basename($path), $batch['originalFilename']);
+		self::assertSame($staged($fromCsv), $staged(Server::get(ImportService::class)->review((int)$batch['id'])));
 	}
 
 	public function testACorrectionMovesAResolvedRowToStaged(): void {

@@ -7,10 +7,19 @@ declare(strict_types=1);
 namespace OCA\Farmacia\Tests\Unit\Controller;
 
 use OCA\Farmacia\Controller\ImportController;
+use OCA\Farmacia\Db\BreastfeedingLevelMapper;
+use OCA\Farmacia\Db\CategoryMapper;
+use OCA\Farmacia\Db\ChannelMapper;
+use OCA\Farmacia\Db\ImportBatchMapper;
+use OCA\Farmacia\Db\ImportRowMapper;
+use OCA\Farmacia\Db\MedicationMapper;
 use OCA\Farmacia\Exception\InvalidImportException;
 use OCA\Farmacia\Service\ApplyService;
 use OCA\Farmacia\Service\AuditLog;
+use OCA\Farmacia\Service\CsvReader;
 use OCA\Farmacia\Service\ImportService;
+use OCA\Farmacia\Service\MedicationChildren;
+use OCA\Farmacia\Service\MedicationService;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Http;
 use OCP\IRequest;
@@ -105,6 +114,28 @@ final class ImportControllerTest extends TestCase {
 
 		self::assertSame(Http::STATUS_UNPROCESSABLE_ENTITY, $response->getStatus());
 		self::assertSame('El archivo no tiene filas debajo del encabezado.', $response->getData()['message']);
+	}
+
+	public function testAFileThatIsNotAWorkbookIsUnprocessableAndStagesNothing(): void {
+		$request = $this->requestWithFile(['name' => 'planilla.xlsx']);
+		$batches = $this->createMock(ImportBatchMapper::class);
+		$batches->expects(self::never())->method('transactionally');
+		$import = new ImportService(
+			new CsvReader(),
+			$this->createStub(CategoryMapper::class),
+			$this->createStub(ChannelMapper::class),
+			$this->createStub(MedicationMapper::class),
+			$this->createStub(MedicationChildren::class),
+			$batches,
+			$this->createStub(ImportRowMapper::class),
+			$this->createStub(BreastfeedingLevelMapper::class),
+			$this->createStub(MedicationService::class),
+		);
+
+		$response = (new ImportController($request, $import, $this->apply, $this->session, $this->audit))->upload();
+
+		self::assertSame(Http::STATUS_UNPROCESSABLE_ENTITY, $response->getStatus());
+		self::assertSame('El archivo no es una planilla Excel (.xlsx).', $response->getData()['message']);
 	}
 
 	public function testReviewAnswersTheDocument(): void {

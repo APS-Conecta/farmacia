@@ -16,7 +16,7 @@ use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
 
 /**
- * occ farmacia:import <archivo.csv> [--actor=…]
+ * occ farmacia:import <archivo.xlsx|archivo.csv> [--actor=…]
  *
  * The headless half of importing: the browser upload goes through the same
  * ImportService, so the two cannot drift.
@@ -34,8 +34,8 @@ class Import extends Command {
 
 	protected function configure(): void {
 		$this->setName('farmacia:import')
-			->setDescription('Etapa una planilla CSV del vademécum para revisión')
-			->addArgument('archivo', InputArgument::REQUIRED, 'Ruta al archivo .csv')
+			->setDescription('Etapa una planilla Excel o CSV del vademécum para revisión')
+			->addArgument('archivo', InputArgument::REQUIRED, 'Ruta al archivo .xlsx o .csv')
 			// There is no logged-in user on the command line, so the batch
 			// would otherwise record what happened and never who asked for it.
 			->addOption('actor', null, InputOption::VALUE_REQUIRED, 'Quién ejecuta la importación', 'occ')

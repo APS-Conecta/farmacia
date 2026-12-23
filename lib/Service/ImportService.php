@@ -96,7 +96,7 @@ class ImportService {
 			throw new InvalidImportException(sprintf('El actor no puede pasar de %d caracteres.', self::ACTOR_MAX));
 		}
 
-		$read = $this->csv->read($contents);
+		$read = $this->csv->read($contents, $filename);
 		if ($read === []) {
 			throw new InvalidImportException('El archivo no tiene filas debajo del encabezado.');
 		}
