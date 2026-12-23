@@ -7,6 +7,7 @@ declare(strict_types=1);
 
 namespace OCA\Farmacia\Tests\Integration;
 
+use OCA\Farmacia\Db\BreastfeedingLevel;
 use OCA\Farmacia\Db\BreastfeedingLevelMapper;
 use OCA\Farmacia\Db\Category;
 use OCA\Farmacia\Db\CategoryMapper;
@@ -61,6 +62,17 @@ final class VocabularyRemoveRaceTest extends VocabularyRaceTestCase {
 		]);
 	}
 
+	public function testAConcurrentRemoveOfTheLevelASaveJustReadLeavesNoDanglingReference(): void {
+		$wordId = $this->addLevelTracked('Nivel en carrera ' . uniqid());
+
+		$this->race('level', (string)$wordId, $wordId, [
+			'codigo' => 'RACE-212-L-' . uniqid(),
+			'producto' => 'Producto de prueba',
+			'categoryId' => $this->categoryIdBySlug('otros'),
+			'breastfeedingLevelId' => $wordId,
+		]);
+	}
+
 	/**
 	 * Runs one Medicamento save and one remove of the same word on two
 	 * connections, the save parked between its word read and its write, then
@@ -89,9 +101,11 @@ final class VocabularyRemoveRaceTest extends VocabularyRaceTestCase {
 		// exactly the dangling reference the in-use guard exists to prevent.
 		if ($saveRefusal === null) {
 			$stored = Server::get(MedicationService::class)->read((int)$this->created[array_key_last($this->created)]);
-			$referenced = $vocabulary === 'category'
-				? [$stored['categoryId']]
-				: $stored['abastece'];
+			$referenced = match ($vocabulary) {
+				'category' => [$stored['categoryId']],
+				'channel' => $stored['abastece'],
+				'level' => [$stored['breastfeedingLevelId']],
+			};
 			foreach ($referenced as $wordIdStored) {
 				try {
 					$this->wordMapper($vocabulary)->find((int)$wordIdStored);
@@ -115,9 +129,11 @@ final class VocabularyRemoveRaceTest extends VocabularyRaceTestCase {
 	 * the seam the interleaving is forced through.
 	 */
 	private function saveOnTheParentConnection(string $vocabulary, string $dir): MedicationService {
-		$parked = $vocabulary === 'category'
-			? new ParkedCategoryMapper($this->db(), $dir, self::PARK_DEADLINE_MS)
-			: new ParkedChannelMapper($this->db(), $dir, self::PARK_DEADLINE_MS);
+		$parked = match ($vocabulary) {
+			'category' => new ParkedCategoryMapper($this->db(), $dir, self::PARK_DEADLINE_MS),
+			'channel' => new ParkedChannelMapper($this->db(), $dir, self::PARK_DEADLINE_MS),
+			'level' => new ParkedLevelMapper($this->db(), $dir, self::PARK_DEADLINE_MS),
+		};
 
 		return new MedicationService(
 			Server::get(MedicationMapper::class),
@@ -125,19 +141,21 @@ final class VocabularyRemoveRaceTest extends VocabularyRaceTestCase {
 			Server::get(MedicationRestrictionMapper::class),
 			Server::get(MedicationAbasteceMapper::class),
 			$vocabulary === 'category' ? $parked : Server::get(CategoryMapper::class),
-			$vocabulary === 'category' ? Server::get(ChannelMapper::class) : $parked,
+			$vocabulary === 'channel' ? $parked : Server::get(ChannelMapper::class),
 			Server::get(VocabularyService::class),
 			Server::get(MedicationChildren::class),
 			Server::get(IUserManager::class),
-			Server::get(BreastfeedingLevelMapper::class),
+			$vocabulary === 'level' ? $parked : Server::get(BreastfeedingLevelMapper::class),
 		);
 	}
 
-	/** @return CategoryMapper|ChannelMapper the mapper of the vocabulary under race */
-	private function wordMapper(string $vocabulary): CategoryMapper|ChannelMapper {
-		return $vocabulary === 'category'
-			? Server::get(CategoryMapper::class)
-			: Server::get(ChannelMapper::class);
+	/** @return CategoryMapper|ChannelMapper|BreastfeedingLevelMapper the mapper of the vocabulary under race */
+	private function wordMapper(string $vocabulary): CategoryMapper|ChannelMapper|BreastfeedingLevelMapper {
+		return Server::get(match ($vocabulary) {
+			'category' => CategoryMapper::class,
+			'channel' => ChannelMapper::class,
+			'level' => BreastfeedingLevelMapper::class,
+		});
 	}
 }
 
@@ -180,6 +198,24 @@ final class ParkedChannelMapper extends ChannelMapper {
 	}
 
 	public function find(int $id): Channel {
+		$word = parent::find($id);
+		parkParentUntilChildAnswers($this->signals, $this->deadlineMs);
+
+		return $word;
+	}
+}
+
+/** The breastfeeding level mirror of ParkedCategoryMapper. */
+final class ParkedLevelMapper extends BreastfeedingLevelMapper {
+	public function __construct(
+		IDBConnection $db,
+		private readonly string $signals,
+		private readonly int $deadlineMs,
+	) {
+		parent::__construct($db);
+	}
+
+	public function find(int $id): BreastfeedingLevel {
 		$word = parent::find($id);
 		parkParentUntilChildAnswers($this->signals, $this->deadlineMs);
 

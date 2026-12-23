@@ -39,10 +39,13 @@ use Throwable;
  * rule runs over.
  */
 class VocabularyService {
-	/** farmacia_category.label and farmacia_abastece.label are VARCHAR(128). */
+	/** farmacia_category.label, farmacia_abastece.label and farmacia_breastfeeding.name are VARCHAR(128). */
 	private const LABEL_LENGTH = 128;
 
 	private const NAME_TAKEN = 'Ya existe %s con ese nombre.';
+
+	/** A Nivel de lactancia's colours. */
+	private const COLOURS = ['red', 'orange', 'green', 'grey'];
 
 	public function __construct(
 		private CategoryMapper $categories,
@@ -91,6 +94,77 @@ class VocabularyService {
 		$this->addWord($this->channels, Channel::class, $label, 'un canal');
 
 		return $this->abastece();
+	}
+
+	/** A new level goes last, as the one of least risk, in grey. */
+	public function addBreastfeedingLevel(string $name): array {
+		$clean = $this->cleanLabel($name);
+		$this->refusingATakenName('un nivel', fn () => $this->transactionally(function () use ($clean): void {
+			$this->lockVocabulary($this->levels);
+			$this->refuseIfLevelNameTaken($clean, null);
+			$level = new BreastfeedingLevel();
+			$level->setName($clean);
+			$level->setColour('grey');
+			$orders = array_map(static fn ($other) => $other->getSortOrder(), $this->levels->findAll());
+			$level->setSortOrder(max([0, ...$orders]) + 1);
+			$this->levels->insert($level);
+		}));
+
+		return $this->breastfeedingLevels();
+	}
+
+	/**
+	 * Renames, recolours or moves one level; what is null or 0 stays. A move swaps it with the
+	 * neighbour above (-1) or below (1) and does nothing past either end.
+	 *
+	 * @throws \OCP\AppFramework\Db\DoesNotExistException when no level carries that id
+	 * @throws InvalidVocabularyException on a name or colour this app does not store
+	 */
+	public function updateBreastfeedingLevel(int $id, ?string $name = null, ?string $colour = null, int $move = 0): array {
+		if ($colour !== null && !in_array($colour, self::COLOURS, true)) {
+			throw new InvalidVocabularyException('Elige uno de los cuatro colores: rojo, naranja, verde o gris.');
+		}
+		$this->refusingATakenName('un nivel', fn () => $this->transactionally(function () use ($id, $name, $colour, $move): void {
+			$this->lockVocabulary($this->levels);
+			$level = $this->levels->find($id);
+			if ($name !== null) {
+				$clean = $this->cleanLabel($name);
+				$this->refuseIfLevelNameTaken($clean, $id);
+				$level->setName($clean);
+			}
+			if ($colour !== null) {
+				$level->setColour($colour);
+			}
+			$this->levels->update($level);
+			if ($move !== 0) {
+				$this->moveLevel($id, $move <=> 0);
+			}
+		}));
+
+		return $this->breastfeedingLevels();
+	}
+
+	/**
+	 * `removeCategory()` for a level: the row is locked before the count, so a Medicamento save
+	 * using it and this remove never both land.
+	 *
+	 * @throws \OCP\AppFramework\Db\DoesNotExistException when no level carries that id
+	 * @throws InvalidVocabularyException while any medication, live or retired, has it
+	 */
+	public function removeBreastfeedingLevel(int $id): array {
+		return $this->transactionally(function () use ($id): array {
+			$level = $this->lockWord($this->levels, $id);
+			$count = $this->medications->countByBreastfeedingLevel($id);
+			$this->refuseIfInUse(
+				$count,
+				$level->getName(),
+				$count === 1 ? 'medicamento con este nivel' : 'medicamentos con este nivel',
+				'Cámbialo en cada medicamento',
+			);
+			$this->levels->delete($level);
+
+			return $this->breastfeedingLevels();
+		});
 	}
 
 	/**
@@ -190,12 +264,14 @@ class VocabularyService {
 	 * vocabulary that holds rows, an overlapping add or rename blocks
 	 * here until the earlier one has committed, and the name check that
 	 * follows the lock sees the word that write committed; two adds
-	 * racing on an empty vocabulary lock no rows and never block, and
-	 * the unique slug index refuses the colliding pair — so of two
-	 * writes whose labels fold to the same word exactly one is
-	 * refused.
+	 * racing on an empty vocabulary lock no rows and never block. For
+	 * categories and channels the unique slug index refuses the colliding
+	 * pair, so of two writes whose labels fold to the same word exactly
+	 * one is refused; a level has no slug and its unique index compares
+	 * exact names, so with no level left two racing adds whose names
+	 * differ only in case or accents can both land.
 	 */
-	private function lockVocabulary(CategoryMapper|ChannelMapper $mapper): void {
+	private function lockVocabulary(CategoryMapper|ChannelMapper|BreastfeedingLevelMapper $mapper): void {
 		$qb = $this->db->getQueryBuilder();
 		$qb->update($mapper->getTableName())
 			->set('id', 'id')
@@ -245,12 +321,17 @@ class VocabularyService {
 		$word->setSlug($slug);
 		$word->setLabel($clean);
 
+		$this->refusingATakenName($kind, fn () => $this->transactionally(function () use ($mapper, $clean, $kind, $word): void {
+			$this->lockVocabulary($mapper);
+			$this->refuseIfNameTaken($mapper, $clean, null, $kind);
+			$mapper->insert($word);
+		}));
+	}
+
+	/** The unique index's refusal, said as the name check says it. */
+	private function refusingATakenName(string $kind, callable $write): void {
 		try {
-			$this->transactionally(function () use ($mapper, $clean, $kind, $word): void {
-				$this->lockVocabulary($mapper);
-				$this->refuseIfNameTaken($mapper, $clean, null, $kind);
-				$mapper->insert($word);
-			});
+			$write();
 		} catch (DbException $e) {
 			if ($e->getReason() !== DbException::REASON_UNIQUE_CONSTRAINT_VIOLATION) {
 				throw $e;
@@ -294,6 +375,30 @@ class VocabularyService {
 		}
 	}
 
+	/** `refuseIfNameTaken()` for a level, which has no slug: two names that fold alike are one name. */
+	private function refuseIfLevelNameTaken(string $name, ?int $own): void {
+		foreach ($this->levels->findAll() as $level) {
+			if ((int)$level->getId() !== $own && self::slugFor($level->getName()) === self::slugFor($name)) {
+				throw new InvalidVocabularyException(sprintf(self::NAME_TAKEN, 'un nivel'));
+			}
+		}
+	}
+
+	/** Swaps the level with its neighbour and renumbers the whole order. */
+	private function moveLevel(int $id, int $step): void {
+		$levels = array_values($this->levels->findAll());
+		$from = array_search($id, array_map(static fn ($level) => (int)$level->getId(), $levels), true);
+		$to = $from + $step;
+		if (!isset($levels[$to])) {
+			return;
+		}
+		[$levels[$from], $levels[$to]] = [$levels[$to], $levels[$from]];
+		foreach ($levels as $position => $level) {
+			$level->setSortOrder($position + 1);
+			$this->levels->update($level);
+		}
+	}
+
 	/**
 	 * The removal guard, territorio#ADR-0016's shape: called before any deletion, never
 	 * after, and the count is the caller's — what would be orphaned, not
@@ -324,8 +429,8 @@ class VocabularyService {
 	 * joins a medication's GES numbers and channels with the separator, so
 	 * a vocabulary label carrying it would come back from a spreadsheet as
 	 * two values — the word is refused where it is typed rather than
-	 * corrupted where it is exported. Both vocabularies: one rule, stated
-	 * once, over both tables.
+	 * corrupted where it is exported. All three vocabularies: one rule,
+	 * stated once, over the three tables.
 	 *
 	 * The fold refusal holds for both doors: the import resolves a word
 	 * by the fold of its label, so a label with no letter or number would

@@ -138,10 +138,19 @@ class MedicationMapper extends QBMapper {
 	 * looking at".
 	 */
 	public function countByCategory(int $categoryId): int {
+		return $this->countBy('category_id', $categoryId);
+	}
+
+	/** The level mirror of countByCategory(), retired medications included. */
+	public function countByBreastfeedingLevel(int $levelId): int {
+		return $this->countBy('breastfeeding_level_id', $levelId);
+	}
+
+	private function countBy(string $column, int $id): int {
 		$qb = $this->db->getQueryBuilder();
 		$qb->select($qb->func()->count('*'))
 			->from($this->getTableName())
-			->where($qb->expr()->eq('category_id', $qb->createNamedParameter($categoryId, IQueryBuilder::PARAM_INT)));
+			->where($qb->expr()->eq($column, $qb->createNamedParameter($id, IQueryBuilder::PARAM_INT)));
 		$result = $qb->executeQuery();
 		$count = (int)$result->fetchOne();
 		$result->closeCursor();

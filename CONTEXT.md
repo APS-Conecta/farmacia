@@ -32,6 +32,10 @@ _Avoid_: familia, clase ATC (it is not the ATC classification).
 **Sin disponibilidad**: an editor's mark on a Medicamento the pharmacy cannot give, with the date it
 began. It counts nothing (ADR-0004): no quantity, note, alternative or end date.
 
+**Nivel de lactancia**: a per-instance vocabulary of breastfeeding advice, most risk first, each with
+one of four colours; it starts with «Evitar», «Precaución» and «Compatible». A Medicamento has one or
+none. Empty = no data (not the same as compatible).
+
 **Categoría FDA**: A, B, C, D or X in pregnancy. Empty = no data (not the same as safe).
 
 **Nota de embarazo**: optional free text beside the Categoría FDA. A note without a letter is still

@@ -2021,7 +2021,7 @@ describe('the left menu is the editors\' workplace (#198)', () => {
 	}))
 
 	it('offers the list, the three actions and the Configuración pages with their counts', () => {
-		expect(entries()).toEqual(['Medicamentos2', 'Agregar medicamento', 'Importar planilla', 'Exportar planilla', 'Configuración', 'Trazadores0', 'Categorías1', 'Canales de abastece1'])
+		expect(entries()).toEqual(['Medicamentos2', 'Agregar medicamento', 'Importar planilla', 'Exportar planilla', 'Configuración', 'Trazadores0', 'Categorías1', 'Niveles de lactancia3', 'Canales de abastece1'])
 		for (const text of ['Agregar medicamento', 'Importar planilla', 'Exportar planilla']) {
 			expect(button(text).find('svg').exists(), text).toBe(true)
 		}
@@ -2592,5 +2592,53 @@ describe('the form warns when the same Medicamento already exists (#206)', () =>
 		await chooseUnit('mg')
 
 		expect(warning()).toBeNull()
+	})
+})
+
+describe('App Niveles de lactancia (#212)', () => {
+	const LEVELS_BUTTON = 'Niveles de lactancia'
+	const AFTER = [{ id: 9, name: 'Nivel ficticio', colour: 'grey' }, ...STATE.breastfeedingLevels]
+
+	it('the menu opens the levels in order, counting the Medicamentos of each', async () => {
+		const { medications } = STATE
+		STATE.medications = [{ ...A, breastfeedingLevelId: 1 }, B]
+		wrapper.unmount()
+		wrapper = mount(App)
+		STATE.medications = medications
+		await openVocabulary(LEVELS_BUTTON)
+
+		expect(vocabularyPage().props('entries').map((e) => e.label)).toEqual(['Evitar', 'Precaución', 'Compatible'])
+		expect(vocabularyPage().props('uses')).toEqual({ 1: 1 })
+		expect(vocabularyPage().text()).toContain('El embarazo usa las categorías FDA (A, B, C, D y X). Esa clasificación es fija.')
+	})
+
+	it.each([
+		['create', 'post', 'Nivel ficticio', ['/apps/farmacia/levels', { label: 'Nivel ficticio' }]],
+		['update', 'put', { slug: 1, label: 'Nivel ficticio' }, ['/apps/farmacia/levels/1', { label: 'Nivel ficticio' }]],
+		['update', 'put', { slug: 1, colour: 'red' }, ['/apps/farmacia/levels/1', { colour: 'red' }]],
+		['update', 'put', { slug: 1, move: -1 }, ['/apps/farmacia/levels/1', { move: -1 }]],
+		['remove', 'delete', 1, ['/apps/farmacia/levels/1']],
+	])('«%s» sends its write and the answer becomes the levels the list and the form read', async (event, verb, payload, sent) => {
+		await openVocabulary(LEVELS_BUTTON)
+		const request = hold(verb)
+		vocabularyPage().vm.$emit(event, payload)
+		await request.resolve(AFTER)
+
+		expect(axios[verb]).toHaveBeenCalledWith(...sent)
+		expect(wrapper.vm.breastfeedingLevels).toEqual(AFTER)
+		expect(vocabularyPage().props('entries').map((e) => e.label)[0]).toBe('Nivel ficticio')
+		expect(wrapper.vm.categories).toEqual(STATE.categories)
+		expect(wrapper.vm.abastece).toEqual(STATE.abastece)
+	})
+
+	it('a refused removal shows its sentence on the page and keeps the levels', async () => {
+		const sentence = 'No se puede quitar «Evitar»: hay 1 medicamento con este nivel.'
+		await openVocabulary(LEVELS_BUTTON)
+		const request = hold('delete')
+		vocabularyPage().vm.$emit('remove', 3)
+		await request.reject({ response: { status: 422, data: { message: sentence } } })
+
+		expect(vocabularyPage().text()).toContain(sentence)
+		expect(wrapper.vm.breastfeedingLevels).toEqual(STATE.breastfeedingLevels)
 	})
 })

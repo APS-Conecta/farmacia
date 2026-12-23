@@ -43,6 +43,12 @@ return [
 		['name' => 'abastece#create', 'url' => '/abastece', 'verb' => 'POST'],
 		['name' => 'abastece#update', 'url' => '/abastece/{slug}', 'verb' => 'PUT'],
 		['name' => 'abastece#destroy', 'url' => '/abastece/{slug}', 'verb' => 'DELETE'],
+		// Niveles de lactancia have no slug: they are addressed by id.
+		['name' => 'level#create', 'url' => '/levels', 'verb' => 'POST'],
+		['name' => 'level#update', 'url' => '/levels/{id}', 'verb' => 'PUT',
+			'requirements' => ['id' => '\d+']],
+		['name' => 'level#destroy', 'url' => '/levels/{id}', 'verb' => 'DELETE',
+			'requirements' => ['id' => '\d+']],
 
 		// Nothing lands in the medication tables until the batch is applied
 		// from its review. The occ command runs through the same service, so

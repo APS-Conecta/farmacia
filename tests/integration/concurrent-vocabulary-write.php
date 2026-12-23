@@ -42,8 +42,8 @@ const LOCK_TIMEOUT_MS = 10000;
 const READ_SIGNAL_DEADLINE_MS = 30000;
 
 /**
- * argv: the vocabulary (category or channel), the operation (remove, add
- * or rename), the slug or label the operation addresses, the new label
+ * argv: the vocabulary (category, channel or level), the operation (remove, add
+ * or rename), the slug, label or level id the operation addresses, the new label
  * for a rename (a dash for the operations that take one argument), and
  * the signals directory the parent made.
  */
@@ -51,12 +51,16 @@ const READ_SIGNAL_DEADLINE_MS = 30000;
 [$method, $done] = match ([$vocabulary, $operation]) {
 	['category', 'remove'] => ['removeCategory', 'removed'],
 	['channel', 'remove'] => ['removeChannel', 'removed'],
+	['level', 'remove'] => ['removeBreastfeedingLevel', 'removed'],
 	['category', 'add'] => ['addCategory', 'added'],
 	['channel', 'add'] => ['addChannel', 'added'],
 	['category', 'rename'] => ['renameCategory', 'renamed'],
 	['channel', 'rename'] => ['renameChannel', 'renamed'],
 };
 $arguments = $operation === 'rename' ? [$argument, $newLabel] : [$argument];
+if ($vocabulary === 'level') {
+	$arguments = [(int)$argument];
+}
 
 Server::get(IDBConnection::class)->executeStatement('SET lock_timeout = ' . LOCK_TIMEOUT_MS);
 
