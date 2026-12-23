@@ -478,3 +478,12 @@ describe('ImportPage and the retired Medicamentos the Planilla brings back', () 
 		expect(document.querySelectorAll('.import-page__row input')).toHaveLength(0)
 	})
 })
+
+describe('choosing the file', () => {
+	it('offers the empty template as a download', () => {
+		dialog(null)
+
+		const link = [...document.querySelectorAll('a')].find((a) => a.textContent.trim() === 'Descargar plantilla vacía')
+		expect(link.getAttribute('href')).toMatch(/\/apps\/farmacia\/export\/template$/)
+	})
+})

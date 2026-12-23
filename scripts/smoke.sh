@@ -227,6 +227,10 @@ expect "$(web -o /dev/null -w '%{content_type}' "http://localhost/index.php/apps
 	'spreadsheetml.sheet' \
 	"an editor's ?format=xlsx downloads the Excel workbook" \
 	"?format=xlsx did not answer with a workbook"
+expect "$(web -o /dev/null -w '%{content_type}' "http://localhost/index.php/apps/$APP/export/template")" \
+	'spreadsheetml.sheet' \
+	"an editor downloads the empty Planilla" \
+	"/export/template did not answer with a workbook"
 
 # --- the icon ----------------------------------------------------------------
 # The navigation endpoint reports a path whether or not the file exists; what

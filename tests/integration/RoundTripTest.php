@@ -16,6 +16,7 @@ use OCA\Farmacia\Service\ExportService;
 use OCA\Farmacia\Service\MedicationService;
 use OCA\Farmacia\Service\VocabularyService;
 use OCP\Server;
+use ZipArchive;
 
 /**
  * The round-trip pair's proof: the export re-imported reads unchanged, row
@@ -259,5 +260,34 @@ final class RoundTripTest extends IntegrationTestCase {
 		}
 
 		self::fail("the channel \"$label\" was not created");
+	}
+
+	public function testAFilledTemplateKeepsTheZerosOfItsCodigo(): void {
+		$path = (string)tempnam(sys_get_temp_dir(), 'farmacia');
+		try {
+			file_put_contents($path, $this->exports->template()['body']);
+			$zip = new ZipArchive();
+			$zip->open($path);
+			// A typed row, as a spreadsheet saves one into a column formatted as text.
+			$zip->addFromString('xl/worksheets/sheet1.xml', str_replace(
+				'</sheetData>',
+				'<row r="2"><c r="A2" s="1" t="inlineStr"><is><t>007</t></is></c>'
+					. '<c r="B2" t="inlineStr"><is><t>Producto ficticio</t></is></c></row></sheetData>',
+				(string)$zip->getFromName('xl/worksheets/sheet1.xml'),
+			));
+			$zip->close();
+
+			$review = $this->stage((string)file_get_contents($path), 'farmacia-plantilla.xlsx');
+		} finally {
+			unlink($path);
+		}
+
+		self::assertSame(['007'], array_column($review['rows'], 'codigo'));
+	}
+
+	public function testAnUnfilledTemplateSaysItHasNoRows(): void {
+		$this->expectException(InvalidImportException::class);
+		$this->expectExceptionMessage('El archivo no tiene filas debajo del encabezado.');
+		$this->stage($this->exports->template()['body'], 'farmacia-plantilla.xlsx');
 	}
 }

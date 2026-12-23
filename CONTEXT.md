@@ -32,10 +32,6 @@ _Avoid_: familia, clase ATC (it is not the ATC classification).
 **Sin disponibilidad**: an editor's mark on a Medicamento the pharmacy cannot give, with the date it
 began. It counts nothing (ADR-0004): no quantity, note, alternative or end date.
 
-**Nivel de lactancia**: a per-instance vocabulary of breastfeeding advice, most risk first, each with
-one of four colours; it starts with «Evitar», «Precaución» and «Compatible». A Medicamento has one or
-none. Empty = no data (not the same as compatible).
-
 **Categoría FDA**: A, B, C, D or X in pregnancy. Empty = no data (not the same as safe).
 
 **Nota de embarazo**: optional free text beside the Categoría FDA. A note without a letter is still
@@ -52,7 +48,8 @@ No level is «sin dato», not the same as compatible. The app ships no breastfee
 «Editar» turns it into the form.
 
 **Planilla**: the spreadsheet that goes into and out of the app (Excel or CSV). The database
-is the source of truth; the Planilla is a projection.
+is the source of truth; the Planilla is a projection. The empty template («plantilla vacía») is a
+Planilla with the headings and no rows.
 
 **Lote**: a reviewable and revertible import run, with its author and time.
 

@@ -80,6 +80,14 @@
 				Revisar
 			</NcButton>
 
+			<!-- A plain link: the browser navigates to the download, as it does for the export. -->
+			<NcButton
+				class="import-page__review"
+				variant="tertiary"
+				:href="templateUrl">
+				Descargar plantilla vacía
+			</NcButton>
+
 			<!--
 				Not an audit log — a batch staged before lunch reopens here
 				after the page closed (ImportBatchMapper::findRecent's own
@@ -247,6 +255,7 @@
 </template>
 
 <script>
+import { generateUrl } from '@nextcloud/router'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
@@ -282,6 +291,7 @@ export default {
 			// FDA_OPTIONS doctrine) — the label maps ride data.
 			FIELD_LABELS,
 			BATCH_STATE_LABELS,
+			templateUrl: generateUrl('/apps/farmacia/export/template'),
 			file: null,
 			/** The GROUPS id on screen. */
 			group: 'problems',
