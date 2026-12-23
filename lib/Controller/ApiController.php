@@ -7,6 +7,7 @@ declare(strict_types=1);
 namespace OCA\Farmacia\Controller;
 
 use APS\Common\Refusal;
+use APS\Common\RefusesOcs;
 use APS\Common\Text;
 use OCA\Farmacia\AppInfo\Application;
 use OCA\Farmacia\Service\AuditLog;
@@ -48,6 +49,8 @@ use OCP\IRequest;
  */
 #[OpenAPI(scope: OpenAPI::SCOPE_DEFAULT)]
 class ApiController extends OCSController {
+	use RefusesOcs;
+
 	/**
 	 * Reads: a ceiling against a runaway consumer, not a quota (epi's own
 	 * words) — the list is one document off local reads, and a consumer
@@ -327,15 +330,5 @@ class ApiController extends OCSController {
 		$value = trim((string)$value);
 
 		return $value === '' ? null : $value;
-	}
-
-	private function refuse(string $message): DataResponse {
-		// The create/update refusals only — understood and refused, the app's
-		// 422 discipline. index()'s unintelligible-query refusals answer 400
-		// inline, where they happen, so the two statuses cannot be confused
-		// by a shared door. The trait (APS\Common\Refuses) is the internal
-		// doors' one mapping; this half stays a DataResponse because the OCS
-		// envelope is not a JSONResponse.
-		return new DataResponse(['message' => $message], Http::STATUS_UNPROCESSABLE_ENTITY);
 	}
 }
