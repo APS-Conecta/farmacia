@@ -3,6 +3,7 @@ import { mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it } from 'vitest'
 import { nextTick } from 'vue'
 import VocabularyPage from './VocabularyPage.vue'
+import { findButtonIn } from '../test-support.js'
 
 const ENTRIES = [{ id: 1, slug: 'renombrable', label: 'Renombrable' }]
 const RENAMED = [{ id: 1, slug: 'renombrable', label: 'Nuevo nombre' }]
@@ -148,7 +149,7 @@ describe('VocabularyPage landed writes', () => {
 		document.querySelector('[aria-label="Quitar «Renombrable»"]').click()
 		await nextTick()
 		const row = document.querySelector('.vocabulary-page__confirm').closest('li')
-		;[...row.querySelectorAll('button')].find((button) => button.textContent.trim() === 'Quitar').click()
+		findButtonIn('Quitar', row).click()
 		expect(wrapper.emitted('remove')).toEqual([['renombrable']])
 
 		await wrapper.setProps({ entries: [] })
@@ -174,12 +175,6 @@ describe('VocabularyPage landed writes', () => {
 })
 
 describe('VocabularyPage busy writes (#71)', () => {
-	/** The button the page shows, by its text. */
-	function buttonInPage(text) {
-		return [...document.querySelectorAll('button')]
-			.find((candidate) => candidate.textContent.trim() === text)
-	}
-
 	/** The Enter key a person presses in one of the page's fields. */
 	async function pressEnter(field) {
 		field.dispatchEvent(new window.KeyboardEvent('keyup', { key: 'Enter', bubbles: true }))
@@ -192,15 +187,15 @@ describe('VocabularyPage busy writes (#71)', () => {
 		await nextTick()
 
 		// The adder: Agregar stays disabled with text in it, Enter emits nothing.
-		expect(buttonInPage('Agregar').disabled).toBe(true)
+		expect(findButtonIn('Agregar').disabled).toBe(true)
 		await pressEnter(document.querySelector('.vocabulary-page__add input'))
 		expect(wrapper.emitted('create')).toBeUndefined()
 
 		// The confirm row: its Quitar stays disabled while the removal flies.
 		document.querySelector('[aria-label="Quitar «Renombrable»"]').click()
 		await nextTick()
-		expect(buttonInPage('Quitar').disabled).toBe(true)
-		buttonInPage('Cancelar').click()
+		expect(findButtonIn('Quitar').disabled).toBe(true)
+		findButtonIn('Cancelar').click()
 		await nextTick()
 
 		// The rename field: Guardar stays disabled with text in it, Enter
@@ -208,7 +203,7 @@ describe('VocabularyPage busy writes (#71)', () => {
 		await openRename()
 		wrapper.vm.draftLabel = 'Nuevo nombre'
 		await nextTick()
-		expect(buttonInPage('Guardar').disabled).toBe(true)
+		expect(findButtonIn('Guardar').disabled).toBe(true)
 		await pressEnter(document.querySelector('.vocabulary-page__row input'))
 		expect(wrapper.emitted('update')).toBeUndefined()
 		expect(wrapper.vm.editing).toBe('renombrable')

@@ -7,6 +7,7 @@ import NcSelect from '@nextcloud/vue/components/NcSelect'
 import App from './App.vue'
 import ImportPage from './components/ImportPage.vue'
 import VocabularyPage from './components/VocabularyPage.vue'
+import { findButton, findButtonIn, refusal } from './test-support.js'
 
 /**
  * The app-root harness (#40): the real App with its real list, form and
@@ -113,12 +114,8 @@ async function menu(name) {
 	await entry.trigger('click')
 }
 
-function button(text) {
-	return wrapper.findAll('button').find((candidate) => candidate.text() === text)
-}
-
 async function click(text) {
-	await button(text).trigger('click')
+	await findButton(wrapper, text).trigger('click')
 }
 
 /** The way to a retired Medicamento: a search that names it. */
@@ -202,7 +199,7 @@ async function expectReleased() {
 }
 
 const SENTENCE = 'El código «F-002» ya existe.'
-const REFUSED = { response: { status: 422, data: { message: SENTENCE } } }
+const REFUSED = refusal(SENTENCE)
 
 function errorCard() {
 	const card = wrapper.find('.app-sidebar .notecard--error')
@@ -310,7 +307,7 @@ describe('a Retirar in flight holds the sidebar on its record (#40)', () => {
 			await attempt()
 			expect(sidebarName()).toBe('Amoxicilina')
 		}
-		expect(button('Retirar').attributes('disabled')).toBeDefined()
+		expect(findButton(wrapper, 'Retirar').attributes('disabled')).toBeDefined()
 
 		await request.resolve({ ...A, retired: true })
 
@@ -326,7 +323,7 @@ describe('a Restaurar in flight holds the sidebar on its record (#40)', () => {
 		const request = hold('post')
 		await click('Restaurar')
 
-		expect(button('Restaurar').attributes('disabled')).toBeDefined()
+		expect(findButton(wrapper, 'Restaurar').attributes('disabled')).toBeDefined()
 		await type({ Buscar: '' })
 		await select('Losartán')
 		expect(sidebarName()).toBe('Clorfenamina')
@@ -335,7 +332,7 @@ describe('a Restaurar in flight holds the sidebar on its record (#40)', () => {
 
 		expect(rowNames()).toContain('Clorfenamina')
 		expect(sidebarName()).toBe('Clorfenamina')
-		expect(button('Editar').attributes('disabled')).toBeUndefined()
+		expect(findButton(wrapper, 'Editar').attributes('disabled')).toBeUndefined()
 	})
 })
 
@@ -394,7 +391,7 @@ describe('a write in flight locks the form controls (#98)', () => {
 
 		// While the write flies, no control of the form is editable.
 		expectEveryControlLocked()
-		expect(button('Cancelar').attributes('disabled')).toBeDefined()
+		expect(findButton(wrapper, 'Cancelar').attributes('disabled')).toBeDefined()
 
 		await request.resolve(stored)
 
@@ -511,13 +508,12 @@ const REVERT = batch({ id: 13, isRevert: true, revertsId: 12, updated: 37, skipp
 const ALREADY_UNDONE = 'Ese lote ya está deshecho.'
 
 /** The import page's buttons are in the wrapper; NcDialog teleports the export's into the document. */
-function dialogButton(text) {
-	return button(text)?.element ?? [...document.querySelectorAll('button')]
-		.find((candidate) => candidate.textContent.trim() === text)
+function buttonOrDialog(text) {
+	return findButton(wrapper, text)?.element ?? findButtonIn(text)
 }
 
 async function clickInDialog(text) {
-	dialogButton(text).click()
+	buttonOrDialog(text).click()
 	await flushPromises()
 }
 
@@ -549,7 +545,7 @@ describe('App lote undo (#43)', () => {
 		expect(wrapper.find('.import-page').exists()).toBe(true)
 		expect(wrapper.text()).toContain('37 deshechos')
 		expect(wrapper.text()).toContain('3 sin deshacer')
-		expect(dialogButton('Deshacer')).toBeUndefined()
+		expect(buttonOrDialog('Deshacer')).toBeUndefined()
 		expect(wrapper.findComponent(ImportPage).props('busy')).toBe(false)
 
 		await clickInDialog(BACK)
@@ -568,7 +564,7 @@ describe('App lote undo (#43)', () => {
 
 	it('shows a refused undo and never reloads', async () => {
 		await openImport()
-		axios.post.mockRejectedValueOnce({ response: { status: 422, data: { message: ALREADY_UNDONE } } })
+		axios.post.mockRejectedValueOnce(refusal(ALREADY_UNDONE))
 
 		await clickInDialog('Deshacer')
 
@@ -677,7 +673,7 @@ describe('an apply or an undo reads both lists again (#274)', () => {
 		await clickInDialog(BACK)
 		expect(rowNames()).toEqual(['Losartán'])
 		await type({ Buscar: 'Amoxicilina' })
-		expect(button('Ver ficha')).toBeDefined()
+		expect(findButton(wrapper, 'Ver ficha')).toBeDefined()
 		expect(reload).not.toHaveBeenCalled()
 	})
 
@@ -765,14 +761,14 @@ describe('a late list read does not undo the undo (#96)', () => {
 		const stale = await undoOnAHeldListRead()
 
 		expect(wrapper.text()).toContain('37 deshechos')
-		expect(dialogButton('Deshacer')).toBeUndefined()
+		expect(buttonOrDialog('Deshacer')).toBeUndefined()
 
 		// The list from before the undo answers the open-time read.
 		await stale.resolve([APPLIED])
 
 		expect(wrapper.text()).toContain('37 deshechos')
 		expect(wrapper.text()).toContain('3 sin deshacer')
-		expect(dialogButton('Deshacer')).toBeUndefined()
+		expect(buttonOrDialog('Deshacer')).toBeUndefined()
 	})
 
 	it('drops the refusal sentence of a superseded read, keeping the log line', async () => {
@@ -806,7 +802,7 @@ const REVIEW = { batch: STAGED, rows: [] }
 /** A review with a row to apply, so «Aplicar» takes the press. */
 const APPLIABLE = { batch: STAGED, rows: [{ id: 1, batchId: 7, lineNumber: 2, codigo: 'F-009', payload: {}, disposition: 'create', status: 'staged', notes: null }] }
 const UPLOAD_SENTENCE = 'El archivo no tiene filas debajo del encabezado.'
-const UPLOAD_REFUSAL = { response: { status: 422, data: { message: UPLOAD_SENTENCE } } }
+const UPLOAD_REFUSAL = refusal(UPLOAD_SENTENCE)
 
 /** The import page, remounted on every open (v-if). */
 function importPage() {
@@ -1306,7 +1302,7 @@ describe('the import reloads keep the view (#94)', () => {
 	/** Each import refusal, driven the way a person drives it. */
 	const refusedImports = [
 		['a refused Deshacer, also after Volver', async () => {
-			axios.post.mockRejectedValueOnce({ response: { status: 422, data: { message: ALREADY_UNDONE } } })
+			axios.post.mockRejectedValueOnce(refusal(ALREADY_UNDONE))
 			await clickInDialog('Deshacer')
 			await clickInDialog(BACK)
 		}],
@@ -1421,7 +1417,7 @@ describe('the filter banner (#196)', () => {
 		await click('Ver ficha')
 
 		expect(sidebarName()).toBe('Clorfenamina')
-		expect(button('Restaurar')).toBeDefined()
+		expect(findButton(wrapper, 'Restaurar')).toBeDefined()
 	})
 
 	it('folds the dropdowns behind «Filtros» on a phone, which says how many are chosen', async () => {
@@ -1449,7 +1445,7 @@ const ADDED = { id: 2, slug: 'antibioticos', label: 'Antibióticos' }
 const CATEGORIES_AFTER = [...STATE.categories, ADDED]
 const ABASTECE_AFTER = [...STATE.abastece, ADDED]
 const TAKEN = 'Ya existe una categoría con ese nombre.'
-const TAKEN_REFUSAL = { response: { status: 422, data: { message: TAKEN } } }
+const TAKEN_REFUSAL = refusal(TAKEN)
 
 /** The left menu's «Configuración» entries open either vocabulary. */
 async function openVocabulary(entry) {
@@ -1710,13 +1706,13 @@ describe('App, for a person who does not edit', () => {
 		await resize(screen)
 
 		expect(wrapper.find('.app-navigation').exists()).toBe(false)
-		expect(button('Menú')).toBeUndefined()
+		expect(findButton(wrapper, 'Menú')).toBeUndefined()
 	})
 
 	it('shows no write or export action', () => {
 		expect(rowNames()).toEqual(['Amoxicilina', 'Losartán'])
 		for (const text of ['Importar planilla', 'Exportar planilla', 'Agregar medicamento']) {
-			expect(button(text)).toBeUndefined()
+			expect(findButton(wrapper, text)).toBeUndefined()
 		}
 	})
 
@@ -1895,7 +1891,7 @@ describe('the Medicamentos table (#194)', () => {
 
 		await click('Tarjetas')
 		expect(table().classes()).toContain('medication-list__table--cards')
-		expect(button('Tarjetas').attributes('aria-pressed')).toBe('true')
+		expect(findButton(wrapper, 'Tarjetas').attributes('aria-pressed')).toBe('true')
 		expect(cells(1)).toEqual(fields)
 
 		await click('Tabla')
@@ -1906,7 +1902,7 @@ describe('the Medicamentos table (#194)', () => {
 		show(viewport)
 
 		expect(wrapper.find('table').classes().includes('medication-list__table--cards')).toBe(cards)
-		expect(button('Tarjetas') === undefined).toBe(cards)
+		expect(findButton(wrapper, 'Tarjetas') === undefined).toBe(cards)
 	})
 
 	it('follows a screen that turns into a phone', async () => {
@@ -1942,11 +1938,11 @@ describe('the Medicamentos table (#194)', () => {
 
 		await resize(440)
 		expect(cards()).toBe(true)
-		expect([button('Tabla'), button('Tarjetas')]).toEqual([undefined, undefined])
+		expect([findButton(wrapper, 'Tabla'), findButton(wrapper, 'Tarjetas')]).toEqual([undefined, undefined])
 
 		await resize(441)
 		expect(cards()).toBe(false)
-		expect(button('Tabla').attributes('aria-pressed')).toBe('true')
+		expect(findButton(wrapper, 'Tabla').attributes('aria-pressed')).toBe('true')
 
 		await click('Tarjetas')
 		await resize(440)
@@ -2037,9 +2033,9 @@ describe('the panel opens to read, and one form serves adding and editing (#197)
 
 		expect(wrapper.find('.app-sidebar form').exists()).toBe(false)
 		expect(wrapper.findAll('.app-sidebar input, .app-sidebar textarea')).toHaveLength(0)
-		expect(button('Editar') !== undefined).toBe(edits)
-		expect(button('Retirar') !== undefined).toBe(edits)
-		expect(button('Restaurar')).toBeUndefined()
+		expect(findButton(wrapper, 'Editar') !== undefined).toBe(edits)
+		expect(findButton(wrapper, 'Retirar') !== undefined).toBe(edits)
+		expect(findButton(wrapper, 'Restaurar')).toBeUndefined()
 	})
 
 	it('reads safety first, leaves empty fields out and says «Sin dato» for pregnancy and renal adjustment', async () => {
@@ -2243,7 +2239,7 @@ describe('the panel opens to read, and one form serves adding and editing (#197)
 		await restore.reject(REFUSED)
 
 		expect(wrapper.find('.farmacia__notice').text()).toContain(SENTENCE)
-		expect(button('Deshacer').exists()).toBe(true)
+		expect(findButton(wrapper, 'Deshacer').exists()).toBe(true)
 	})
 
 	it.each([['Excel', 'xlsx'], ['CSV', 'csv']])('downloads the planilla as %s by a link, so a changed form is not held', async (label, format) => {
@@ -2299,10 +2295,10 @@ describe('the left menu is the editors\' workplace (#198)', () => {
 	it('offers the list, the three actions and the Configuración pages with their counts', () => {
 		expect(entries()).toEqual(['Medicamentos2', 'Agregar medicamento', 'Importar planilla', 'Exportar planilla', 'Configuración', 'Trazadores0', 'Categorías1', 'Niveles de lactancia3', 'Canales de abastece1'])
 		for (const text of ['Agregar medicamento', 'Importar planilla', 'Exportar planilla']) {
-			expect(button(text).find('svg').exists(), text).toBe(true)
+			expect(findButton(wrapper, text).find('svg').exists(), text).toBe(true)
 		}
-		expect(button('Agregar medicamento').classes()).toContain('button-vue--primary')
-		expect(button('Menú')).toBeUndefined()
+		expect(findButton(wrapper, 'Agregar medicamento').classes()).toContain('button-vue--primary')
+		expect(findButton(wrapper, 'Menú')).toBeUndefined()
 	})
 
 	it('says how many Medicamentos use each word, retired ones included, and offers to remove only an unused one', async () => {
@@ -2365,7 +2361,7 @@ describe('the left menu is the editors\' workplace (#198)', () => {
 			await nextTick()
 		}],
 		// From «Menú» itself: the focus need not be inside the menu.
-		['Escape', () => button('Menú').trigger('keydown', { key: 'Escape' })],
+		['Escape', () => findButton(wrapper, 'Menú').trigger('keydown', { key: 'Escape' })],
 	])('on a narrow screen «Menú» opens it and %s closes it', async (_, close) => {
 		await resize(390)
 		expect(isOpen()).toBe(false)
@@ -2406,7 +2402,7 @@ describe('«Sin disponibilidad» is one button in the ficha (#200)', () => {
 		expect(axios.delete.mock.calls[0][0]).toBe(URL)
 		expect(wrapper.find('.medication-ficha').text()).not.toContain('Sin disponibilidad desde')
 		expect(row('Amoxicilina')).not.toContain('Sin disponibilidad')
-		expect(button('Marcar sin disponibilidad').exists()).toBe(true)
+		expect(findButton(wrapper, 'Marcar sin disponibilidad').exists()).toBe(true)
 	})
 
 	it('says why when the mark is refused, and leaves the record unmarked', async () => {
@@ -2451,12 +2447,12 @@ describe('the Trazadores page keeps the list the pharmacy follows (#201)', () =>
 		await menu('Trazadores')
 		expect(listed()).toEqual(['Losartán'])
 		expect(options().map((option) => option.label)).toEqual(['Amoxicilina · F-001 · Cápsula'])
-		expect(button('Agregar').element.disabled).toBe(true)
+		expect(findButton(wrapper, 'Agregar').element.disabled).toBe(true)
 
 		await pick('Amoxicilina')
 		const request = hold('put')
 		await click('Agregar')
-		expect(button('Quitar').element.disabled).toBe(true)
+		expect(findButton(wrapper, 'Quitar').element.disabled).toBe(true)
 		await request.resolve({ ...A, trazador: true })
 
 		expect(axios.put.mock.calls).toEqual([['/apps/farmacia/medications/1', { trazador: true }]])
@@ -2515,7 +2511,7 @@ describe('the Trazadores page keeps the list the pharmacy follows (#201)', () =>
 	})
 
 	it('offers «Administrar trazadores» beside the count only under the Trazadores filter', async () => {
-		expect(button('Administrar trazadores')).toBeUndefined()
+		expect(findButton(wrapper, 'Administrar trazadores')).toBeUndefined()
 		await choose('Seguimiento', 'Trazadores')
 		await click('Administrar trazadores')
 
@@ -2533,7 +2529,7 @@ describe('the Trazadores page keeps the list the pharmacy follows (#201)', () =>
 		await choose('Seguimiento', 'Trazadores')
 
 		expect(rowNames()).toEqual(['Losartán'])
-		expect(button('Administrar trazadores')).toBeUndefined()
+		expect(findButton(wrapper, 'Administrar trazadores')).toBeUndefined()
 	})
 })
 
@@ -2702,22 +2698,22 @@ describe('«Falta la unidad» lists what to complete (#204)', () => {
 	it('assigns one unit to every ticked row, and says which could not be saved', async () => {
 		open([ONE, TWO, THREE])
 		await menu('Falta la unidad')
-		expect(button('Asignar a los marcados').element.disabled).toBe(true)
+		expect(findButton(wrapper, 'Asignar a los marcados').element.disabled).toBe(true)
 
 		await tick('Jarabe')
 		await tick('Losartán')
-		expect(button('Asignar a los marcados').element.disabled).toBe(true)
+		expect(findButton(wrapper, 'Asignar a los marcados').element.disabled).toBe(true)
 		await assign('Gotas 2', null)
 		expect(axios.put).not.toHaveBeenCalled()
 		await chooseUnit('mg', 'Unidad para los marcados')
 		const first = hold('put')
 		const second = hold('put')
 		await click('Asignar a los marcados')
-		expect(button('Asignar a los marcados').element.disabled).toBe(true)
+		expect(findButton(wrapper, 'Asignar a los marcados').element.disabled).toBe(true)
 		// A second choice while the writes fly sends nothing and reports nothing.
 		await assign('Gotas 2', 'g')
 		await first.resolve({ ...TWO, unit: 'mg' })
-		await second.reject({ response: { status: 422, data: { message: 'El registro está retirado.' } } })
+		await second.reject(refusal('El registro está retirado.'))
 
 		expect(axios.put.mock.calls).toEqual([
 			['/apps/farmacia/medications/8', { unit: 'mg' }],
@@ -2912,7 +2908,7 @@ describe('App Niveles de lactancia (#212)', () => {
 		await openVocabulary(LEVELS_BUTTON)
 		const request = hold('delete')
 		vocabularyPage().vm.$emit('remove', 3)
-		await request.reject({ response: { status: 422, data: { message: sentence } } })
+		await request.reject(refusal(sentence))
 
 		expect(vocabularyPage().text()).toContain(sentence)
 		expect(wrapper.vm.breastfeedingLevels).toEqual(STATE.breastfeedingLevels)
@@ -2969,7 +2965,7 @@ describe('a row of the review is corrected with the same form (#214)', () => {
 		await click('Crear la categoría «Categoría ficticia»')
 		await flushPromises()
 		expect(axios.post).toHaveBeenLastCalledWith('/apps/farmacia/categories', { label: 'Categoría ficticia' })
-		expect(button('Crear la categoría «Categoría ficticia»')).toBeUndefined()
+		expect(findButton(wrapper, 'Crear la categoría «Categoría ficticia»')).toBeUndefined()
 
 		await type({ 'Números GES, separados por coma': '7' })
 		dropdown('Unidad', wrapper.find('.app-sidebar')).vm.$emit('update:modelValue', 'mg')
@@ -3247,7 +3243,7 @@ describe('a row of the review is corrected with the same form (#214)', () => {
 		axios.get.mockResolvedValueOnce({ data: [APPLIED] })
 		await apply.resolve(staged([NARROW]))
 		await closeSidebar()
-		expect(button('Descartar cambios')).toBeDefined()
+		expect(findButton(wrapper, 'Descartar cambios')).toBeDefined()
 		await click('Seguir editando')
 
 		expect(await sentFromTheForm()).toMatchObject({ producto: 'Amoxicilina renombrada', observaciones: 'escrito' })
@@ -3290,7 +3286,7 @@ describe('a row of the review is corrected with the same form (#214)', () => {
 
 		await closeSidebar()
 
-		expect(button('Descartar cambios')).toBeUndefined()
+		expect(findButton(wrapper, 'Descartar cambios')).toBeUndefined()
 		expect(sidebarName()).toBeNull()
 	})
 
@@ -3319,7 +3315,7 @@ describe('a row of the review is corrected with the same form (#214)', () => {
 		await wrapper.find('.import-page__row input[type="checkbox"]').setValue(true)
 
 		const moved = 'No se aplicó nada, porque la lista cambió desde la revisión: «Ficticio siete» ya está retirado.'
-		axios.post.mockRejectedValueOnce({ response: { status: 422, data: { message: moved } } })
+		axios.post.mockRejectedValueOnce(refusal(moved))
 		axios.get.mockResolvedValueOnce({ data: { ...staged([]), missing: [] } })
 		await click('Aplicar')
 		await flushPromises()
@@ -3331,7 +3327,7 @@ describe('a row of the review is corrected with the same form (#214)', () => {
 
 	it('keeps the refusal of «Aplicar» when the review cannot be read again', async () => {
 		await openReview([moved(NEW, { id: 2 })])
-		axios.post.mockRejectedValueOnce({ response: { status: 422, data: { message: 'No se aplicó nada.' } } })
+		axios.post.mockRejectedValueOnce(refusal('No se aplicó nada.'))
 		axios.get.mockRejectedValueOnce(new Error('the line went down'))
 		await click('Aplicar')
 		await flushPromises()
@@ -3343,7 +3339,7 @@ describe('a row of the review is corrected with the same form (#214)', () => {
 	it('drops the review read again after «Aplicar» when the page was closed meanwhile', async () => {
 		await openReview([moved(NEW, { id: 2 })])
 		const read = hold('get')
-		axios.post.mockRejectedValueOnce({ response: { status: 422, data: { message: 'No se aplicó nada.' } } })
+		axios.post.mockRejectedValueOnce(refusal('No se aplicó nada.'))
 		await click('Aplicar')
 		await flushPromises()
 		expect(axios.post).toHaveBeenCalledTimes(1)
@@ -3385,7 +3381,7 @@ describe('a row of the review is corrected with the same form (#214)', () => {
 
 		expect(sidebarName()).toBe('Corregir fila 2')
 		expect(problems()).toContain(SENTENCE)
-		expect(button(action).attributes('disabled')).toBeUndefined()
+		expect(findButton(wrapper, action).attributes('disabled')).toBeUndefined()
 	})
 })
 
@@ -3571,7 +3567,7 @@ describe('«Imprimir»', () => {
 		wrapper = mount(App)
 		STATE.edits = true
 
-		expect(button('Imprimir')).toBeDefined()
+		expect(findButton(wrapper, 'Imprimir')).toBeDefined()
 	})
 
 	it('does not reload under an open preview when the window comes back', async () => {

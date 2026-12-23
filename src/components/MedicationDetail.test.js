@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { defineComponent, h, nextTick } from 'vue'
 import MedicationDetail from './MedicationDetail.vue'
 import { blankDraft, draftFrom, FDA_OPTIONS } from '../payload.js'
+import { findButton } from '../test-support.js'
 
 /**
  * The L2-16 pin, tested the way the app achieves it: the key lives on
@@ -33,16 +34,12 @@ function detailOf(wrapper) {
 	return wrapper.getComponent(MedicationDetail)
 }
 
-function buttonNamed(wrapper, name) {
-	return wrapper.findAll('button').find((button) => button.text() === name)
-}
-
 describe('MedicationDetail inside a keyed host (L2-16)', () => {
 	it('resets an armed Retirar when the record changes', async () => {
 		const wrapper = mount(Host)
 
 		// Arm the two-step confirm on record A.
-		await buttonNamed(detailOf(wrapper), 'Retirar').trigger('click')
+		await findButton(detailOf(wrapper), 'Retirar').trigger('click')
 		expect(detailOf(wrapper).text()).toContain('Sale de la lista')
 
 		// Select record B: the key changes, the sidebar remounts, the armed
@@ -51,7 +48,7 @@ describe('MedicationDetail inside a keyed host (L2-16)', () => {
 		await nextTick()
 
 		expect(detailOf(wrapper).text()).not.toContain('Sale de la lista')
-		expect(buttonNamed(detailOf(wrapper), 'Editar')).toBeDefined()
+		expect(findButton(detailOf(wrapper), 'Editar')).toBeDefined()
 	})
 
 	it('offers each FDA letter of payload.js with its meaning (L2-18)', () => {
@@ -75,35 +72,35 @@ describe('MedicationDetail inside a keyed host (L2-16)', () => {
 		const wrapper = mount(Host)
 		const detail = detailOf(wrapper)
 
-		await buttonNamed(detail, 'Retirar').trigger('click')
-		expect(buttonNamed(detail, 'Cancelar')).toBeDefined()
+		await findButton(detail, 'Retirar').trigger('click')
+		expect(findButton(detail, 'Cancelar')).toBeDefined()
 
 		// A fresh draft with the same id, so the keyed sidebar patches this
 		// instance instead of remounting it.
 		wrapper.vm.draft = draftFrom({ id: 1, producto: 'A', retired: true })
 		await nextTick()
-		expect(buttonNamed(detail, 'Restaurar')).toBeDefined()
-		expect(buttonNamed(detail, 'Editar')).toBeUndefined()
+		expect(findButton(detail, 'Restaurar')).toBeDefined()
+		expect(findButton(detail, 'Editar')).toBeUndefined()
 		expect(detail.text()).toContain('Está retirado: no aparece en la lista.')
 		wrapper.vm.draft = draftFrom({ id: 1, producto: 'A', retired: false })
 		await nextTick()
 
 		expect(detailOf(wrapper).vm).toBe(detail.vm)
-		expect(buttonNamed(detail, 'Editar')).toBeDefined()
-		expect(buttonNamed(detail, 'Cancelar')).toBeUndefined()
+		expect(findButton(detail, 'Editar')).toBeDefined()
+		expect(findButton(detail, 'Cancelar')).toBeUndefined()
 	})
 
 	it('disarms on Cancelar and emits retire once on the second Retirar', async () => {
 		const wrapper = mount(Host)
 		const detail = detailOf(wrapper)
 
-		await buttonNamed(detail, 'Retirar').trigger('click')
-		await buttonNamed(detail, 'Cancelar').trigger('click')
-		expect(buttonNamed(detail, 'Cancelar')).toBeUndefined()
+		await findButton(detail, 'Retirar').trigger('click')
+		await findButton(detail, 'Cancelar').trigger('click')
+		expect(findButton(detail, 'Cancelar')).toBeUndefined()
 
-		await buttonNamed(detail, 'Retirar').trigger('click')
+		await findButton(detail, 'Retirar').trigger('click')
 		expect(detail.emitted('retire')).toBeUndefined()
-		await buttonNamed(detail, 'Retirar').trigger('click')
+		await findButton(detail, 'Retirar').trigger('click')
 		expect(detail.emitted('retire')).toHaveLength(1)
 	})
 
