@@ -95,6 +95,7 @@ final class ApiControllerTest extends TestCase {
 		// lesson, or the empty string becomes a filter that matches nothing.
 		self::assertSame(self::ROWS, $this->answered($this->controller->index('', '', '', '')));
 		self::assertSame(self::ROWS, $this->answered($this->controller->index(" \t ", null, null, null)));
+		self::assertSame(self::ROWS, $this->answered($this->controller->index("\u{A0}", null, null, null)));
 	}
 
 	public function testASearchOfSymbolsNarrowsLiterallyAsTheAppDoes(): void {

@@ -289,7 +289,8 @@ class ApiController extends OCSController {
 	 * @return list<array<string, mixed>>
 	 */
 	private function narrow(array $rows, ?string $search, ?int $categoryId, ?string $gestation, bool $renal, array $labels): array {
-		$needle = $search === null ? null : Text::fold($search);
+		// Whitespace of any script is not a question; trim() in blank() knows only ASCII.
+		$needle = $search === null || preg_match('/^\s*$/u', $search) === 1 ? null : Text::fold($search);
 
 		return array_values(array_filter($rows, function (array $row) use ($needle, $categoryId, $gestation, $renal, $labels): bool {
 			if ($needle !== null) {
