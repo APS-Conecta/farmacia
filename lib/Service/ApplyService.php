@@ -91,7 +91,7 @@ class ApplyService {
 	 * @param mixed $retire the ticked Medicamentos, as `[{id, codigo}]` with the código the review showed
 	 * @param mixed $shown the ids of every Medicamento the review listed as missing
 	 * @param mixed $restore the ticked rows of retired Medicamentos, as `[{id, codigo}]` with the row's id and código
-	 * @param mixed $marks row id → the `mark` the review served with each changing row; null from occ
+	 * @param mixed $marks row id → the `mark` the review served with each changing or retired row; null from occ
 	 * @return array{batch: array<string, mixed>, rows: list<array<string, mixed>>} the review document, re-served: the batch applied, its rows with their before-images
 	 * @throws DoesNotExistException when there is no such batch
 	 * @throws InvalidImportException when the batch is not staged, there is nothing to apply, or the world moved under a row or a ticked entry
@@ -125,7 +125,8 @@ class ApplyService {
 			$this->markRestored($rows, $restoring, $moved);
 			// occ reads and applies in one run, so it has no marks to compare.
 			foreach ($marks === null ? [] : $rows as $row) {
-				if ($row->outcome() !== ImportRow::DISPOSITION_UPDATE) {
+				// RESTORE is a ticked retired row, as markRestored() left it.
+				if (!in_array($row->outcome(), [ImportRow::DISPOSITION_UPDATE, ImportRow::DISPOSITION_RESTORE], true)) {
 					continue;
 				}
 				$stored = $this->resolve($row);

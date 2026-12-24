@@ -204,11 +204,15 @@ class MedicationService {
 	 * writing nothing.
 	 *
 	 * @param array<string, mixed> $input
+	 * @param bool $restoring the record is retired, and the import would restore it before the update()
 	 * @return list<array{field: string, before: mixed, after: mixed}>
 	 * @throws InvalidMedicationException when the update would be refused
 	 */
-	public function changes(int $id, array $input): array {
-		$medication = $this->findActive($id);
+	public function changes(int $id, array $input, bool $restoring = false): array {
+		$medication = $restoring ? $this->medications->find($id) : $this->findActive($id);
+		if ($restoring && !$medication->getRetired()) {
+			throw new InvalidMedicationException('El registro no está retirado.');
+		}
 		$before = $medication->comparable() + $this->children->for($id);
 		$after = $this->apply($medication, $input, whole: false, fromPlanilla: true)->comparable() + $before;
 		foreach (['ges' => 'gesList', 'restricciones' => 'restrictionList', 'abastece' => 'channelList'] as $key => $list) {
