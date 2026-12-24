@@ -181,15 +181,24 @@ final class ImportControllerTest extends TestCase {
 
 	public function testApplyAnswersTheDocument(): void {
 		$request = $this->createStub(IRequest::class);
-		$params = ['retire' => [['id' => 7, 'codigo' => 'F-007']], 'shown' => [7, 8], 'restore' => [['id' => 3, 'codigo' => 'F-003']]];
+		$params = ['retire' => [['id' => 7, 'codigo' => 'F-007']], 'shown' => [7, 8], 'restore' => [['id' => 3, 'codigo' => 'F-003']], 'marks' => [31 => 'abc']];
 		$request->method('getParam')->willReturnCallback(static fn (string $key, $default = null) => $params[$key] ?? $default);
-		$this->apply->expects(self::once())->method('apply')->with(11, $params['retire'], $params['shown'], $params['restore'])
+		$this->apply->expects(self::once())->method('apply')->with(11, $params['retire'], $params['shown'], $params['restore'], $params['marks'])
 			->willReturn(['batch' => ['id' => 11, 'state' => 'applied'], 'rows' => []]);
 
 		$response = (new ImportController($request, $this->import, $this->apply, $this->session, $this->audit))->apply(11);
 
 		self::assertSame(Http::STATUS_OK, $response->getStatus());
 		self::assertSame('applied', $response->getData()['batch']['state']);
+	}
+
+	/** An apply from the route is always compared with what the person saw: without marks, none of it matches. */
+	public function testAnApplyThatSendsNoMarksAsksForThemAll(): void {
+		$request = $this->createStub(IRequest::class);
+		$request->method('getParam')->willReturnCallback(static fn (string $key, $default = null) => $default);
+		$this->apply->expects(self::once())->method('apply')->with(11, [], [], [], [])->willReturn(['batch' => [], 'rows' => []]);
+
+		(new ImportController($request, $this->import, $this->apply, $this->session, $this->audit))->apply(11);
 	}
 
 	public function testARefusedApplyIsUnprocessableWithItsSentence(): void {

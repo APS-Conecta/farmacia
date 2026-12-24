@@ -92,11 +92,12 @@ class ApplyService {
 	 * @param mixed $retire the ticked Medicamentos, as `[{id, codigo}]` with the código the review showed
 	 * @param mixed $shown the ids of every Medicamento the review listed as missing
 	 * @param mixed $restore the ticked rows of retired Medicamentos, as `[{id, codigo}]` with the row's id and código
+	 * @param mixed $marks row id → the `mark` the review served with each changing row; null from occ
 	 * @return array{batch: array<string, mixed>, rows: list<array<string, mixed>>} the review document, re-served: the batch applied, its rows with their before-images
 	 * @throws DoesNotExistException when there is no such batch
 	 * @throws InvalidImportException when the batch is not staged, there is nothing to apply, or the world moved under a row or a ticked entry
 	 */
-	public function apply(int $batchId, mixed $retire = [], mixed $shown = [], mixed $restore = []): array {
+	public function apply(int $batchId, mixed $retire = [], mixed $shown = [], mixed $restore = [], mixed $marks = null): array {
 		$batch = $this->batches->find($batchId);
 
 		if ($batch->getState() !== ImportBatch::STATE_STAGED) {
@@ -118,14 +119,26 @@ class ApplyService {
 			throw new InvalidImportException('No hay nada que aplicar: ninguna fila crea ni cambia un medicamento.');
 		}
 
-		return $this->batches->transactionally(function () use ($batch, $rows, $batchId, $ticked, $shown, $restoring): array {
+		return $this->batches->transactionally(function () use ($batch, $rows, $batchId, $ticked, $shown, $restoring, $marks): array {
 			// Read before the rows are written, against the lists as they are.
 			$moved = [];
 			$retiring = $this->retiring($rows, $ticked, $shown, $moved);
 			$this->markRestored($rows, $restoring, $moved);
+			// occ reads and applies in one run, so it has no marks to compare.
+			foreach ($marks === null ? [] : $rows as $row) {
+				if ($row->outcome() !== ImportRow::DISPOSITION_UPDATE) {
+					continue;
+				}
+				$stored = $this->resolve($row);
+				$mark = $marks[(int)$row->getId()] ?? null;
+				if ($mark !== $this->import->mark($stored)) {
+					// No mark at all is a page loaded before the review served them.
+					$moved[] = sprintf($mark === null ? '«%s» llegó sin lo que revisaste: recarga la página' : '«%s» se editó', $stored->getProducto());
+				}
+			}
 			if ($moved !== []) {
 				throw new InvalidImportException(sprintf(
-					'No se aplicó nada, porque la lista cambió desde la revisión: %s. Revisa los marcados y vuelve a aplicar.',
+					'No se aplicó nada, porque la lista cambió desde la revisión: %s. Revisa el lote y vuelve a aplicar.',
 					implode('; ', $moved),
 				));
 			}

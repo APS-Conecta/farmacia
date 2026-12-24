@@ -99,7 +99,7 @@
 					@upload="uploadPlanilla"
 					@openBatch="reopenBatch"
 					@correct="openRow"
-					@apply="(id, retire, shown, restore) => closingPanel(() => applyBatch(id, retire, shown, restore))"
+					@apply="(id, retire, shown, restore, marks) => closingPanel(() => applyBatch(id, retire, shown, restore, marks))"
 					@discard="closingPanel(() => discardBatch($event))"
 					@revert="revertBatch" />
 
@@ -1094,21 +1094,22 @@ export default {
 		/**
 		 * Land the reviewed batch. The page stays on the answered review, which
 		 * says what did not enter; the list changed, so it is read again, as
-		 * after an undo. A refused apply reads the review again: what it offers to
-		 * retire may have moved.
+		 * after an undo. A refused apply reads the review again: what it compares and
+		 * offers to retire may have moved.
 		 *
 		 * @param id
 		 * @param retire the ticked Medicamentos, as `[{ id, codigo }]`
 		 * @param shown the ids of all the review listed as missing
+		 * @param marks row id → what the review compared that row with
 		 */
-		async applyBatch(id, retire, shown, restore) {
+		async applyBatch(id, retire, shown, restore, marks) {
 			const opening = this.importOpening
 			this.importBusy = true
 			this.importError = ''
 
 			try {
 				const data = await this.runRequest({
-					request: () => axios.post(generateUrl(`/apps/farmacia/import/${id}/apply`), { retire, shown, restore }),
+					request: () => axios.post(generateUrl(`/apps/farmacia/import/${id}/apply`), { retire, shown, restore, marks }),
 					label: 'could not apply the import batch',
 					onError: 'importError',
 					fallback: 'No se pudo aplicar. Revisa la conexión e inténtalo de nuevo.',

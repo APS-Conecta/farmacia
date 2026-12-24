@@ -466,7 +466,7 @@ final class ApplyRevertTest extends IntegrationTestCase {
 		} catch (InvalidImportException $e) {
 			self::assertSame('No se aplicó nada, porque la lista cambió desde la revisión: «Retirado después» ya está retirado; '
 				. '«Recodificado» cambió de código, de MR-41 a MR-41B; «Ahora viene» ahora viene en la planilla; «Apareció después» ahora no viene en la planilla. '
-				. 'Revisa los marcados y vuelve a aplicar.', $e->getMessage());
+				. 'Revisa el lote y vuelve a aplicar.', $e->getMessage());
 		}
 
 		// The only thing that moved now is the one that appeared.
@@ -475,7 +475,7 @@ final class ApplyRevertTest extends IntegrationTestCase {
 			self::fail('one appeared under the review');
 		} catch (InvalidImportException $e) {
 			self::assertSame('No se aplicó nada, porque la lista cambió desde la revisión: «Apareció después» ahora no viene en la planilla. '
-				. 'Revisa los marcados y vuelve a aplicar.', $e->getMessage());
+				. 'Revisa el lote y vuelve a aplicar.', $e->getMessage());
 		}
 
 		self::assertFalse($mapper->find($still)->getRetired());
@@ -483,6 +483,57 @@ final class ApplyRevertTest extends IntegrationTestCase {
 		self::assertSame(ImportBatch::STATE_STAGED, Server::get(ImportBatchMapper::class)->find((int)$doc['batch']['id'])->getState());
 		$this->expectException(DoesNotExistException::class);
 		$mapper->findByCodigo('MR-44');
+	}
+
+	public function testAMedicamentoEditedAfterTheReviewIsNotOverwrittenAndTheSecondTryLands(): void {
+		$edited = $this->medication('MR-46', ['producto' => 'Editado después']);
+		$this->medication('MR-47', ['producto' => 'Sin editar']);
+		$doc = $this->stage("Código;Producto;GES\nMR-46;De la planilla;1\nMR-47;También de la planilla;1\n", 'mr.csv');
+		$batch = (int)$doc['batch']['id'];
+		// Same second as the upload, and only a child list: updated_at cannot tell these apart.
+		$this->medications->update($edited, ['ges' => ['2']]);
+		$mapper = Server::get(MedicationMapper::class);
+
+		try {
+			$this->apply->apply($batch, [], [], [], $this->marks($doc));
+			self::fail('the Medicamento was edited under the review');
+		} catch (InvalidImportException $e) {
+			self::assertSame('No se aplicó nada, porque la lista cambió desde la revisión: «Editado después» se editó. '
+				. 'Revisa el lote y vuelve a aplicar.', $e->getMessage());
+		}
+		self::assertSame('Editado después', $mapper->find($edited)->getProducto());
+		self::assertSame('Sin editar', $mapper->findByCodigo('MR-47')->getProducto());
+
+		// Reading the review again, after the refusal or days later, serves what is stored now.
+		$this->apply->apply($batch, [], [], [], $this->marks($this->import->review($batch)));
+
+		self::assertSame('De la planilla', $mapper->find($edited)->getProducto());
+		self::assertSame('También de la planilla', $mapper->findByCodigo('MR-47')->getProducto());
+	}
+
+	public function testThePageMustSendBackWhatItWasShownForEachRowThatChanges(): void {
+		$this->medication('MR-48', ['producto' => 'Sin marca']);
+		$doc = $this->stage("Código;Producto\nMR-48;De la planilla\n", 'mr.csv');
+		$batch = (int)$doc['batch']['id'];
+
+		try {
+			$this->apply->apply($batch, [], [], [], []);
+			self::fail('an apply without the mark of the row it changes');
+		} catch (InvalidImportException $e) {
+			self::assertStringContainsString('«Sin marca» llegó sin lo que revisaste: recarga la página.', $e->getMessage());
+		}
+		self::assertSame('Sin marca', Server::get(MedicationMapper::class)->findByCodigo('MR-48')->getProducto());
+
+		// A corrected row is served with its own mark.
+		$corrected = $this->correct($doc['rows'][0], ['producto' => 'Corregido']);
+		$this->apply->apply($batch, [], [], [], [(int)$corrected['id'] => $corrected['mark']]);
+
+		self::assertSame('Corregido', Server::get(MedicationMapper::class)->findByCodigo('MR-48')->getProducto());
+	}
+
+	/** @return array<int, string> what the review page sends back for the rows that change */
+	private function marks(array $doc): array {
+		return array_column($doc['rows'], 'mark', 'id');
 	}
 
 	public function testAMalformedListOfRetirementsIsRefused(): void {
@@ -624,7 +675,7 @@ final class ApplyRevertTest extends IntegrationTestCase {
 			self::fail('the rows moved under the review');
 		} catch (InvalidImportException $e) {
 			self::assertSame('No se aplicó nada, porque la lista cambió desde la revisión: «Restaurado después» ya no está retirado; '
-				. '«Corregido» cambió en la planilla. Revisa los marcados y vuelve a aplicar.', $e->getMessage());
+				. '«Corregido» cambió en la planilla. Revisa el lote y vuelve a aplicar.', $e->getMessage());
 		}
 
 		self::assertTrue(Server::get(MedicationMapper::class)->find($still)->getRetired());

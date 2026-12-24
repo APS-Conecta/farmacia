@@ -112,12 +112,12 @@ class ImportController extends Controller {
 	 * the batch applied, its rows now carrying the before-images the revert
 	 * will read. `retire` is the ticked Medicamentos the Planilla does not bring,
 	 * `shown` the ids of all those the review listed, `restore` the ticked rows
-	 * of retired Medicamentos.
+	 * of retired Medicamentos, `marks` what the review served with each changing row.
 	 */
 	#[NoAdminRequired]
 	public function apply(int $id): JSONResponse {
 		return $this->attempt(function () use ($id): array {
-			$res = $this->apply->apply($id, $this->request->getParam('retire', []), $this->request->getParam('shown', []), $this->request->getParam('restore', []));
+			$res = $this->apply->apply($id, $this->request->getParam('retire', []), $this->request->getParam('shown', []), $this->request->getParam('restore', []), $this->request->getParam('marks', []));
 			$this->audit->batch('APPLY_IMPORT_BATCH', $id);
 			return $res;
 		});
