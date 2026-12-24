@@ -637,6 +637,8 @@ describe('the import is a page (#213)', () => {
 	})
 })
 
+const LISTS_UNREAD = 'No se pudo volver a leer los medicamentos. Recarga la página.'
+
 describe('an apply or an undo reads both lists again (#274)', () => {
 	let reload
 
@@ -684,7 +686,96 @@ describe('an apply or an undo reads both lists again (#274)', () => {
 
 		expect(reload).toHaveBeenCalledTimes(1)
 		expect(importBusy()).toBe(true)
-		expect(importError()).toBe('')
+		// The stubbed reload returns, as a cancelled leave question does.
+		expect(importError()).toBe(LISTS_UNREAD)
+		await reopenImport([REVERT])
+		expect(importBusy()).toBe(true)
+		expect(importError()).toBe(LISTS_UNREAD)
+	})
+
+	it('after a cancelled reload an open form is locked and says why, until a later read lands', async () => {
+		await openImport()
+		const undo = hold('post')
+		await clickInDialog('Deshacer')
+		await clickInDialog(BACK)
+		await edit('Amoxicilina')
+		await type({ 'Producto (obligatorio)': 'EDITADA' })
+		const write = hold('put')
+		await submit()
+		axios.get.mockRejectedValueOnce(REFUSED)
+		await undo.resolve(REVERT)
+
+		expect(errorCard()).toBe(LISTS_UNREAD)
+
+		serve([{ ...A, producto: 'EDITADA' }, B])
+		await write.resolve({ ...A, producto: 'EDITADA' })
+		await flushPromises()
+
+		expect(errorCard()).toBeNull()
+		expect(findButton(wrapper, 'Editar').element.disabled).toBe(false)
+	})
+
+	/** An undo held in flight, with Amoxicilina opened from the list before its answer lands. */
+	async function undoUnder(open) {
+		await openImport()
+		const undo = hold('post')
+		await clickInDialog('Deshacer')
+		await clickInDialog(BACK)
+		await open('Amoxicilina')
+		return undo
+	}
+
+	it.each([
+		['the form', edit, async () => {}],
+		['the ficha, then edited', select, () => click('Editar')],
+	])('saves the new stored values from %s open when the answer lands', async (_, open, thenEdit) => {
+		const undo = await undoUnder(open)
+		serve([{ ...A, producto: 'Devuelta', fdaEmbarazo: 'B' }, B])
+		await undo.resolve(REVERT)
+		await thenEdit()
+		hold('put')
+		await submit()
+
+		expect(axios.put.mock.lastCall[1]).toMatchObject({ producto: 'Devuelta', fdaEmbarazo: 'B' })
+	})
+
+	it('keeps what the person typed, takes the rest, and Cancelar shows the new stored record', async () => {
+		const undo = await undoUnder(edit)
+		await type({ 'Producto (obligatorio)': 'ESCRITA' })
+		const live = hold('get')
+		const retired = hold('get')
+		await undo.resolve(REVERT)
+
+		// Between the answer and the lists, the form still holds the old values.
+		expect(guardar().element.disabled).toBe(true)
+		await live.resolve([{ ...A, producto: 'Devuelta', fdaEmbarazo: 'B' }, B])
+		await retired.resolve([C])
+
+		hold('put').reject(REFUSED)
+		await submit()
+		expect(axios.put.mock.lastCall[1]).toMatchObject({ producto: 'ESCRITA', fdaEmbarazo: 'B' })
+		await click('Cancelar')
+		await click('Descartar cambios')
+		expect(sidebarName()).toBe('Devuelta')
+	})
+
+	it('leaves a new Medicamento form as typed when the answer lands', async () => {
+		const undo = await undoUnder(() => click('Agregar medicamento'))
+		await type({ 'Código (obligatorio)': 'F-004' })
+		await undo.resolve(REVERT)
+
+		expect(field('Código (obligatorio)').element.value).toBe('F-004')
+		expect(errorCard()).toBeNull()
+		expect(guardar().element.disabled).toBe(false)
+	})
+
+	it('a Medicamento the undo retired reads as retired after Cancelar', async () => {
+		const undo = await undoUnder(edit)
+		serve([B], [C, { ...A, retired: true }])
+		await undo.resolve(REVERT)
+		await click('Cancelar')
+
+		expect(wrapper.find('.app-sidebar').text()).toContain('Está retirado')
 	})
 
 	it('drops the answer of a read a later undo has replaced', async () => {

@@ -94,7 +94,7 @@
 					:abastece="abastece"
 					:breastfeedingLevels="breastfeedingLevels"
 					:busy="importBusy || listsStale"
-					:error="importError"
+					:error="listsUnread ? listsUnreadSentence : importError"
 					@close="openPage(null)"
 					@upload="uploadPlanilla"
 					@openBatch="reopenBatch"
@@ -180,9 +180,9 @@
 					:categories="categories"
 					:abastece="abastece"
 					:breastfeedingLevels="breastfeedingLevels"
-					:writing="writeInFlight || (listsStale && Boolean(draft.row))"
+					:writing="writeInFlight || listsStale"
 					:saving="saveInFlight"
-					:error="error"
+					:error="listsUnread ? listsUnreadSentence : error"
 					:editing="editing"
 					:canEdit="canEdit"
 					:medications="twinCandidates"
@@ -389,8 +389,11 @@ export default {
 			// read) is dropped, list and sentence both.
 			importBatchesRead: 0,
 			// An apply or an undo landed and both lists are being read again
-			// (refreshAfterLote): the import page is busy until the latest read lands.
+			// (refreshAfterLote): the import page and the form are locked until the latest read lands.
 			listsStale: false,
+			// That read failed and the person cancelled the reload: only a reload frees them.
+			listsUnread: false,
+			listsUnreadSentence: 'No se pudo volver a leer los medicamentos. Recarga la página.',
 			listsRead: 0,
 			// The export's said-before screen: one flag, nothing to hold.
 			exporting: false,
@@ -485,7 +488,7 @@ export default {
 		/** What a row's ids and names are read from. */
 		rowWords() {
 			const { medications, categories, abastece, breastfeedingLevels } = this
-			return { medications, categories, abastece, breastfeedingLevels }
+			return { medications, retired: this.retired, categories, abastece, breastfeedingLevels }
 		},
 
 		recordedUnits() {
@@ -1205,9 +1208,9 @@ export default {
 
 		/**
 		 * An apply or an undo changed the Medicamentos under the app: read the list of
-		 * runs and both lists again and replace them in place, an open row form
-		 * included. When a list can't be read the page reloads at once: the Lote is
-		 * stored and reopens from «Lotes recientes».
+		 * runs and both lists again and replace them in place, an open row or
+		 * Medicamento form included. When a list can't be read the page reloads at
+		 * once: the Lote is stored and reopens from «Lotes recientes».
 		 */
 		async refreshAfterLote() {
 			const batches = this.importing ? this.loadBatches() : null
@@ -1230,16 +1233,21 @@ export default {
 			if (read === this.listsRead) {
 				if (data === null) {
 					this.reloadKeepingView()
+					// Still here if the person cancels the browser's leave question.
+					this.listsUnread = true
 				} else {
 					const was = this.rowWords
 					this.medications = data.medications
 					this.retired = data.retired
 					this.listsStale = false
-					if (this.draft?.row) {
+					this.listsUnread = false
+					if (this.draft?.row || this.draft?.id) {
 						// What the lists refilled is not an edit of the person's.
 						const { dirty } = this
-						refill(this.draft, this.rowWords, was)
-						if (!dirty) {
+						const stored = refill(this.draft, this.rowWords, was)
+						if (stored) {
+							this.opened = JSON.stringify(stored)
+						} else if (!dirty) {
 							this.opened = JSON.stringify(this.draft)
 						}
 					}
