@@ -7,10 +7,37 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.17.0] - 2026-12-24
+
+Before you update:
+
+- **The upgrade (`occ upgrade`) does not change the database.**
+- **The audit line changes its tag,** from `HIPAA_AUDIT` to `FARMACIA_AUDIT`: a log search or alert has to look for
+  both.
+- **Reload an import review left open in a browser across the update:** there, «Aplicar» applies nothing when the Lote
+  changes or restores a Medicamento, and says to reload the page. After the reload, open the Lote again from «Lotes
+  recientes» and tick again.
+- **For scripts:** `POST /import/{id}/apply` applies nothing when the Lote changes or restores a Medicamento and
+  `marks` does not send back the `mark` the review served with that row. `occ farmacia:import --apply` needs none.
+
+### Added
+
+- A row under «Están retirados» shows what «Restaurar» would change, before → after, or says that nothing changes. «Aplicar» does not overwrite a ticked retired Medicamento whose values changed after your review: it applies nothing and tells you which one it was. (#280)
+
 ### Changed
 
 - The audit line in `nextcloud.log` is tagged `FARMACIA_AUDIT` instead of `HIPAA_AUDIT` (APS-Conecta/farmacia#102):
   a log search or alert has to look for both tags across an upgrade from 0.16.0 or earlier.
+- Internal tidying with no change in what the app does: the app-root tests drive it through what a person uses and
+  sees, with a lint rule that keeps them so, the Vue tests share their refusal fixture and button finders, and a unit
+  test fails when a migration adds a quantity, expiry, lot or order column to the Medicamento table (#111, #112, #306,
+  #311).
+
+### Fixed
+
+- A Medicamento form that is open when an «Aplicar» or a «Deshacer» lands takes the new stored values in every field you did not change, so «Guardar» no longer undoes the import. (#277)
+- If you cancel the reload after the Medicamentos could not be read again, the app tells you to reload the page. (#277)
+- «Aplicar» no longer overwrites a Medicamento under «Cambian» that someone edited after your review: it applies nothing, tells you which one it was and shows you the before → after again. (#310)
 
 ## [0.16.0] - 2026-12-23
 
