@@ -693,12 +693,18 @@ describe('an apply or an undo reads both lists again (#274)', () => {
 		expect(importError()).toBe(LISTS_UNREAD)
 	})
 
-	it('after a cancelled reload an open form is locked and says why, until a later read lands', async () => {
+	/** An undo held in flight, with Amoxicilina opened from the list before its answer lands. */
+	async function undoUnder(open) {
 		await openImport()
 		const undo = hold('post')
 		await clickInDialog('Deshacer')
 		await clickInDialog(BACK)
-		await edit('Amoxicilina')
+		await open('Amoxicilina')
+		return undo
+	}
+
+	it('after a cancelled reload an open form is locked and says why, until a later read lands', async () => {
+		const undo = await undoUnder(edit)
 		await type({ 'Producto (obligatorio)': 'EDITADA' })
 		const write = hold('put')
 		await submit()
@@ -714,16 +720,6 @@ describe('an apply or an undo reads both lists again (#274)', () => {
 		expect(errorCard()).toBeNull()
 		expect(findButton(wrapper, 'Editar').element.disabled).toBe(false)
 	})
-
-	/** An undo held in flight, with Amoxicilina opened from the list before its answer lands. */
-	async function undoUnder(open) {
-		await openImport()
-		const undo = hold('post')
-		await clickInDialog('Deshacer')
-		await clickInDialog(BACK)
-		await open('Amoxicilina')
-		return undo
-	}
 
 	it.each([
 		['the form', edit, async () => {}],
@@ -769,6 +765,17 @@ describe('an apply or an undo reads both lists again (#274)', () => {
 		expect(guardar().element.disabled).toBe(false)
 	})
 
+	it('leaves a new Medicamento form open to save after a cancelled reload', async () => {
+		const undo = await undoUnder(() => click('Agregar medicamento'))
+		await type({ 'Código (obligatorio)': 'F-004' })
+		axios.get.mockRejectedValueOnce(REFUSED)
+		await undo.resolve(REVERT)
+
+		expect(reload).toHaveBeenCalledOnce()
+		expect(guardar().element.disabled).toBe(false)
+		expect(errorCard()).toBeNull()
+	})
+
 	it('a Medicamento the undo retired reads as retired after Cancelar', async () => {
 		const undo = await undoUnder(edit)
 		serve([B], [C, { ...A, retired: true }])
@@ -802,11 +809,7 @@ describe('an apply or an undo reads both lists again (#274)', () => {
 	})
 
 	it('a Medicamento saved while both lists are being read keeps its saved value', async () => {
-		await openImport()
-		const undo = hold('post')
-		await clickInDialog('Deshacer')
-		await clickInDialog(BACK)
-		await edit('Amoxicilina')
+		const undo = await undoUnder(edit)
 		await type({ 'Producto (obligatorio)': 'EDITADA' })
 		const write = hold('put')
 		await submit()

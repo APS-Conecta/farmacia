@@ -180,9 +180,9 @@
 					:categories="categories"
 					:abastece="abastece"
 					:breastfeedingLevels="breastfeedingLevels"
-					:writing="writeInFlight || listsStale"
+					:writing="writeInFlight || (listsStale && draftCanGoStale)"
 					:saving="saveInFlight"
-					:error="listsUnread ? listsUnreadSentence : error"
+					:error="listsUnread && draftCanGoStale ? listsUnreadSentence : error"
 					:editing="editing"
 					:canEdit="canEdit"
 					:medications="twinCandidates"
@@ -389,9 +389,11 @@ export default {
 			// read) is dropped, list and sentence both.
 			importBatchesRead: 0,
 			// An apply or an undo landed and both lists are being read again
-			// (refreshAfterLote): the import page and the form are locked until the latest read lands.
+			// (refreshAfterLote): the import page and an open form of a row or a stored
+			// Medicamento are locked until the latest read lands.
 			listsStale: false,
-			// That read failed and the person cancelled the reload: only a reload frees them.
+			// That read failed: if the person cancels the reload, both stay locked and say so
+			// until a later read lands.
 			listsUnread: false,
 			listsUnreadSentence: 'No se pudo volver a leer los medicamentos. Recarga la página.',
 			listsRead: 0,
@@ -466,6 +468,11 @@ export default {
 			}
 			const name = medicationName(this.draft) || 'Sin nombre'
 			return this.editing ? `Editar ${name}` : name
+		},
+
+		/** A row's form or a stored Medicamento's: what an apply or undo can leave stale. */
+		draftCanGoStale() {
+			return Boolean(this.draft?.row || this.draft?.id)
 		},
 
 		takenCodes() {
@@ -1241,7 +1248,7 @@ export default {
 					this.retired = data.retired
 					this.listsStale = false
 					this.listsUnread = false
-					if (this.draft?.row || this.draft?.id) {
+					if (this.draftCanGoStale) {
 						// What the lists refilled is not an edit of the person's.
 						const { dirty } = this
 						const stored = refill(this.draft, this.rowWords, was)

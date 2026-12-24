@@ -215,8 +215,8 @@ function mgDiffers(draft, words) {
 }
 
 /**
- * Whether the person changed this field of a row's form: an operated control counts
- * even back at its first value.
+ * Whether the person changed this field of the form: on a row's form, an operated
+ * control counts even back at its first value.
  *
  * @param draft
  * @param opened the draft as it was before the person touched it
