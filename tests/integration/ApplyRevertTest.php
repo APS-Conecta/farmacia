@@ -531,7 +531,7 @@ final class ApplyRevertTest extends IntegrationTestCase {
 		self::assertSame('Corregido', Server::get(MedicationMapper::class)->findByCodigo('MR-48')->getProducto());
 	}
 
-	/** @return array<int, string> what the review page sends back for the rows that change */
+	/** @return array<int, string> what the review page sends back for the changing or retired rows */
 	private function marks(array $doc): array {
 		return array_column($doc['rows'], 'mark', 'id');
 	}

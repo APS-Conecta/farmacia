@@ -349,8 +349,10 @@ class ImportService {
 		try {
 			$stored = $this->medications->findByCodigo($row->getCodigo());
 			$client['mark'] = $this->mark($stored);
-			// A stored row is never judged again: a retired one can still owe a word, and restoring it is refused.
-			$client['changes'] = $restores && ($client['payload']['pending'] ?? []) !== [] ? null : $this->medicationService->changes(
+			if ($restores && $row->owesWord()) {
+				return ['changes' => null] + $client;
+			}
+			$client['changes'] = $this->medicationService->changes(
 				(int)$stored->getId(),
 				$this->derivedInput($client['payload']),
 				restoring: $restores,

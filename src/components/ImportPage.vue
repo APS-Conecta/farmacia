@@ -347,7 +347,7 @@ export default {
 				.map(({ id, codigo }) => ({ id, codigo }))
 		},
 
-		/** By row id, what each changing row was compared with: «Aplicar» sends it back. */
+		/** By row id, what each changing or retired row was compared with: «Aplicar» sends it back. */
 		marks() {
 			return Object.fromEntries((this.review?.rows ?? []).filter((row) => row.mark).map((row) => [row.id, row.mark]))
 		},

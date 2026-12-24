@@ -16,7 +16,7 @@ use OCA\Farmacia\Service\MedicationService;
 use OCA\Farmacia\Service\VocabularyService;
 use OCP\Server;
 
-/** The review's before → after of a changing row is what applying it writes. */
+/** The review's before → after of a changing or retired row is what applying it writes. */
 final class ImportChangesTest extends IntegrationTestCase {
 	public function testTheBeforeAndAfterOfARowIsWhatApplyingItWrites(): void {
 		$this->medication('IC-001', ['mg' => '250', 'unit' => 'mg', 'farmaco' => 'Amoxicilina', 'ges' => ['1']]);
