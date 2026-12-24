@@ -112,7 +112,7 @@ class ImportController extends Controller {
 	 * the batch applied, its rows now carrying the before-images the revert
 	 * will read. `retire` is the ticked Medicamentos the Planilla does not bring,
 	 * `shown` the ids of all those the review listed, `restore` the ticked rows
-	 * of retired Medicamentos, `marks` what the review served with each changing row.
+	 * of retired Medicamentos, `marks` what the review served with each changing or retired row.
 	 */
 	#[NoAdminRequired]
 	public function apply(int $id): JSONResponse {

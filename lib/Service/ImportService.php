@@ -332,25 +332,30 @@ class ImportService {
 	}
 
 	/**
-	 * The row as the review shows it. A row in review that would update its record also says what it
-	 * would change; `changes` is null where the record can no longer take it. `mark` stands for the
+	 * The row as the review shows it. A row in review that would update its record, or restore it
+	 * once ticked, also says what it would change; `changes` is null where the record can no longer take it. `mark` stands for the
 	 * stored values it was compared with.
 	 *
 	 * @return array<string, mixed>
 	 */
 	private function present(ImportRow $row, ImportBatch $batch): array {
 		$client = $row->toClient();
+		$restores = $row->getDisposition() === ImportRow::DISPOSITION_SKIPPED;
 		if ($batch->getState() !== ImportBatch::STATE_STAGED
-			|| $row->getDisposition() !== ImportRow::DISPOSITION_UPDATE
+			|| (!$restores && $row->getDisposition() !== ImportRow::DISPOSITION_UPDATE)
 			|| $row->getStatus() !== ImportRow::STATUS_STAGED) {
 			return $client;
 		}
 		try {
 			$stored = $this->medications->findByCodigo($row->getCodigo());
 			$client['mark'] = $this->mark($stored);
+			if ($restores && $row->owesWord()) {
+				return ['changes' => null] + $client;
+			}
 			$client['changes'] = $this->medicationService->changes(
 				(int)$stored->getId(),
 				$this->derivedInput($client['payload']),
+				restoring: $restores,
 			);
 		} catch (DoesNotExistException|InvalidMedicationException) {
 			$client['changes'] = null;

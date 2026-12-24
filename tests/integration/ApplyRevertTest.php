@@ -531,7 +531,7 @@ final class ApplyRevertTest extends IntegrationTestCase {
 		self::assertSame('Corregido', Server::get(MedicationMapper::class)->findByCodigo('MR-48')->getProducto());
 	}
 
-	/** @return array<int, string> what the review page sends back for the rows that change */
+	/** @return array<int, string> what the review page sends back for the changing or retired rows */
 	private function marks(array $doc): array {
 		return array_column($doc['rows'], 'mark', 'id');
 	}
@@ -647,6 +647,10 @@ final class ApplyRevertTest extends IntegrationTestCase {
 		$row->setStatus(ImportRow::STATUS_STAGED);
 		$rows->update($row);
 
+		$served = $this->import->review((int)$doc['batch']['id'])['rows'][0];
+		self::assertArrayHasKey('changes', $served);
+		self::assertNull($served['changes'], 'a row that owes a word compares nothing');
+
 		try {
 			$this->apply->apply((int)$doc['batch']['id'], restore: [$this->ticked($doc['rows'][0]['id'], 'MR-96')]);
 			self::fail('the ticked row still owes a word');
@@ -680,6 +684,34 @@ final class ApplyRevertTest extends IntegrationTestCase {
 
 		self::assertTrue(Server::get(MedicationMapper::class)->find($still)->getRetired());
 		self::assertSame(ImportBatch::STATE_STAGED, Server::get(ImportBatchMapper::class)->find((int)$doc['batch']['id'])->getState());
+	}
+
+	public function testARetiredMedicamentoChangedAfterTheReviewStopsTheApplyOnlyWhenItsRowIsTicked(): void {
+		$edited = $this->retiredMedication('MR-97', ['producto' => 'Editado después']);
+		$unticked = $this->retiredMedication('MR-98');
+		$doc = $this->stage("Código;Producto;Categoría\nMR-97;Nombre de la planilla;Otros\nMR-98;Nombre de la planilla;Otros\n", 'mr.csv');
+		$batch = (int)$doc['batch']['id'];
+		$rows = $this->rowIds($doc);
+		foreach ([$edited, $unticked] as $id) {
+			$this->medications->restore($id);
+			$this->medications->update($id, ['farmaco' => 'Cambiado después']);
+			$this->medications->retire($id);
+		}
+
+		try {
+			$this->apply->apply($batch, restore: [$this->ticked($rows['MR-97'], 'MR-97')], marks: $this->marks($doc));
+			self::fail('the record moved under the review');
+		} catch (InvalidImportException $e) {
+			self::assertSame('No se aplicó nada, porque la lista cambió desde la revisión: «Editado después» se editó. Revisa el lote y vuelve a aplicar.', $e->getMessage());
+		}
+		$mapper = Server::get(MedicationMapper::class);
+		self::assertTrue($mapper->find($edited)->getRetired());
+
+		// The fresh mark of the ticked row, and the stale one of the row left unticked.
+		$fresh = $this->marks($this->import->review($batch))[$rows['MR-97']];
+		$this->apply->apply($batch, restore: [$this->ticked($rows['MR-97'], 'MR-97')], marks: [$rows['MR-97'] => $fresh] + $this->marks($doc));
+
+		self::assertSame([false, true], [$mapper->find($edited)->getRetired(), $mapper->find($unticked)->getRetired()]);
 	}
 
 	public function testAMalformedListOfRestorationsIsRefused(): void {

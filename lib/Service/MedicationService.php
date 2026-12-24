@@ -204,11 +204,12 @@ class MedicationService {
 	 * writing nothing.
 	 *
 	 * @param array<string, mixed> $input
+	 * @param bool $restoring the record is retired, and the import would restore it before the update()
 	 * @return list<array{field: string, before: mixed, after: mixed}>
 	 * @throws InvalidMedicationException when the update would be refused
 	 */
-	public function changes(int $id, array $input): array {
-		$medication = $this->findActive($id);
+	public function changes(int $id, array $input, bool $restoring = false): array {
+		$medication = $restoring ? $this->findRetired($id) : $this->findActive($id);
 		$before = $medication->comparable() + $this->children->for($id);
 		$after = $this->apply($medication, $input, whole: false, fromPlanilla: true)->comparable() + $before;
 		foreach (['ges' => 'gesList', 'restricciones' => 'restrictionList', 'abastece' => 'channelList'] as $key => $list) {
@@ -247,12 +248,7 @@ class MedicationService {
 	}
 
 	public function restore(int $id): array {
-		$medication = $this->medications->find($id);
-		if (!$medication->getRetired()) {
-			throw new InvalidMedicationException('El registro no está retirado.');
-		}
-
-		return $this->payloadOf($this->medications->restore($medication));
+		return $this->payloadOf($this->medications->restore($this->findRetired($id)));
 	}
 
 	/** «Sin disponibilidad» on or off. A record already marked keeps the date it began. */
@@ -265,6 +261,16 @@ class MedicationService {
 		}
 
 		return $this->payloadOf($medication);
+	}
+
+	/** The record a restore may bring back. */
+	private function findRetired(int $id): Medication {
+		$medication = $this->medications->find($id);
+		if (!$medication->getRetired()) {
+			throw new InvalidMedicationException('El registro no está retirado.');
+		}
+
+		return $medication;
 	}
 
 	/** The record an edit may change: a retired one is restored first. */

@@ -81,6 +81,11 @@ class ImportRow extends Entity {
 		return $this->getStatus() === self::STATUS_STAGED ? $this->getDisposition() : self::DISPOSITION_UNSUPPORTED;
 	}
 
+	/** A stored row is never judged again: an older one can be staged and still owe a word. */
+	public function owesWord(): bool {
+		return (json_decode($this->getPayload(), true)['pending'] ?? []) !== [];
+	}
+
 	/**
 	 * What the review shows, with the JSON decoded here rather than on the
 	 * client (Feature::toClient's doctrine: the server ships the document
