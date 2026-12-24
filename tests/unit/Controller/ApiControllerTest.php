@@ -94,11 +94,25 @@ final class ApiControllerTest extends TestCase {
 		// nothing picked sent '', and '' must read as not asked — epi's
 		// lesson, or the empty string becomes a filter that matches nothing.
 		self::assertSame(self::ROWS, $this->answered($this->controller->index('', '', '', '')));
+		self::assertSame(self::ROWS, $this->answered($this->controller->index(" \t ", null, null, null)));
+		self::assertSame(self::ROWS, $this->answered($this->controller->index("\u{A0}", null, null, null)));
 	}
 
-	public function testAPunctuationOnlySearchIsNotAQuestion(): void {
-		// '??' has no letter or digit, so it is not a question.
-		self::assertSame(self::ROWS, $this->answered($this->controller->index('??', null, null, null)));
+	public function testASearchOfSymbolsNarrowsLiterallyAsTheAppDoes(): void {
+		$this->rows = [
+			...self::ROWS,
+			['id' => 3, 'producto' => 'Betametasona dipropionato 0,05% + clotrimazol 1% crema tubo 15 g', 'farmaco' => 'betametasona', 'categoryId' => 7],
+		];
+
+		self::assertSame([$this->rows[2]], $this->answered($this->controller->index('%', null, null, null)));
+		self::assertSame([], $this->answered($this->controller->index('??', null, null, null)));
+	}
+
+	public function testASearchThatIsNotUtf8IsRefused(): void {
+		$response = $this->controller->index("\xFF", null, null, null);
+
+		self::assertSame(Http::STATUS_BAD_REQUEST, $response->getStatus());
+		self::assertStringContainsString('search', $response->getData()['message'], 'the sentence names the parameter it is about');
 	}
 
 	public function testAGestationOutsideTheDomainIsRefused(): void {

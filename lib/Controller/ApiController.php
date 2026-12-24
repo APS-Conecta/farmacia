@@ -95,7 +95,9 @@ class ApiController extends OCSController {
 	 * definition): producto, fármaco (DCI), código, the category label,
 	 * indicación and programa, ignoring accents and case, anywhere in the
 	 * field whatever its length — folded with aps-common's Text::fold, the
-	 * PHP twin of filters.js's fold.
+	 * PHP twin of filters.js's fold. Symbols narrow literally, as they do
+	 * there: `%` keeps the rows that contain `%`. A search that is not
+	 * valid UTF-8 is 400.
 	 *
 	 * @param ?string $search free text, matched against producto, fármaco (DCI), código, the category label, indicación and programa
 	 * @param ?string $categoria a category slug, as the vocabulary is addressed everywhere
@@ -104,7 +106,7 @@ class ApiController extends OCSController {
 	 * @return DataResponse<Http::STATUS_OK|Http::STATUS_BAD_REQUEST|Http::STATUS_NOT_FOUND, list<array{id: int, codigo: string, producto: string, farmaco: ?string, mg: ?string, unit: ?string, presentacion: ?string, programa: ?string, trazador: bool, indicacion: ?string, dosificacion: ?string, precauciones: ?string, observaciones: ?string, riesgoColinergicoAm: bool, fdaEmbarazo: ?string, pregnancyNote: ?string, breastfeedingLevelId: ?int, breastfeedingLevel: ?string, breastfeedingNote: ?string, ajusteRenal: ?string, categoryId: int, retired: bool, updatedAt: ?string, updatedBy: ?string, unavailableSince: ?string, ges: list<string>, restricciones: list<string>, abastece: list<string>}>, array{}>
 	 *
 	 * 200: The list — every medication's full payload, children attached (the served 28 keys: Medication::toClient()'s 25 + ges/restricciones/abastece)
-	 * 400: The request cannot be understood — {message: what the parameter must be} (gestación outside A–X, renal_ajuste not a flag)
+	 * 400: The request cannot be understood — {message: what the parameter must be} (search not valid UTF-8, gestación outside A–X, renal_ajuste not a flag)
 	 * 404: No category carries that slug
 	 */
 	#[NoAdminRequired]
@@ -121,11 +123,15 @@ class ApiController extends OCSController {
 		$gestacion = self::blank($gestacion);
 		$renal = self::blank($renal_ajuste);
 
-		// 400, not 422: these two are the request itself being unintelligible
+		// 400, not 422: these three are the request itself being unintelligible
 		// — epi's impossible-narrowing rule — where a refusal the request
 		// understood carries 422 with a sentence. The sentence still ships,
 		// because a consumer debugging a query string deserves the same
 		// honesty a person gets in the sidebar.
+		// Text::fold turns ill-formed bytes into '', which every row contains.
+		if (!mb_check_encoding((string)$search, 'UTF-8')) {
+			return new DataResponse(['message' => 'El parámetro search debe ser texto UTF-8 válido.'], Http::STATUS_BAD_REQUEST);
+		}
 		if ($gestacion !== null && !in_array($gestacion, MedicationService::FDA_CATEGORIES, true)) {
 			return new DataResponse(['message' => 'La categoría FDA debe ser A, B, C, D o X.'], Http::STATUS_BAD_REQUEST);
 		}
@@ -283,8 +289,8 @@ class ApiController extends OCSController {
 	 * @return list<array<string, mixed>>
 	 */
 	private function narrow(array $rows, ?string $search, ?int $categoryId, ?string $gestation, bool $renal, array $labels): array {
-		// A search with no letter or digit is not a question, so it narrows nothing.
-		$needle = $search !== null && preg_match('/[\p{L}\p{N}]/u', $search) === 1 ? Text::fold($search) : null;
+		// Whitespace of any script is not a question; trim() in blank() knows only ASCII.
+		$needle = $search === null || preg_match('/^\s*$/u', $search) === 1 ? null : Text::fold($search);
 
 		return array_values(array_filter($rows, function (array $row) use ($needle, $categoryId, $gestation, $renal, $labels): bool {
 			if ($needle !== null) {
