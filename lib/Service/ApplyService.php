@@ -71,7 +71,6 @@ class ApplyService {
 		private ImportBatchMapper $batches,
 		private ImportRowMapper $rows,
 		private MedicationMapper $medications,
-		private MedicationChildren $children,
 		private MedicationService $medicationService,
 		private ImportService $import,
 	) {
@@ -92,11 +91,12 @@ class ApplyService {
 	 * @param mixed $retire the ticked Medicamentos, as `[{id, codigo}]` with the código the review showed
 	 * @param mixed $shown the ids of every Medicamento the review listed as missing
 	 * @param mixed $restore the ticked rows of retired Medicamentos, as `[{id, codigo}]` with the row's id and código
+	 * @param mixed $marks row id → the `mark` the review served with each changing row; null from occ
 	 * @return array{batch: array<string, mixed>, rows: list<array<string, mixed>>} the review document, re-served: the batch applied, its rows with their before-images
 	 * @throws DoesNotExistException when there is no such batch
 	 * @throws InvalidImportException when the batch is not staged, there is nothing to apply, or the world moved under a row or a ticked entry
 	 */
-	public function apply(int $batchId, mixed $retire = [], mixed $shown = [], mixed $restore = []): array {
+	public function apply(int $batchId, mixed $retire = [], mixed $shown = [], mixed $restore = [], mixed $marks = null): array {
 		$batch = $this->batches->find($batchId);
 
 		if ($batch->getState() !== ImportBatch::STATE_STAGED) {
@@ -118,14 +118,26 @@ class ApplyService {
 			throw new InvalidImportException('No hay nada que aplicar: ninguna fila crea ni cambia un medicamento.');
 		}
 
-		return $this->batches->transactionally(function () use ($batch, $rows, $batchId, $ticked, $shown, $restoring): array {
+		return $this->batches->transactionally(function () use ($batch, $rows, $batchId, $ticked, $shown, $restoring, $marks): array {
 			// Read before the rows are written, against the lists as they are.
 			$moved = [];
 			$retiring = $this->retiring($rows, $ticked, $shown, $moved);
 			$this->markRestored($rows, $restoring, $moved);
+			// occ reads and applies in one run, so it has no marks to compare.
+			foreach ($marks === null ? [] : $rows as $row) {
+				if ($row->outcome() !== ImportRow::DISPOSITION_UPDATE) {
+					continue;
+				}
+				$stored = $this->resolve($row);
+				$mark = $marks[(int)$row->getId()] ?? null;
+				if ($mark !== $this->import->mark($stored)) {
+					// No mark at all is a page loaded before the review served them.
+					$moved[] = sprintf($mark === null ? '«%s» llegó sin lo que revisaste: recarga la página' : '«%s» se editó', $stored->getProducto());
+				}
+			}
 			if ($moved !== []) {
 				throw new InvalidImportException(sprintf(
-					'No se aplicó nada, porque la lista cambió desde la revisión: %s. Revisa los marcados y vuelve a aplicar.',
+					'No se aplicó nada, porque la lista cambió desde la revisión: %s. Revisa el lote y vuelve a aplicar.',
 					implode('; ', $moved),
 				));
 			}
@@ -146,7 +158,8 @@ class ApplyService {
 						=> $this->medicationService->create($this->import->derivedInput($this->payloadOf($row)), fromPlanilla: true));
 				} elseif ($restores || $row->getDisposition() === ImportRow::DISPOSITION_UPDATE) {
 					$stored = $this->resolve($row);
-					$row->setBeforeValues((string)json_encode($this->beforeImage($stored), JSON_UNESCAPED_UNICODE));
+					// Read inside the transaction: a colleague's save in between lands in the image, not under it.
+					$row->setBeforeValues((string)json_encode($this->import->beforeImage($stored), JSON_UNESCAPED_UNICODE));
 					if ($restores) {
 						$row->setNotes('restaurado con los valores de la planilla');
 					}
@@ -487,18 +500,6 @@ class ApplyService {
 				$row->getCodigo(),
 			), 0, $e);
 		}
-	}
-
-	/**
-	 * The stored row as it stands immediately before the apply overwrites
-	 * it — comparable fields plus the three child lists, read under the
-	 * same transaction that is about to write, so a colleague's save in
-	 * between lands in the image rather than under it.
-	 *
-	 * @return array<string, mixed> the MedicationService input that restores this state
-	 */
-	private function beforeImage(Medication $stored): array {
-		return $stored->comparable() + $this->children->for((int)$stored->getId());
 	}
 
 	/** @return array<string, mixed> */

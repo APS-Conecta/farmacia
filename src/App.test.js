@@ -3140,7 +3140,7 @@ describe('a row of the review is corrected with the same form (#214)', () => {
 		await click('Aplicar')
 		await flushPromises()
 
-		expect(axios.post).toHaveBeenLastCalledWith('/apps/farmacia/import/21/apply', { retire: [], shown: [], restore: [] })
+		expect(axios.post).toHaveBeenLastCalledWith('/apps/farmacia/import/21/apply', { retire: [], shown: [], restore: [], marks: {} })
 		expect(wrapper.find('.import-page').text()).toContain('Lote aplicado.')
 		// Applied: nothing is left to save.
 		expect(warnings()).toEqual([null, null, null, null, null])
@@ -3389,7 +3389,7 @@ describe('a row of the review is corrected with the same form (#214)', () => {
 		await click('Descartar cambios')
 		await flushPromises()
 
-		expect(axios.post).toHaveBeenCalledWith('/apps/farmacia/import/21/apply', { retire: [], shown: [], restore: [] })
+		expect(axios.post).toHaveBeenCalledWith('/apps/farmacia/import/21/apply', { retire: [], shown: [], restore: [], marks: {} })
 		expect(sidebarName()).toBeNull()
 	})
 
@@ -3407,9 +3407,24 @@ describe('a row of the review is corrected with the same form (#214)', () => {
 		await click('Aplicar')
 		await flushPromises()
 
-		expect(axios.post).toHaveBeenCalledWith('/apps/farmacia/import/21/apply', { retire: [{ id: 7, codigo: 'F-007' }], shown: [7], restore: [] })
+		expect(axios.post).toHaveBeenCalledWith('/apps/farmacia/import/21/apply', { retire: [{ id: 7, codigo: 'F-007' }], shown: [7], restore: [], marks: {} })
 		expect(wrapper.text()).toContain(moved)
 		expect(wrapper.text()).toContain('No vienen en la planilla (0)')
+	})
+
+	it('sends back what each changing row was compared with, and the new one on the second try (#310)', async () => {
+		const changing = (mark) => stagedRow(2, { codigo: 'F-002', producto: 'Ficticio dos' }, { disposition: 'update', status: 'staged', changes: [], mark })
+		await openReview([changing('antes')])
+		axios.post.mockRejectedValueOnce(refusal('No se aplicó nada.'))
+		axios.get.mockResolvedValueOnce({ data: staged([changing('después')]) })
+		await click('Aplicar')
+		await flushPromises()
+		axios.post.mockRejectedValueOnce(refusal('No se aplicó nada.'))
+		axios.get.mockResolvedValueOnce({ data: staged([changing('después')]) })
+		await click('Aplicar')
+		await flushPromises()
+
+		expect(axios.post.mock.calls.map(([, body]) => body.marks)).toEqual([{ 2: 'antes' }, { 2: 'después' }])
 	})
 
 	it('keeps the refusal of «Aplicar» when the review cannot be read again', async () => {

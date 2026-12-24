@@ -417,7 +417,7 @@ describe('ImportPage and what the Planilla no longer brings', () => {
 
 		expect(document.querySelector('.import-page__bar strong').textContent).toBe('Se retiran: 1')
 		findButtonIn('Aplicar').click()
-		expect(wrapper.emitted('apply')).toEqual([[11, [{ id: 8, codigo: 'F-008' }], [7, 8], []]])
+		expect(wrapper.emitted('apply')).toEqual([[11, [{ id: 8, codigo: 'F-008' }], [7, 8], [], {}]])
 	})
 
 	it('unticks one whose código changed or that left the list', async () => {
@@ -460,7 +460,7 @@ describe('ImportPage and the retired Medicamentos the Planilla brings back', () 
 
 		expect(document.querySelector('.import-page__bar strong').textContent).toBe('Se restauran: 1')
 		findButtonIn('Aplicar').click()
-		expect(wrapper.emitted('apply')).toEqual([[12, [], [], [{ id: 5, codigo: 'F-005' }]]])
+		expect(wrapper.emitted('apply')).toEqual([[12, [], [], [{ id: 5, codigo: 'F-005' }], {}]])
 	})
 
 	it('unticks one that the review no longer offers to restore', async () => {

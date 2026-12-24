@@ -15,7 +15,6 @@ use OCA\Farmacia\Db\MedicationMapper;
 use OCA\Farmacia\Exception\InvalidImportException;
 use OCA\Farmacia\Service\ApplyService;
 use OCA\Farmacia\Service\ImportService;
-use OCA\Farmacia\Service\MedicationChildren;
 use OCA\Farmacia\Service\MedicationService;
 use OCP\AppFramework\Db\DoesNotExistException;
 use PHPUnit\Framework\MockObject\MockObject;
@@ -35,7 +34,6 @@ final class ApplyServiceTest extends TestCase {
 	private ImportBatchMapper&MockObject $batches;
 	private ImportRowMapper&MockObject $rows;
 	private MedicationMapper&MockObject $medications;
-	private MedicationChildren&MockObject $children;
 	private MedicationService&MockObject $medicationService;
 	private ImportService&MockObject $import;
 	private ApplyService $service;
@@ -47,12 +45,10 @@ final class ApplyServiceTest extends TestCase {
 		$this->batches = $this->createMock(ImportBatchMapper::class);
 		$this->rows = $this->createMock(ImportRowMapper::class);
 		$this->medications = $this->createMock(MedicationMapper::class);
-		$this->children = $this->createMock(MedicationChildren::class);
 		$this->medicationService = $this->createMock(MedicationService::class);
 		$this->import = $this->createMock(ImportService::class);
 		$this->service = new ApplyService(
 			$this->batches, $this->rows, $this->medications,
-			$this->children,
 			$this->medicationService, $this->import,
 		);
 
@@ -151,7 +147,7 @@ final class ApplyServiceTest extends TestCase {
 		$this->wireRows(self::row('update'));
 		$stored = self::stored('F-001');
 		$this->medications->method('findByCodigo')->with('F-001')->willReturn($stored);
-		$this->children->method('for')->willReturn(['ges' => [17], 'restricciones' => ['Solo receta retenida'], 'abastece' => [7]]);
+		$this->import->method('beforeImage')->with($stored)->willReturn(['codigo' => 'F-001', 'ges' => [17], 'restricciones' => ['Solo receta retenida'], 'abastece' => [7]]);
 
 		$this->rows->expects(self::once())->method('update')->with(self::callback(
 			static function (ImportRow $row): bool {

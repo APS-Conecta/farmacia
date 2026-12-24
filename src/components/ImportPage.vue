@@ -247,7 +247,7 @@
 				<NcButton variant="tertiary" :disabled="busy" @click="$emit('discard', review.batch.id)">
 					Descartar
 				</NcButton>
-				<NcButton variant="primary" :disabled="busy || !appliable" @click="$emit('apply', review.batch.id, retiring, (review.missing ?? []).map((m) => m.id), restoring)">
+				<NcButton variant="primary" :disabled="busy || !appliable" @click="$emit('apply', review.batch.id, retiring, (review.missing ?? []).map((m) => m.id), restoring, marks)">
 					Aplicar
 				</NcButton>
 			</div>
@@ -345,6 +345,11 @@ export default {
 			return this.groups.find((g) => g.id === 'skipped').rows
 				.filter((row) => this.restoreTicked.includes(this.tickKey(row)))
 				.map(({ id, codigo }) => ({ id, codigo }))
+		},
+
+		/** By row id, what each changing row was compared with: «Aplicar» sends it back. */
+		marks() {
+			return Object.fromEntries((this.review?.rows ?? []).filter((row) => row.mark).map((row) => [row.id, row.mark]))
 		},
 
 		appliable() {

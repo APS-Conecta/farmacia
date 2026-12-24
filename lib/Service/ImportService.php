@@ -14,6 +14,7 @@ use OCA\Farmacia\Db\ImportBatch;
 use OCA\Farmacia\Db\ImportBatchMapper;
 use OCA\Farmacia\Db\ImportRow;
 use OCA\Farmacia\Db\ImportRowMapper;
+use OCA\Farmacia\Db\Medication;
 use OCA\Farmacia\Db\MedicationMapper;
 use OCA\Farmacia\Exception\InvalidImportException;
 use OCA\Farmacia\Exception\InvalidMedicationException;
@@ -332,7 +333,8 @@ class ImportService {
 
 	/**
 	 * The row as the review shows it. A row in review that would update its record also says what it
-	 * would change; `changes` is null where the record can no longer take it.
+	 * would change; `changes` is null where the record can no longer take it. `mark` stands for the
+	 * stored values it was compared with.
 	 *
 	 * @return array<string, mixed>
 	 */
@@ -344,8 +346,10 @@ class ImportService {
 			return $client;
 		}
 		try {
+			$stored = $this->medications->findByCodigo($row->getCodigo());
+			$client['mark'] = $this->mark($stored);
 			$client['changes'] = $this->medicationService->changes(
-				(int)$this->medications->findByCodigo($row->getCodigo())->getId(),
+				(int)$stored->getId(),
 				$this->derivedInput($client['payload']),
 			);
 		} catch (DoesNotExistException|InvalidMedicationException) {
@@ -353,6 +357,16 @@ class ImportService {
 		}
 
 		return $client;
+	}
+
+	/** The stored values as one string: apply() compares it with the one the review served. */
+	public function mark(Medication $stored): string {
+		return hash('sha256', (string)json_encode($this->beforeImage($stored)));
+	}
+
+	/** @return array<string, mixed> the stored values an apply overwrites, as the MedicationService input that restores them */
+	public function beforeImage(Medication $stored): array {
+		return $stored->comparable() + $this->children->for((int)$stored->getId());
 	}
 
 	/**
