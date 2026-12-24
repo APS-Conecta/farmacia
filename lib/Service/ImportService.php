@@ -361,7 +361,12 @@ class ImportService {
 
 	/** The stored values as one string: apply() compares it with the one the review served. */
 	public function mark(Medication $stored): string {
-		return hash('sha256', (string)json_encode($stored->comparable() + $this->children->for((int)$stored->getId())));
+		return hash('sha256', (string)json_encode($this->beforeImage($stored)));
+	}
+
+	/** @return array<string, mixed> the stored values an apply overwrites, as the MedicationService input that restores them */
+	public function beforeImage(Medication $stored): array {
+		return $stored->comparable() + $this->children->for((int)$stored->getId());
 	}
 
 	/**

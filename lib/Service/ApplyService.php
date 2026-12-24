@@ -71,7 +71,6 @@ class ApplyService {
 		private ImportBatchMapper $batches,
 		private ImportRowMapper $rows,
 		private MedicationMapper $medications,
-		private MedicationChildren $children,
 		private MedicationService $medicationService,
 		private ImportService $import,
 	) {
@@ -159,7 +158,8 @@ class ApplyService {
 						=> $this->medicationService->create($this->import->derivedInput($this->payloadOf($row)), fromPlanilla: true));
 				} elseif ($restores || $row->getDisposition() === ImportRow::DISPOSITION_UPDATE) {
 					$stored = $this->resolve($row);
-					$row->setBeforeValues((string)json_encode($this->beforeImage($stored), JSON_UNESCAPED_UNICODE));
+					// Read inside the transaction: a colleague's save in between lands in the image, not under it.
+					$row->setBeforeValues((string)json_encode($this->import->beforeImage($stored), JSON_UNESCAPED_UNICODE));
 					if ($restores) {
 						$row->setNotes('restaurado con los valores de la planilla');
 					}
@@ -500,18 +500,6 @@ class ApplyService {
 				$row->getCodigo(),
 			), 0, $e);
 		}
-	}
-
-	/**
-	 * The stored row as it stands immediately before the apply overwrites
-	 * it — comparable fields plus the three child lists, read under the
-	 * same transaction that is about to write, so a colleague's save in
-	 * between lands in the image rather than under it.
-	 *
-	 * @return array<string, mixed> the MedicationService input that restores this state
-	 */
-	private function beforeImage(Medication $stored): array {
-		return $stored->comparable() + $this->children->for((int)$stored->getId());
 	}
 
 	/** @return array<string, mixed> */
