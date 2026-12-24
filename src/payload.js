@@ -215,15 +215,15 @@ function mgDiffers(draft, words) {
 }
 
 /**
- * Whether the person changed this field of a row's form: an operated control counts
- * even back at its first value.
+ * Whether the person changed this field of the form: on a row's form, an operated
+ * control counts even back at its first value.
  *
  * @param draft
  * @param opened the draft as it was before the person touched it
  * @param key
  */
 export function changed(draft, opened, key) {
-	return draft.row.operated.includes(key) || JSON.stringify(draft[key]) !== JSON.stringify(opened[key])
+	return draft.row?.operated.includes(key) || JSON.stringify(draft[key]) !== JSON.stringify(opened[key])
 }
 
 /**
@@ -292,27 +292,34 @@ function openingOf(draft, codigo, words) {
 /**
  * The person changed the código, or the lists were read again: every field that is neither a
  * column of the Planilla nor changed by them takes what the Medicamento with that código holds.
+ * A stored Medicamento's form takes what its own record holds, in either list.
  *
  * @param draft mutated in place
  * @param words
  * @param was the words the form was last filled from
+ * @return the stored Medicamento's form as it opens now; nothing for a row
  */
 export function refill(draft, words, was = words) {
-	const before = openingOf(draft, draft.row.codigo, was)
-	const after = openingOf(draft, draft.codigo.trim(), words)
-	const { operated } = draft.row
+	const { row } = draft
+	const stored = ({ medications, retired }) => draftFrom([...medications, ...retired].find((m) => m.id === draft.id))
+	const before = row ? openingOf(draft, row.codigo, was) : stored(was)
+	const after = row ? openingOf(draft, draft.codigo.trim(), words) : stored(words)
+	const skipped = ['id', 'key', 'row', 'rowProblems', ...row ? ['codigo', 'unit'] : []]
 
-	for (const key of Object.keys(after).filter((key) => !['id', 'key', 'row', 'rowProblems', 'codigo', 'unit'].includes(key))) {
+	for (const key of Object.keys(after).filter((key) => !skipped.includes(key))) {
 		if (!changed(draft, before, key)) {
 			draft[key] = after[key]
-		} else if (!operated.includes(key)) {
-			operated.push(key)
+		} else if (row && !row.operated.includes(key)) {
+			row.operated.push(key)
 		}
 	}
-	if (!operated.includes('unit')) {
-		draft.unit = !('unit' in draft.row.cells) && mgDiffers(draft, words) ? '' : after.unit
+	if (!row) {
+		return after
 	}
-	draft.row.codigo = draft.codigo.trim()
+	if (!row.operated.includes('unit')) {
+		draft.unit = !('unit' in row.cells) && mgDiffers(draft, words) ? '' : after.unit
+	}
+	row.codigo = draft.codigo.trim()
 }
 
 /**
