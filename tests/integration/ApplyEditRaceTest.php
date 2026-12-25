@@ -27,7 +27,10 @@ use OCP\Server;
  * answered or the park deadline passes.
  */
 final class ApplyEditRaceTest extends RaceTestCase {
-	/** The edit names the category the row brings, so both writes want that word's lock too. */
+	/**
+	 * The edit names the category the row brings, so both writes want that word's lock too. It lands
+	 * right after the apply, often in the same second, and the undo of that Lote leaves it alone (#325).
+	 */
 	public function testAnEditOfAMedicamentoTheApplyIsWritingIsKept(): void {
 		$id = $this->medication('RACE-316-U');
 
@@ -39,6 +42,14 @@ final class ApplyEditRaceTest extends RaceTestCase {
 		self::assertSame("edited\n", $outcome);
 		self::assertSame('applied', $applied['batch']['state']);
 		self::assertSame('Nombre editado', $this->stored($id)['producto'], 'the edit was answered as saved');
+
+		$batchId = (int)$applied['batch']['id'];
+		$this->stampAsApplied($id, $batchId);
+		$revert = Server::get(ApplyService::class)->revert($batchId, 'test');
+		$this->createdBatches[] = (int)$revert['id'];
+
+		self::assertSame('Nombre editado', $this->stored($id)['producto'], 'the undo leaves the edit alone');
+		self::assertSame([0, 1], [$revert['updated'], $revert['skipped']]);
 	}
 
 	/** The form was opened before the apply, whose change lands while «Guardar» waits for it (#324). */

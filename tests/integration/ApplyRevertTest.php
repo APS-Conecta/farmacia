@@ -36,6 +36,8 @@ final class ApplyRevertTest extends IntegrationTestCase {
 
 	/** The committed fixture — the realistic planilla. */
 	private const FIXTURE = __DIR__ . '/../fixtures/planilla.csv';
+	/** The column that names the Lote that last wrote a Medicamento, and the step that adds it. */
+	private const LAST_BATCH = ['last_batch_id', '001701Date20261225000000'];
 
 	protected function setUp(): void {
 		$this->apply = Server::get(ApplyService::class);
@@ -231,11 +233,9 @@ final class ApplyRevertTest extends IntegrationTestCase {
 		$this->apply->apply((int)$doc['batch']['id']);
 		$this->registerByCodigo('AR-003', 'AR-004');
 
-		// Second precision: the guard compares DATETIME stamps, so the hand
-		// edit needs a second of distance to be a different one.
-		sleep(1);
 		$touched = Server::get(MedicationMapper::class)->findByCodigo('AR-003');
 		$this->medications->update((int)$touched->getId(), ['producto' => 'Editado a mano']);
+		$this->stampAsApplied((int)$touched->getId(), (int)$doc['batch']['id']);
 
 		$revert = $this->apply->revert((int)$doc['batch']['id'], 'test');
 		$this->createdBatches[] = (int)$revert['id'];
@@ -386,8 +386,10 @@ final class ApplyRevertTest extends IntegrationTestCase {
 		self::assertSame(['MR-11', 'MR-12'], array_column($applied['batch']['retirements'], 'codigo'));
 		self::assertSame([], $applied['missing'], 'an applied Lote offers nothing to tick');
 
-		// Touched after the Lote: its stamp moves past the apply's.
-		$this->stampUpdatedAt($touched, new \DateTime('+1 minute'));
+		// Touched after the Lote, in the same second, and retired as the Lote left it.
+		$this->medications->restore($touched);
+		$this->medications->retire($touched);
+		$this->stampAsApplied($touched, (int)$doc['batch']['id']);
 
 		$revert = $this->apply->revert((int)$doc['batch']['id'], 'test');
 		$this->createdBatches[] = (int)$revert['id'];
@@ -404,9 +406,10 @@ final class ApplyRevertTest extends IntegrationTestCase {
 		$doc = $this->stage("Código;Producto;Categoría\nMR-70;Nombre cambiado;Otros\n", 'mr.csv');
 		$this->apply->apply((int)$doc['batch']['id'], [$this->ticked($gone, 'MR-71')], $this->missingIds($doc));
 
-		// Restored by hand, stamped as the apply itself: the touched-since guard lets it through.
+		// Restored by hand in the second of the apply, before the upgrade: the touched-since guard lets it through.
 		$this->medications->restore($gone);
-		$this->stampUpdatedAt($gone, Server::get(ImportBatchMapper::class)->find((int)$doc['batch']['id'])->getAppliedAt());
+		$this->stampAsApplied($gone, (int)$doc['batch']['id']);
+		$this->upgradeColumn(...self::LAST_BATCH);
 
 		$revert = $this->apply->revert((int)$doc['batch']['id'], 'test');
 		$this->createdBatches[] = (int)$revert['id'];
@@ -583,8 +586,9 @@ final class ApplyRevertTest extends IntegrationTestCase {
 		self::assertSame(['restore', 'restore', 'skipped'], array_column($applied['rows'], 'disposition'), 'the Lote records what it restored');
 		self::assertSame([2, 1], [$applied['batch']['updated'], $applied['batch']['skipped']]);
 
-		// Touched after the Lote: its stamp moves past the apply's.
-		$this->stampUpdatedAt($touched, new \DateTime('+1 minute'));
+		// Touched after the Lote, in the same second.
+		$this->medications->update($touched, ['producto' => 'Editado a mano']);
+		$this->stampAsApplied($touched, (int)$doc['batch']['id']);
 
 		$revert = $this->apply->revert((int)$doc['batch']['id'], 'test');
 		$this->createdBatches[] = (int)$revert['id'];
@@ -603,6 +607,12 @@ final class ApplyRevertTest extends IntegrationTestCase {
 
 		self::assertSame('applied', $applied['batch']['state']);
 		self::assertFalse(Server::get(MedicationMapper::class)->find($back)->getRetired());
+
+		$revert = $this->apply->revert((int)$doc['batch']['id'], 'test');
+		$this->createdBatches[] = (int)$revert['id'];
+
+		self::assertSame([1, 0], [$revert['updated'], $revert['skipped']]);
+		self::assertTrue(Server::get(MedicationMapper::class)->find($back)->getRetired());
 	}
 
 	public function testOccNeverRestoresARetiredMedicamento(): void {
@@ -718,6 +728,46 @@ final class ApplyRevertTest extends IntegrationTestCase {
 			}
 		}
 		self::assertSame(ImportBatch::STATE_STAGED, Server::get(ImportBatchMapper::class)->find((int)$doc['batch']['id'])->getState());
+	}
+
+	/** Both Lotes are staged before either applies, so the second one's row is an update that writes nothing. */
+	public function testALoteThatWritesNothingDoesNotStopTheUndoOfAnEarlierOne(): void {
+		$id = $this->medication('MR-110');
+		$planilla = "Código;Producto;Categoría\nMR-110;Nombre cambiado;Otros\n";
+		$first = (int)$this->stage($planilla, 'mr.csv')['batch']['id'];
+		$second = (int)$this->stage($planilla, 'mr.csv')['batch']['id'];
+		$this->apply->apply($first);
+		$this->apply->apply($second);
+
+		$revert = $this->apply->revert($first, 'test');
+		$this->createdBatches[] = (int)$revert['id'];
+
+		self::assertSame([1, 0], [$revert['updated'], $revert['skipped']]);
+		self::assertSame('Producto de prueba', $this->medications->read($id)['producto']);
+	}
+
+	/** An upgrade runs the step alone; the stamps decide until a record's first write after it. */
+	public function testTheUndoOfALoteAppliedBeforeTheUpgradeLeavesTheEditedOnesAlone(): void {
+		$untouched = $this->medication('MR-100');
+		$editedBefore = $this->medication('MR-101');
+		$editedAfter = $this->medication('MR-102');
+		$doc = $this->stage("Código;Producto;Categoría\nMR-100;Nombre cambiado;Otros\nMR-101;Nombre cambiado;Otros\nMR-102;Nombre cambiado;Otros\n", 'mr.csv');
+		$batchId = (int)$doc['batch']['id'];
+		$this->apply->apply($batchId);
+		$this->medications->update($editedBefore, ['producto' => 'Editado a mano']);
+		$this->stampUpdatedAt($editedBefore, new \DateTime('+1 minute'));
+
+		$this->upgradeColumn(...self::LAST_BATCH);
+		$this->medications->update($editedAfter, ['producto' => 'Editado a mano']);
+		$this->stampAsApplied($editedAfter, $batchId);
+		$revert = $this->apply->revert($batchId, 'test');
+		$this->createdBatches[] = (int)$revert['id'];
+
+		self::assertSame([1, 2], [$revert['updated'], $revert['skipped']]);
+		self::assertSame(
+			['Producto de prueba', 'Editado a mano', 'Editado a mano'],
+			array_map(fn (int $id): string => $this->medications->read($id)['producto'], [$untouched, $editedBefore, $editedAfter]),
+		);
 	}
 
 	/** An upgrade runs the step alone; a Lote stored before it retired nothing. */

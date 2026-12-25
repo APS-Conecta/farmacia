@@ -19,9 +19,9 @@ use OCP\AppFramework\Db\Entity;
  *
  * The lifecycle is three states: `staged` (reviewable — rows can still be
  * corrected), `applied` (landed), and `discarded` (never landed). `appliedAt`
- * is what the revert's touched-since guard will read — “was this
- * medication hand-edited after the apply?” — and it stays null until the
- * apply stamps it.
+ * stays null until the apply stamps it. The revert's touched-since guard
+ * — “was this medication hand-edited after the apply?” — reads it only for
+ * a medication whose `lastBatchId` is null.
  *
  * The counters are the stage-time plan, tallied by disposition; the
  * review's corrections change rows, not these numbers, and the apply will

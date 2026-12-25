@@ -97,8 +97,9 @@ class Version000100Date20260917000000 extends SimpleMigrationStep {
 			// read (retired = true), hiding the record from both lists.
 			$table->addColumn('retired', Types::BOOLEAN, ['notnull' => true, 'default' => false]);
 			// Stamped by every write path; never defaulted. The import's
-			// touched-since guard compares it against a batch's applied_at,
-			// and the retired list orders by it.
+			// touched-since guard compares it against a batch's applied_at
+			// only while last_batch_id is null, and the retired list orders
+			// by it.
 			$table->addColumn('updated_at', Types::DATETIME, ['notnull' => true]);
 			$table->setPrimaryKey(['id']);
 			$table->addUniqueIndex(['codigo'], 'farm_med_codigo_idx');
@@ -157,7 +158,8 @@ class Version000100Date20260917000000 extends SimpleMigrationStep {
 			// never landed.
 			$table->addColumn('state', Types::STRING, ['notnull' => true, 'length' => 16, 'default' => 'staged']);
 			// Null while the batch is still staged; the touched-since guard
-			// reads it ("was this medication hand-edited after the apply?").
+			// ("was this medication hand-edited after the apply?") reads it
+			// only while the medication's last_batch_id is null.
 			$table->addColumn('applied_at', Types::DATETIME, ['notnull' => false]);
 			$table->addColumn('original_filename', Types::STRING, ['notnull' => true, 'length' => 255]);
 			// SHA-256 hex: what the review screen shows, and what "the same

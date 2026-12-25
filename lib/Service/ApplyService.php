@@ -25,9 +25,9 @@ use OCP\AppFramework\Db\DoesNotExistException;
  * the medication tables finally move. Every row lands through
  * MedicationService — the one write path — because the stage's prediction
  * was derived against it (ImportService::derivedInput's own contract): a
- * row judged unchanged must apply as a no-op, or the apply would stamp
- * updated_at on a record nobody touched, and a later revert would skip it
- * as hand-edited.
+ * row judged unchanged must apply as a no-op: a write on a record the
+ * batch does not change would replace its last_batch_id, and the undo of
+ * an earlier batch would skip it.
  *
  * One transaction over the whole walk, where territorio commits each row
  * alone: there, the shared RevisionLog cursor had to see every write
@@ -55,9 +55,9 @@ use OCP\AppFramework\Db\DoesNotExistException;
  * — never deleted, so the search offers it back — what it updated is
  * overlaid with the before-image captured at apply time (and retired again
  * where the apply restored it), and what it retired is restored. Nothing is
- * undone blindly: a medication touched since the apply (updated_at past
- * the batch's applied_at — a hand edit, or a later batch's own apply) is
- * left exactly as it is and counted, because silently discarding someone's
+ * undone blindly: a medication touched since the apply (its last write is
+ * not the batch's: a hand edit, or a later batch's own apply) is left
+ * exactly as it is and counted, because silently discarding someone's
  * work is the failure a revert exists to prevent. The revert is itself a
  * batch (reverts_id), so the undo is recorded where every run is; undoing
  * an undo is refused with the honest alternative — import the planilla
@@ -167,22 +167,23 @@ class ApplyService {
 						$row->setNotes('restaurado con los valores de la planilla');
 					}
 					$this->rows->update($row);
-					$this->write($row, function () use ($row, $stored, $restores): array {
+					$this->write($row, function () use ($row, $stored, $restores): ?array {
+						$id = (int)$stored->getId();
+						$input = $this->import->derivedInput($this->payloadOf($row));
 						if ($restores) {
-							$this->medicationService->restore((int)$stored->getId());
+							$this->medicationService->restore($id);
+						} elseif ($this->medicationService->changes($id, $input) === []) {
+							return null;
 						}
 
-						return $this->medicationService->update(
-							(int)$stored->getId(),
-							$this->import->derivedInput($this->payloadOf($row)),
-							fromPlanilla: true,
-						);
+						return $this->medicationService->update($id, $input, fromPlanilla: true);
 					});
 				}
 			}
 
 			foreach ($retiring as $medication) {
 				$this->medicationService->retire($medication['id']);
+				$this->medications->nameLastBatch($medication['id'], $batchId);
 			}
 			if ($retiring !== []) {
 				$batch->setRetirements((string)json_encode($retiring, JSON_UNESCAPED_UNICODE));
@@ -318,25 +319,14 @@ class ApplyService {
 	private function undoRow(ImportBatch $original, ImportRow $row): bool {
 		$medication = $this->medications->findByCodigo($row->getCodigo());
 
-		// The touched-since guard. updated_at is stamped by every write path
-		// (MedicationMapper), so anything past the batch's applied_at is a
-		// hand edit or a later batch's apply — either way this revert is no
-		// longer the last word on the record, and leaves it alone.
-		//
-		// ponytail: second precision, the DATETIME column's own. An edit
-		// landing in the same second as the apply reads as untouched; the
-		// ceiling is known and accepted (the no-op stamp test sleeps a
-		// second for the same reason), and closing it means a write clock
-		// with more resolution than the one the retired list orders by.
-		if ($medication->getUpdatedAt() > $original->getAppliedAt()) {
+		if ($this->touchedSince($original, $medication)) {
 			return false;
 		}
 
 		if ($row->getDisposition() === ImportRow::DISPOSITION_CREATE) {
 			// The inverse of a create is retirement, never deletion: the
 			// record keeps its data and the search offers it back. A
-			// medication retired by hand trips the guard above — the same
-			// stamp is what retirement moves.
+			// medication retired by hand trips the guard above.
 			$this->medicationService->retire((int)$medication->getId());
 
 			return true;
@@ -359,9 +349,21 @@ class ApplyService {
 		return true;
 	}
 
+	/**
+	 * The touched-since guard: a hand edit or a later batch's apply wrote the Medicamento after this
+	 * batch's apply, so this revert is not the last word on it. Every write path sets last_batch_id
+	 * (MedicationMapper): it does not depend on the clock, as updated_at and its whole seconds do.
+	 */
+	private function touchedSince(ImportBatch $original, Medication $medication): bool {
+		// Not written since the upgrade that added last_batch_id: only the stamps can tell.
+		return $medication->getLastBatchId() === null
+			? $medication->getUpdatedAt() > $original->getAppliedAt()
+			: $medication->getLastBatchId() !== (int)$original->getId();
+	}
+
 	/** False where the retired Medicamento was touched since the apply. */
 	private function restoreRetired(ImportBatch $original, int $id): bool {
-		if ($this->medications->find($id)->getUpdatedAt() > $original->getAppliedAt()) {
+		if ($this->touchedSince($original, $this->medications->find($id))) {
 			return false;
 		}
 		$this->medicationService->restore($id);
@@ -469,14 +471,19 @@ class ApplyService {
 	}
 
 	/**
-	 * One row's write, with its refusal re-said naming the row it belongs
-	 * to: a 422 that says only «El registro está retirado.» does not say
-	 * which of four hundred rows it means.
+	 * One row's write, the Medicamento marked as this Lote's when there was
+	 * one, with its refusal re-said naming the row it belongs to: a 422 that says only
+	 * «El registro está retirado.» does not say which of four hundred rows
+	 * it means.
 	 *
+	 * @param callable(): ?array<string, mixed> $action answers with the written Medicamento, null when it wrote nothing
 	 */
 	private function write(ImportRow $row, callable $action): void {
 		try {
-			$action();
+			$written = $action();
+			if ($written !== null) {
+				$this->medications->nameLastBatch((int)$written['id'], $row->getBatchId());
+			}
 		} catch (InvalidMedicationException $e) {
 			throw new InvalidImportException(sprintf(
 				'La línea %d no se pudo aplicar: %s',
