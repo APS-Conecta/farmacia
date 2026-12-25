@@ -9,6 +9,7 @@ namespace OCA\Farmacia\Tests\Integration;
 
 use OCA\Farmacia\Controller\ApiController;
 use OCA\Farmacia\Controller\MedicationController;
+use OCA\Farmacia\Db\MedicationMapper;
 use OCA\Farmacia\Service\ApplyService;
 use OCA\Farmacia\Service\AuditLog;
 use OCA\Farmacia\Service\MedicationService;
@@ -18,7 +19,7 @@ use OCP\AppFramework\Http\JSONResponse;
 use OCP\IRequest;
 use OCP\Server;
 
-/** «Guardar» from a form opened before a Lote changed its Medicamento (#324). */
+/** «Guardar» from a form opened before its Medicamento changed (#324, #330). */
 final class StaleFormTest extends IntegrationTestCase {
 	/** @return array<string, array{array<string, string>}> what the person changed in the form */
 	public static function typedProvider(): array {
@@ -50,6 +51,64 @@ final class StaleFormTest extends IntegrationTestCase {
 		$second = $this->save($id, ['producto' => 'Segundo'] + $first->getData(), $first->getData()['updatedAt']);
 
 		self::assertSame([Http::STATUS_OK, 'Segundo'], [$second->getStatus(), $second->getData()['producto']]);
+	}
+
+	/** The two writes share a second of the clock, so only what the write itself raises can tell them apart (#330). */
+	public function testAFormOpenedBetweenTwoWritesOfOneSecondIsRefused(): void {
+		$medications = Server::get(MedicationService::class);
+		$id = $this->medication('SF-004');
+		$try = 0;
+		do {
+			$second = time();
+			$medications->update($id, ['producto' => 'Antes ' . ++$try]);
+			$opened = $medications->read($id);
+			$medications->update($id, ['producto' => 'Después ' . $try]);
+		} while (time() !== $second);
+
+		$answer = $this->save($id, ['dosificacion' => 'Escrita en el formulario'] + $opened, $opened['updatedAt']);
+
+		self::assertSame(Http::STATUS_UNPROCESSABLE_ENTITY, $answer->getStatus());
+		$stored = $medications->read($id);
+		self::assertSame(['Después ' . $try, null], [$stored['producto'], $stored['dosificacion']]);
+	}
+
+	/** The stored stamp is an hour ahead of the clock, so no write can pass it by the time alone. */
+	public function testEveryWriteRaisesTheStampTheFormSendsBack(): void {
+		$medications = Server::get(MedicationService::class);
+		$mapper = Server::get(MedicationMapper::class);
+		$apply = Server::get(ApplyService::class);
+		$id = $this->medication('SF-005');
+		$this->stampUpdatedAt($id, new \DateTime('+1 hour'));
+		$start = $mapper->find($id)->getUpdatedAt();
+		$stale = null;
+		$batchId = 0;
+		$writes = [
+			'edit' => fn () => $medications->update($id, ['producto' => 'Editado']),
+			'apply' => function () use ($apply, &$batchId): void {
+				$batchId = (int)$this->stage("Código;Producto;Categoría\nSF-005;Nombre de la planilla;Otros\n")['batch']['id'];
+				$apply->apply($batchId);
+			},
+			'undo' => function () use ($apply, &$batchId): void {
+				$this->createdBatches[] = (int)$apply->revert($batchId, 'test')['id'];
+			},
+			'retire' => fn () => $medications->retire($id),
+			'restore' => function () use ($medications, $mapper, $id, &$stale): void {
+				$medications->restore($id);
+				$stale = $mapper->find($id);
+			},
+			'unavailable' => fn () => $medications->setUnavailable($id, true),
+			'a write of a record read before the last one' => function () use ($mapper, &$stale): void {
+				$mapper->update($stale);
+			},
+		];
+
+		$raised = [];
+		foreach ($writes as $name => $write) {
+			$write();
+			$raised[$name] = $mapper->find($id)->getUpdatedAt()->getTimestamp() - $start->getTimestamp();
+		}
+
+		self::assertSame(array_combine(array_keys($writes), range(1, count($writes))), $raised);
 	}
 
 	/** A consumer that sends back the record it read, `updatedAt` included, is not a form. */
