@@ -251,6 +251,8 @@ class ApplyService {
 		}
 
 		return $this->batches->transactionally(function () use ($original, $actor): array {
+			// Before any word, as an edit does: an edit of a row still to undo waits until the undo commits.
+			$this->medications->lock();
 			$revert = new ImportBatch();
 			$revert->setActor($actor);
 			$revert->setStartedAt(new DateTime());

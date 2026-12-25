@@ -131,8 +131,8 @@ class MedicationMapper extends QBMapper {
 	/**
 	 * Locks the Medicamento, or every one when no id is given, until the
 	 * caller's open transaction ends: a self-assignment, since SQLite rejects
-	 * `FOR UPDATE`. Taken before any word's lock, so an edit and an apply
-	 * wait for each other in one order and never deadlock.
+	 * `FOR UPDATE`. Taken before any word's lock, so an edit, an apply and
+	 * its undo wait for each other in one order and never deadlock.
 	 */
 	public function lock(?int $id = null): void {
 		$qb = $this->db->getQueryBuilder();
