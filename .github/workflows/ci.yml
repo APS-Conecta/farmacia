@@ -1,7 +1,7 @@
 # farmacia's own CI — the org template for a suite app: the code style and the unit suite in the
 # bare-PHP container, the js suite (the release workflow builds and packs the bundle on every
 # pull request, .github/workflows/release.yml), aps-drift, the org's shared style check,
-# and the smoke suite against a REAL provisioned instance — the wiring no unit test can see.
+# and the smoke and integration suites against a REAL provisioned instance — the wiring no unit test can see.
 name: CI
 
 on:
@@ -84,7 +84,7 @@ jobs:
       contents: read
 
   smoke:
-    name: Smoke — the wiring no unit test can see (compose instance)
+    name: Smoke and integration — the wiring no unit test can see (compose instance)
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -120,6 +120,11 @@ jobs:
         run: make instance-up
       - name: Smoke (OCS headers, write path, refusals, icon, bundle parity, openapi regen)
         run: make smoke
+      # The suite runs vendor/bin/phpunit from the mounted tree, which make deps installs.
+      # After smoke, which removes what it created: RoundTripTest expects no Medicamento on the instance.
+      - run: make deps
+      - name: Integration (mappers, import, apply and undo, access, against real PostgreSQL)
+        run: make integration
       - name: Tear down
         if: always()
         run: make instance-clean
