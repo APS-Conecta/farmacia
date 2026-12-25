@@ -8,14 +8,14 @@ declare(strict_types=1);
 namespace OCA\Farmacia\Tests\Integration;
 
 /**
- * The plumbing the vocabulary race tests share: the second connection is a
- * whole PHP process (concurrent-vocabulary-write.php) that boots the same
+ * The plumbing the race tests share: the second connection is a
+ * whole PHP process (concurrent-write.php) that boots the same
  * instance the suite runs against, so the two sides hold two database
  * connections, as two people would. This base starts it, waits for it to
  * boot, and tears it down bounded — terminating only the exact process it
  * started.
  */
-abstract class VocabularyRaceTestCase extends IntegrationTestCase {
+abstract class RaceTestCase extends IntegrationTestCase {
 	/**
 	 * How long the parent's parked write waits for the child's answer. The
 	 * child finishes within milliseconds on unsynchronised code; on
@@ -49,10 +49,9 @@ abstract class VocabularyRaceTestCase extends IntegrationTestCase {
 	 * Starts the second connection on the write it is told to run and waits
 	 * for it to boot, so the parent's write can begin with it ready.
 	 *
-	 * @param list<string> $write the vocabulary, the operation (remove, add
-	 *                            or rename), the slug or label it addresses,
-	 *                            and the new label for a rename (a dash when
-	 *                            the operation takes one argument)
+	 * @param list<string> $write what it writes, the operation and its two
+	 *                            arguments, as concurrent-write.php's argv
+	 *                            comment lists them
 	 * @return string the signals directory the parent reads the child's
 	 *                markers from
 	 */
@@ -60,7 +59,7 @@ abstract class VocabularyRaceTestCase extends IntegrationTestCase {
 		$dir = $this->signals = sys_get_temp_dir() . '/farmacia-race-' . uniqid();
 		mkdir($dir, 0700, true);
 		$this->child = proc_open(
-			['php', __DIR__ . '/concurrent-vocabulary-write.php', ...$write, $dir],
+			['php', __DIR__ . '/concurrent-write.php', ...$write, $dir],
 			[1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
 			$pipes,
 		);
