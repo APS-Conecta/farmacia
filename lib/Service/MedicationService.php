@@ -147,7 +147,7 @@ class MedicationService {
 	 * @param array<string, mixed> $input
 	 * @param bool $fromPlanilla an import, or its undo, may leave a value without its unit; a
 	 *                           value it changes without naming a unit empties the stored one
-	 * @param ?string $openedAt the `updatedAt` the form was opened with; null when no form sends the edit
+	 * @param ?string $openedAt the `updatedAt` the form was opened with, which every write raises; null when no form sends the edit
 	 */
 	public function update(int $id, array $input, bool $fromPlanilla = false, ?string $openedAt = null): array {
 		$medication = $this->findActive($id);
@@ -176,7 +176,6 @@ class MedicationService {
 			$this->medications->lock((int)$medication->getId());
 			// An apply this edit waited for may have retired or changed it.
 			$stored = $this->findActive((int)$medication->getId());
-			// shortcut: `updatedAt` holds whole seconds, so two changes in one second look like one; a version column when that is met.
 			if ($openedAt !== null && $stored->toClient()['updatedAt'] !== $openedAt) {
 				throw new InvalidMedicationException('Este medicamento cambió después de que abriste el formulario y no se guardó nada. '
 					. 'Copia lo que escribiste, recarga la página y vuelve a editarlo.');

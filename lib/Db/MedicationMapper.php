@@ -42,15 +42,25 @@ class MedicationMapper extends QBMapper {
 		return parent::insert($entity);
 	}
 
+	/** Reads the stored stamp under the row's lock: the record may have been read before another write. */
 	public function update(Entity $entity): Entity {
-		$this->stamp($entity);
+		return $this->transactionally(function () use ($entity): Entity {
+			$id = (int)$entity->getId();
+			$this->lock($id);
+			$this->stamp($entity, $this->find($id)->getUpdatedAt());
 
-		return parent::update($entity);
+			return parent::update($entity);
+		});
 	}
 
-	/** When and by whom: no one is signed in under occ, which leaves the person empty. */
-	private function stamp(Medication $medication): void {
-		$medication->setUpdatedAt(new \DateTime());
+	/**
+	 * When and by whom: no one is signed in under occ, which leaves the person empty. The time is at
+	 * least one second past the stored one, so no two writes share it: a form's save tells by it
+	 * whether its Medicamento changed (MedicationService::update).
+	 */
+	private function stamp(Medication $medication, ?\DateTime $stored = null): void {
+		$now = new \DateTime();
+		$medication->setUpdatedAt($stored === null ? $now : max($now, $stored->modify('+1 second')));
 		$medication->setUpdatedBy($this->session->getUser()?->getUID());
 		$medication->clearLastBatchId();
 	}
