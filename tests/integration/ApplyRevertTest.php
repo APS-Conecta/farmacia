@@ -409,6 +409,7 @@ final class ApplyRevertTest extends IntegrationTestCase {
 		// Restored by hand in the second of the apply, before the upgrade: the touched-since guard lets it through.
 		$this->medications->restore($gone);
 		$this->stampAsApplied($gone, (int)$doc['batch']['id']);
+		$this->stampAsApplied($changed, (int)$doc['batch']['id']);
 		$this->upgradeColumn(...self::LAST_BATCH);
 
 		$revert = $this->apply->revert((int)$doc['batch']['id'], 'test');
@@ -756,6 +757,7 @@ final class ApplyRevertTest extends IntegrationTestCase {
 		$this->apply->apply($batchId);
 		$this->medications->update($editedBefore, ['producto' => 'Editado a mano']);
 		$this->stampUpdatedAt($editedBefore, new \DateTime('+1 minute'));
+		$this->stampAsApplied($untouched, $batchId);
 
 		$this->upgradeColumn(...self::LAST_BATCH);
 		$this->medications->update($editedAfter, ['producto' => 'Editado a mano']);
