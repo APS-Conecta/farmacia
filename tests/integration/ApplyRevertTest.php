@@ -486,7 +486,7 @@ final class ApplyRevertTest extends IntegrationTestCase {
 		$this->medication('MR-47', ['producto' => 'Sin editar']);
 		$doc = $this->stage("Código;Producto;GES\nMR-46;De la planilla;1\nMR-47;También de la planilla;1\n", 'mr.csv');
 		$batch = (int)$doc['batch']['id'];
-		// Same second as the upload, and only a child list: updated_at cannot tell these apart.
+		// Only a child list changes: the row's mark must cover it.
 		$this->medications->update($edited, ['ges' => ['2']]);
 		$mapper = Server::get(MedicationMapper::class);
 
