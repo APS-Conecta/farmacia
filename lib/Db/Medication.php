@@ -63,6 +63,7 @@ use OCP\AppFramework\Db\Entity;
  * @method void setUpdatedBy(?string $updatedBy)
  * @method ?\DateTime getUnavailableSince()
  * @method void setUnavailableSince(?\DateTime $unavailableSince)
+ * @method ?int getLastBatchId()
  */
 class Medication extends Entity {
 	protected $codigo = '';
@@ -93,6 +94,9 @@ class Medication extends Entity {
 	protected $updatedBy = null;
 	// «Sin disponibilidad» since this moment; null is available. comparable() leaves it out, as updatedBy.
 	protected $unavailableSince = null;
+	// The Lote whose apply made the last write, 0 when it was another write; null is a record not written
+	// since the column exists. comparable() leaves it out, as updatedBy.
+	protected $lastBatchId = null;
 
 	public function __construct() {
 		$this->addType('categoryId', 'integer');
@@ -102,6 +106,13 @@ class Medication extends Entity {
 		$this->addType('retired', 'boolean');
 		$this->addType('updatedAt', 'datetime');
 		$this->addType('unavailableSince', 'datetime');
+		$this->addType('lastBatchId', 'integer');
+	}
+
+	/** Always part of the write: an apply this write waited for may have named its Lote since the record was read. */
+	public function clearLastBatchId(): void {
+		$this->lastBatchId = 0;
+		$this->markFieldUpdated('lastBatchId');
 	}
 
 	/**

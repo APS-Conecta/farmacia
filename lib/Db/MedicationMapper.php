@@ -52,6 +52,16 @@ class MedicationMapper extends QBMapper {
 	private function stamp(Medication $medication): void {
 		$medication->setUpdatedAt(new \DateTime());
 		$medication->setUpdatedBy($this->session->getUser()?->getUID());
+		$medication->clearLastBatchId();
+	}
+
+	/** Names the Lote whose apply just wrote the Medicamento, in that apply's transaction. */
+	public function nameLastBatch(int $id, int $batchId): void {
+		$qb = $this->db->getQueryBuilder();
+		$qb->update($this->getTableName())
+			->set('last_batch_id', $qb->createNamedParameter($batchId, IQueryBuilder::PARAM_INT))
+			->where($qb->expr()->eq('id', $qb->createNamedParameter($id, IQueryBuilder::PARAM_INT)))
+			->executeStatement();
 	}
 
 	public function retire(Medication $medication): Medication {
@@ -114,8 +124,8 @@ class MedicationMapper extends QBMapper {
 	 * resolves its update rows through this read, and the revert its
 	 * created ones — sound for the revert because the touched-since guard
 	 * covers exactly the drift: a código someone edited after the apply
-	 * moved updated_at with it, so a row the guard would still revert is a
-	 * row whose código still resolves.
+	 * cleared last_batch_id with it, so a row the guard would still revert
+	 * is a row whose código still resolves.
 	 *
 	 * @throws DoesNotExistException
 	 */

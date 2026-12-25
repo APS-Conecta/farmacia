@@ -60,6 +60,8 @@ final class ApplyServiceTest extends TestCase {
 		$this->batches->method('insert')->willReturnCallback(
 			static fn (ImportBatch $batch): ImportBatch => $batch,
 		);
+		$this->medicationService->method('create')->willReturn(['id' => 5]);
+		$this->medicationService->method('update')->willReturn(['id' => 5]);
 		$this->import->method('derivedInput')->willReturn(self::INPUT);
 		$this->import->method('review')->willReturn(['batch' => ['id' => 11, 'state' => 'applied'], 'rows' => []]);
 	}
