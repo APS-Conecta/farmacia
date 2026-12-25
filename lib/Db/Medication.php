@@ -60,7 +60,6 @@ use OCP\AppFramework\Db\Entity;
  * @method ?\DateTime getUpdatedAt()
  * @method void setUpdatedAt(\DateTime $updatedAt)
  * @method ?string getUpdatedBy()
- * @method void setUpdatedBy(?string $updatedBy)
  * @method ?\DateTime getUnavailableSince()
  * @method void setUnavailableSince(?\DateTime $unavailableSince)
  * @method ?int getLastBatchId()
@@ -107,6 +106,12 @@ class Medication extends Entity {
 		$this->addType('updatedAt', 'datetime');
 		$this->addType('unavailableSince', 'datetime');
 		$this->addType('lastBatchId', 'integer');
+	}
+
+	/** Always part of the write, as clearLastBatchId(): the apply may have named another person. */
+	public function setUpdatedBy(?string $updatedBy): void {
+		$this->updatedBy = $updatedBy;
+		$this->markFieldUpdated('updatedBy');
 	}
 
 	/** Always part of the write: an apply this write waited for may have named its Lote since the record was read. */

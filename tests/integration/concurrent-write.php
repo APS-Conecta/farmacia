@@ -24,6 +24,8 @@ require __DIR__ . '/bootstrap.php';
 use OCA\Farmacia\Service\MedicationService;
 use OCA\Farmacia\Service\VocabularyService;
 use OCP\IDBConnection;
+use OCP\IUserManager;
+use OCP\IUserSession;
 use OCP\Server;
 use function OCA\Farmacia\Tests\Integration\mark;
 use function OCA\Farmacia\Tests\Integration\waitForMarker;
@@ -46,7 +48,8 @@ const READ_SIGNAL_DEADLINE_MS = 30000;
  * or rename), the slug, label or level id the operation addresses, the new label
  * for a rename (a dash for the operations that take one argument), and
  * the signals directory the parent made. For a Medicamento: medication, the
- * operation (edit, or restore-edit-retire), its id, and the edit's input as JSON.
+ * operation (edit, or restore-edit-retire), its id, and the edit's input as JSON,
+ * whose `as` is the uid of the account that is signed in, none when it is missing.
  */
 [, $vocabulary, $operation, $argument, $newLabel, $dir] = $argv;
 [$method, $done] = match ([$vocabulary, $operation]) {
@@ -67,10 +70,11 @@ $write = static fn () => Server::get(VocabularyService::class)->{$method}(...$ar
 if ($vocabulary === 'medication') {
 	$write = static function () use ($operation, $argument, $newLabel): void {
 		$medications = Server::get(MedicationService::class);
+		$input = json_decode($newLabel, true);
+		Server::get(IUserSession::class)->setUser(Server::get(IUserManager::class)->get($input['as'] ?? ''));
 		if ($operation === 'restore-edit-retire') {
 			$medications->restore((int)$argument);
 		}
-		$input = json_decode($newLabel, true);
 		$medications->update((int)$argument, $input, false, $input['openedAt'] ?? null);
 		if ($operation === 'restore-edit-retire') {
 			$medications->retire((int)$argument);

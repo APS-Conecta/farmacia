@@ -25,13 +25,6 @@ final class LastChangedByTest extends IntegrationTestCase {
 		$this->codigo = 'LC-' . bin2hex(random_bytes(4));
 	}
 
-	private function signInNamed(): IUser {
-		$account = $this->signIn();
-		$account->setDisplayName('Persona de prueba ' . bin2hex(random_bytes(4)));
-
-		return $account;
-	}
-
 	private function assertLastChangedBy(?IUser $account, int $id): void {
 		self::assertSame($account?->getDisplayName(), $this->medications->read($id)['updatedBy']);
 	}

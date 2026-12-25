@@ -155,6 +155,14 @@ abstract class IntegrationTestCase extends TestCase {
 		return $account;
 	}
 
+	/** Signs in a fresh account under a name of its own, as the page shows it. */
+	protected function signInNamed(): IUser {
+		$account = $this->signIn();
+		$account->setDisplayName('Persona de prueba ' . bin2hex(random_bytes(4)));
+
+		return $account;
+	}
+
 	final protected function db(): IDBConnection {
 		return Server::get(IDBConnection::class);
 	}
