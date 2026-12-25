@@ -17,7 +17,8 @@
  * `key` rides it only to key the sidebar's mount (L2-16), and each blank draft
  * carries its own so one never shares a mount with the draft it replaces (#76).
  * payload() strips these fields; a save that cannot change them must not pretend
- * to.
+ * to. App.vue sends a stored record's `updatedAt` beside them as `openedAt`, so the
+ * server refuses the save when the record changed after the form was opened.
  */
 
 // The units the form offers, by kind, the common ones first; the import reads the same file.
@@ -292,7 +293,8 @@ function openingOf(draft, codigo, words) {
 /**
  * The person changed the código, or the lists were read again: every field that is neither a
  * column of the Planilla nor changed by them takes what the Medicamento with that código holds.
- * A stored Medicamento's form takes what its own record holds, in either list.
+ * A stored Medicamento's form takes what its own record holds, in either list; when both
+ * changed one field, it keeps its older `updatedAt`, so the server refuses the save.
  *
  * @param draft mutated in place
  * @param words
@@ -304,7 +306,8 @@ export function refill(draft, words, was = words) {
 	const stored = ({ medications, retired }) => draftFrom([...medications, ...retired].find((m) => m.id === draft.id))
 	const before = row ? openingOf(draft, row.codigo, was) : stored(was)
 	const after = row ? openingOf(draft, draft.codigo.trim(), words) : stored(words)
-	const skipped = ['id', 'key', 'row', 'rowProblems', ...row ? ['codigo', 'unit'] : []]
+	const clash = !row && Object.keys(after).some((key) => changed(draft, before, key) && changed(after, before, key) && changed(after, draft, key))
+	const skipped = ['id', 'key', 'row', 'rowProblems', ...row ? ['codigo', 'unit'] : [], ...clash ? ['updatedAt'] : []]
 
 	for (const key of Object.keys(after).filter((key) => !skipped.includes(key))) {
 		if (!changed(draft, before, key)) {

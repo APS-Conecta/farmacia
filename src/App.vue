@@ -853,7 +853,7 @@ export default {
 					? axios.post(generateUrl('/apps/farmacia/medications'), payload(this.draft))
 					: axios.put(
 							generateUrl(`/apps/farmacia/medications/${this.draft.id}`),
-							payload(this.draft),
+							{ ...payload(this.draft), openedAt: this.draft.updatedAt },
 						),
 				label: 'could not save the medication',
 				fallback: 'No se pudo guardar. Revisa la conexión e inténtalo de nuevo.',
