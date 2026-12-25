@@ -25,9 +25,9 @@ use OCP\AppFramework\Db\DoesNotExistException;
  * the medication tables finally move. Every row lands through
  * MedicationService — the one write path — because the stage's prediction
  * was derived against it (ImportService::derivedInput's own contract): a
- * row judged unchanged must apply as a no-op, or the apply would stamp
- * updated_at on a record nobody touched, and a later revert would skip it
- * as hand-edited.
+ * row judged unchanged must apply as a no-op: a write on a record the
+ * batch does not change would replace its last_batch_id, and the undo of
+ * an earlier batch would skip it.
  *
  * One transaction over the whole walk, where territorio commits each row
  * alone: there, the shared RevisionLog cursor had to see every write
@@ -167,16 +167,16 @@ class ApplyService {
 						$row->setNotes('restaurado con los valores de la planilla');
 					}
 					$this->rows->update($row);
-					$this->write($row, function () use ($row, $stored, $restores): array {
+					$this->write($row, function () use ($row, $stored, $restores): ?array {
+						$id = (int)$stored->getId();
+						$input = $this->import->derivedInput($this->payloadOf($row));
 						if ($restores) {
-							$this->medicationService->restore((int)$stored->getId());
+							$this->medicationService->restore($id);
+						} elseif ($this->medicationService->changes($id, $input) === []) {
+							return null;
 						}
 
-						return $this->medicationService->update(
-							(int)$stored->getId(),
-							$this->import->derivedInput($this->payloadOf($row)),
-							fromPlanilla: true,
-						);
+						return $this->medicationService->update($id, $input, fromPlanilla: true);
 					});
 				}
 			}
@@ -471,16 +471,19 @@ class ApplyService {
 	}
 
 	/**
-	 * One row's write, the Medicamento marked as this Lote's, with its
-	 * refusal re-said naming the row it belongs to: a 422 that says only
+	 * One row's write, the Medicamento marked as this Lote's when there was
+	 * one, with its refusal re-said naming the row it belongs to: a 422 that says only
 	 * «El registro está retirado.» does not say which of four hundred rows
 	 * it means.
 	 *
-	 * @param callable(): array<string, mixed> $action answers with the written Medicamento
+	 * @param callable(): ?array<string, mixed> $action answers with the written Medicamento, null when it wrote nothing
 	 */
 	private function write(ImportRow $row, callable $action): void {
 		try {
-			$this->medications->nameLastBatch((int)$action()['id'], $row->getBatchId());
+			$written = $action();
+			if ($written !== null) {
+				$this->medications->nameLastBatch((int)$written['id'], $row->getBatchId());
+			}
 		} catch (InvalidMedicationException $e) {
 			throw new InvalidImportException(sprintf(
 				'La línea %d no se pudo aplicar: %s',
