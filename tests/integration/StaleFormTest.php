@@ -111,6 +111,16 @@ final class StaleFormTest extends IntegrationTestCase {
 		self::assertSame(array_combine(array_keys($writes), range(1, count($writes))), $raised);
 	}
 
+	public function testAWriteOfAnOlderRecordIsStampedWithTheTimeOfTheWrite(): void {
+		$id = $this->medication('SF-006');
+		$this->stampUpdatedAt($id, new \DateTime('-1 hour'));
+		$start = time();
+
+		Server::get(MedicationService::class)->update($id, ['producto' => 'Editado']);
+
+		self::assertGreaterThanOrEqual($start, Server::get(MedicationMapper::class)->find($id)->getUpdatedAt()->getTimestamp());
+	}
+
 	/** A consumer that sends back the record it read, `updatedAt` included, is not a form. */
 	public function testAnApiEditWithAnOlderRecordIsSaved(): void {
 		[$id, $read] = $this->openedBeforeAnApply('SF-003');
