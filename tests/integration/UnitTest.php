@@ -205,8 +205,6 @@ final class UnitTest extends IntegrationTestCase {
 	public function testUndoingALoteRestoresARecordThatHadNoUnit(): void {
 		$id = $this->withoutUnit('UN-UNDO');
 		$apply = Server::get(ApplyService::class);
-		// A second apart: the undo's touched-since guard reads a column of whole seconds.
-		sleep(1);
 		$doc = $this->stage("Código;Mg\nUN-UNDO;250\n");
 		$apply->apply((int)$doc['batch']['id']);
 		self::assertSame('250', $this->medications->read($id)['mg']);

@@ -12,6 +12,7 @@ use OC\DB\Connection;
 use OC\DB\MigrationService;
 use OCA\Farmacia\Command\Import;
 use OCA\Farmacia\Db\CategoryMapper;
+use OCA\Farmacia\Db\ImportBatchMapper;
 use OCA\Farmacia\Db\MedicationMapper;
 use OCA\Farmacia\Service\ImportService;
 use OCA\Farmacia\Service\MedicationService;
@@ -228,6 +229,11 @@ abstract class IntegrationTestCase extends TestCase {
 			->set('updated_at', $qb->createNamedParameter($at, IQueryBuilder::PARAM_DATE))
 			->where($qb->expr()->eq('id', $qb->createNamedParameter($id, IQueryBuilder::PARAM_INT)))
 			->executeStatement();
+	}
+
+	/** Puts the record's last write in the second its Lote was applied, where the two stamps are equal. */
+	protected function stampAsApplied(int $id, int $batchId): void {
+		$this->stampUpdatedAt($id, Server::get(ImportBatchMapper::class)->find($batchId)->getAppliedAt());
 	}
 
 	/** Register medications a test made some other way than medication(), so tearDown removes them. */
