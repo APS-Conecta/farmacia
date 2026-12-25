@@ -41,6 +41,21 @@ final class ApplyEditRaceTest extends RaceTestCase {
 		self::assertSame('Nombre editado', $this->stored($id)['producto'], 'the edit was answered as saved');
 	}
 
+	/** The form was opened before the apply, whose change lands while «Guardar» waits for it (#324). */
+	public function testASaveOfAFormOpenedBeforeTheApplyThatIsWritingIsRefused(): void {
+		$id = $this->medication('RACE-324-U');
+		$this->stampUpdatedAt($id, new \DateTime('-1 minute'));
+
+		[$outcome] = $this->race("RACE-324-U;Nombre de la planilla;Otros\n", 'edit', $id, [
+			'producto' => 'Producto de prueba',
+			'dosificacion' => 'Escrita en el formulario',
+			'openedAt' => $this->stored($id)['updatedAt'],
+		]);
+
+		self::assertStringContainsString('Este medicamento cambió después de que abriste el formulario', $outcome);
+		self::assertSame('Nombre de la planilla', $this->stored($id)['producto']);
+	}
+
 	public function testAnEditOfAMedicamentoTheApplyIsRetiringIsRefused(): void {
 		$this->medication('RACE-316-L');
 		$id = $this->medication('RACE-316-R');

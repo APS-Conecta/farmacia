@@ -417,14 +417,6 @@ final class ApplyRevertTest extends IntegrationTestCase {
 		self::assertFalse($mapper->find($gone)->getRetired());
 	}
 
-	private function stampUpdatedAt(int $id, \DateTime $at): void {
-		$qb = $this->db()->getQueryBuilder();
-		$qb->update('farmacia_medication')
-			->set('updated_at', $qb->createNamedParameter($at, \OCP\DB\QueryBuilder\IQueryBuilder::PARAM_DATE))
-			->where($qb->expr()->eq('id', $qb->createNamedParameter($id, \OCP\DB\QueryBuilder\IQueryBuilder::PARAM_INT)))
-			->executeStatement();
-	}
-
 	public function testALoteWithNoRowToCreateOrChangeAppliesItsTickedRetirement(): void {
 		$kept = $this->medication('MR-20');
 		$gone = $this->medication('MR-21');

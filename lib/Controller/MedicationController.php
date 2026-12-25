@@ -40,9 +40,9 @@ class MedicationController extends Controller {
 	}
 
 	#[NoAdminRequired]
-	public function update(int $id): JSONResponse {
-		return $this->attempt(function () use ($id): array {
-			$res = $this->medications->update($id, $this->request->getParams());
+	public function update(int $id, ?string $openedAt = null): JSONResponse {
+		return $this->attempt(function () use ($id, $openedAt): array {
+			$res = $this->medications->update($id, $this->request->getParams(), openedAt: $openedAt);
 			$this->audit->medication('UPDATE_MEDICATION', $id, $res['codigo'] ?? null);
 			return $res;
 		});

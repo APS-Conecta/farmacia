@@ -57,6 +57,14 @@ final class MedicationControllerTest extends TestCase {
 		self::assertSame(['id' => 7, 'codigo' => 'X1'], $response->getData());
 	}
 
+	public function testAnUpdateHandsOnWhenTheFormWasOpened(): void {
+		$this->medications->expects($this->once())->method('update')
+			->with(7, $this->anything(), false, '2026-12-24 10:00:00')
+			->willReturn(['id' => 7, 'codigo' => 'X1']);
+
+		$this->controller->update(7, '2026-12-24 10:00:00');
+	}
+
 	public function testARefusedChangeIsNotAudited(): void {
 		$this->medications->method('create')->willThrowException(new InvalidMedicationException('El medicamento necesita un código.'));
 		$this->audit->expects($this->never())->method('medication');

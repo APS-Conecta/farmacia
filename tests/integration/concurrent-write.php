@@ -70,7 +70,8 @@ if ($vocabulary === 'medication') {
 		if ($operation === 'restore-edit-retire') {
 			$medications->restore((int)$argument);
 		}
-		$medications->update((int)$argument, json_decode($newLabel, true));
+		$input = json_decode($newLabel, true);
+		$medications->update((int)$argument, $input, false, $input['openedAt'] ?? null);
 		if ($operation === 'restore-edit-retire') {
 			$medications->retire((int)$argument);
 		}

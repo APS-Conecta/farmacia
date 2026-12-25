@@ -23,7 +23,7 @@ vi.mock('@nextcloud/router', async (importOriginal) => ({
 }))
 
 // Amoxicilina carries an FDA category, Losartán does not, so «Embarazo» tells them apart.
-const A = { id: 1, codigo: 'F-001', producto: 'Amoxicilina', categoryId: 1, fdaEmbarazo: 'C', retired: false }
+const A = { id: 1, codigo: 'F-001', producto: 'Amoxicilina', categoryId: 1, fdaEmbarazo: 'C', retired: false, updatedAt: '2026-12-24 10:00:00' }
 const B = { id: 2, codigo: 'F-002', producto: 'Losartán', categoryId: 1, fdaEmbarazo: null, retired: false }
 const C = { id: 3, codigo: 'F-003', producto: 'Clorfenamina', categoryId: 1, retired: true }
 
@@ -744,15 +744,30 @@ describe('an apply or an undo reads both lists again (#274)', () => {
 
 		// Between the answer and the lists, the form still holds the old values.
 		expect(guardar().element.disabled).toBe(true)
-		await live.resolve([{ ...A, producto: 'Devuelta', fdaEmbarazo: 'B' }, B])
+		await live.resolve([{ ...A, producto: 'Devuelta', fdaEmbarazo: 'B', updatedAt: '2026-12-24 11:00:00' }, B])
 		await retired.resolve([C])
 
 		hold('put').reject(REFUSED)
 		await submit()
-		expect(axios.put.mock.lastCall[1]).toMatchObject({ producto: 'ESCRITA', fdaEmbarazo: 'B' })
+		// Both changed the producto: the older openedAt makes the server refuse the save (#324).
+		expect(axios.put.mock.lastCall[1]).toMatchObject({ producto: 'ESCRITA', fdaEmbarazo: 'B', openedAt: A.updatedAt })
 		await click('Cancelar')
 		await click('Descartar cambios')
 		expect(sidebarName()).toBe('Devuelta')
+	})
+
+	it.each([
+		['another field', { Dosificación: 'ESCRITA' }],
+		['the same field, to the same value', { 'Producto (obligatorio)': 'Devuelta' }],
+	])('saves over the new stored record when the person changed %s (#324)', async (_, typed) => {
+		const undo = await undoUnder(edit)
+		await type(typed)
+		serve([{ ...A, producto: 'Devuelta', updatedAt: '2026-12-24 11:00:00' }, B])
+		await undo.resolve(REVERT)
+		hold('put')
+		await submit()
+
+		expect(axios.put.mock.lastCall[1]).toMatchObject({ producto: 'Devuelta', openedAt: '2026-12-24 11:00:00' })
 	})
 
 	it('leaves a new Medicamento form as typed when the answer lands', async () => {
@@ -2213,6 +2228,17 @@ describe('the panel opens to read, and one form serves adding and editing (#197)
 		expect(ficha().findAll('h3').map((h) => h.text())).toEqual(['Seguridad', 'Identificación'])
 		expect(ficha().findAll('dt').map((dt) => dt.text())).toEqual(['Embarazo', 'Lactancia', 'Ajuste renal', 'Código', 'Categoría'])
 		expect(ficha().findAll('dd').map((dd) => dd.text())).toEqual(['Sin dato', 'Sin dato', 'Sin dato', 'F-002', 'Otros'])
+	})
+
+	it('says when the form was opened, and a refused save keeps what the person wrote (#324)', async () => {
+		await edit('Amoxicilina')
+		await type({ 'Nota de embarazo': 'Nota ficticia' })
+		axios.put.mockRejectedValueOnce(refusal('Este medicamento cambió.'))
+		await submit()
+
+		expect(axios.put.mock.calls[0][1].openedAt).toBe(A.updatedAt)
+		expect(errorCard()).toBe('Este medicamento cambió.')
+		expect(field('Nota de embarazo').element.value).toBe('Nota ficticia')
 	})
 
 	it('sends the pregnancy note typed in the form (#209)', async () => {
