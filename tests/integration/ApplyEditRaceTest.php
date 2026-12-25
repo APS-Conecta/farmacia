@@ -27,21 +27,33 @@ use OCP\Server;
  * answered or the park deadline passes.
  */
 final class ApplyEditRaceTest extends RaceTestCase {
+	/** @return array<string, array{bool}> whether the edit's connection has an account signed in */
+	public static function editorProvider(): array {
+		return ['a person' => [true], 'no one signed in, as under occ' => [false]];
+	}
+
 	/**
 	 * The edit names the category the row brings, so both writes want that word's lock too. It lands
 	 * right after the apply, often in the same second, and the undo of that Lote leaves it alone (#325).
+	 * The Medicamento's last change before the apply is the editor's own, and the apply is another person's (#331).
+	 *
+	 * @dataProvider editorProvider
 	 */
-	public function testAnEditOfAMedicamentoTheApplyIsWritingIsKept(): void {
+	public function testAnEditOfAMedicamentoTheApplyIsWritingIsKept(bool $signedIn): void {
+		$editor = $signedIn ? $this->signInNamed() : null;
 		$id = $this->medication('RACE-316-U');
+		$this->signInNamed();
 
 		[$outcome, $applied] = $this->race("RACE-316-U;Nombre de la planilla;Otros\n", 'edit', $id, [
 			'producto' => 'Nombre editado',
 			'categoryId' => $this->categoryIdBySlug('otros'),
+			'as' => $editor?->getUID(),
 		]);
 
 		self::assertSame("edited\n", $outcome);
 		self::assertSame('applied', $applied['batch']['state']);
 		self::assertSame('Nombre editado', $this->stored($id)['producto'], 'the edit was answered as saved');
+		self::assertSame($editor?->getDisplayName(), $this->stored($id)['updatedBy'], 'the edit wrote last');
 
 		$batchId = (int)$applied['batch']['id'];
 		$this->stampAsApplied($id, $batchId);
