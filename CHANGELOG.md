@@ -7,6 +7,37 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.17.1] - 2026-12-25
+
+Before you update:
+
+- **The upgrade (`occ upgrade`) adds one empty column** (`last_batch_id`) to the Medicamento table. It changes no
+  stored value.
+- **«Deshacer» of a Lote applied before this version** still tells an edit made before the update by its time, to the
+  second. For a Lote applied from this version on, and for any later edit, it does not depend on the time.
+- **For scripts:** `?search=` on the medications API answers 400 to a text that is not valid UTF-8, and takes `%`, `_`
+  and `?` literally. Before, both answered with the whole Lista de medicamentos.
+
+### Fixed
+
+- «Guardar» from a form opened before its Medicamento changed is refused instead of writing the old values back: the
+  form says so and keeps what was typed (#324).
+- «Guardar» is refused when the Medicamento changed in the same second the form was opened, instead of overwriting
+  that change (#330).
+- An edit of a Medicamento saved while «Aplicar» or «Deshacer» writes a Lote waits for it and is kept. When the
+  Lote, or its undo, retires that Medicamento, the edit is refused (#316).
+- «Deshacer» leaves alone a Medicamento edited in the same second its Lote was applied, such as an edit that waited
+  for «Aplicar», instead of overwriting the edit (#325).
+- «Actualizado el … por …» names the person who saved an edit that waited for another person's «Aplicar», instead of
+  keeping the other person's name (#331).
+- A long name on the categories, breastfeeding levels and supply channels pages wraps over lines and is
+  read whole, instead of being cut with an ellipsis (#300).
+- `?search=` on the medications API narrows symbols literally, like the app's search: `%` keeps the rows
+  that contain `%` and `??` returns none. A search that is not valid UTF-8 is refused with a 400.
+  Before, both answered with the whole Lista de medicamentos (#75).
+- Internal tidying with no change in what the app does: the integration suite runs in CI on the smoke job's
+  instance, and the shared code is in step with aps-common (#327, #333).
+
 ## [0.17.0] - 2026-12-24
 
 Before you update:
