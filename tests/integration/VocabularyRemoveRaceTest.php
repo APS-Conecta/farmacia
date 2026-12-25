@@ -40,7 +40,7 @@ use Throwable;
  * Medicamento references a word that no longer exists; on code that does,
  * one write is refused and no reference dangles.
  */
-final class VocabularyRemoveRaceTest extends VocabularyRaceTestCase {
+final class VocabularyRemoveRaceTest extends RaceTestCase {
 	public function testAConcurrentRemoveOfTheCategoryASaveJustReadLeavesNoDanglingReference(): void {
 		$wordId = $this->addCategoryTracked('Categoría en carrera');
 

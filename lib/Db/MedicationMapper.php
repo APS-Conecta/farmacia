@@ -129,6 +129,21 @@ class MedicationMapper extends QBMapper {
 	}
 
 	/**
+	 * Locks the Medicamento, or every one when no id is given, until the
+	 * caller's open transaction ends: a self-assignment, since SQLite rejects
+	 * `FOR UPDATE`. Taken before any word's lock, so an edit, an apply and
+	 * its undo wait for each other in one order and never deadlock.
+	 */
+	public function lock(?int $id = null): void {
+		$qb = $this->db->getQueryBuilder();
+		$qb->update($this->getTableName())->set('id', 'id');
+		if ($id !== null) {
+			$qb->where($qb->expr()->eq('id', $qb->createNamedParameter($id, IQueryBuilder::PARAM_INT)));
+		}
+		$qb->executeStatement();
+	}
+
+	/**
 	 * How many medications — live AND retired — are classified under one
 	 * category: the vocabulary's in-use count (VocabularyService). The
 	 * retired are included on territorio#ADR-0016's argument, which the schema makes

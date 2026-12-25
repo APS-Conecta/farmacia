@@ -172,6 +172,9 @@ class MedicationService {
 		$levelId = array_key_exists('breastfeedingLevelId', $input) ? $medication->getBreastfeedingLevelId() : null;
 
 		return $this->medications->transactionally(function () use ($medication, $ges, $restrictions, $channels, $categoryId, $levelId): array {
+			$this->medications->lock((int)$medication->getId());
+			// An apply this edit waited for may have retired it.
+			$this->findActive((int)$medication->getId());
 			$this->recheckWords($categoryId, $channels ?? [], $levelId);
 			try {
 				$written = $this->medications->update($medication);

@@ -7,21 +7,21 @@ declare(strict_types=1);
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 /**
- * The second connection of the vocabulary race tests
- * (VocabularyRemoveRaceTest and VocabularyNameRaceTest): a whole PHP
- * process, so the write under test runs on its own database connection
+ * The second connection of the race tests (RaceTestCase's subclasses): a
+ * whole PHP process, so the write under test runs on its own database connection
  * while the parent PHPUnit process holds the other write open between its
  * read and its write.
  *
  * Boots the same instance the suite runs against, bounds every row-lock
  * wait with a lock timeout (a write that would wait on the parent's lock
  * for ever is refused instead of hanging the test), waits for the parent's
- * read signal, writes the word it is told to, and answers with the outcome
+ * read signal, writes what it is told to, and answers with the outcome
  * file the parent's parked mapper waits on.
  */
 
 require __DIR__ . '/bootstrap.php';
 
+use OCA\Farmacia\Service\MedicationService;
 use OCA\Farmacia\Service\VocabularyService;
 use OCP\IDBConnection;
 use OCP\Server;
@@ -45,7 +45,8 @@ const READ_SIGNAL_DEADLINE_MS = 30000;
  * argv: the vocabulary (category, channel or level), the operation (remove, add
  * or rename), the slug, label or level id the operation addresses, the new label
  * for a rename (a dash for the operations that take one argument), and
- * the signals directory the parent made.
+ * the signals directory the parent made. For a Medicamento: medication, the
+ * operation (edit, or restore-edit-retire), its id, and the edit's input as JSON.
  */
 [, $vocabulary, $operation, $argument, $newLabel, $dir] = $argv;
 [$method, $done] = match ([$vocabulary, $operation]) {
@@ -56,13 +57,30 @@ const READ_SIGNAL_DEADLINE_MS = 30000;
 	['channel', 'add'] => ['addChannel', 'added'],
 	['category', 'rename'] => ['renameCategory', 'renamed'],
 	['channel', 'rename'] => ['renameChannel', 'renamed'],
+	['medication', 'edit'], ['medication', 'restore-edit-retire'] => ['update', 'edited'],
 };
 $arguments = $operation === 'rename' ? [$argument, $newLabel] : [$argument];
 if ($vocabulary === 'level') {
 	$arguments = [(int)$argument];
 }
+$write = static fn () => Server::get(VocabularyService::class)->{$method}(...$arguments);
+if ($vocabulary === 'medication') {
+	$write = static function () use ($operation, $argument, $newLabel): void {
+		$medications = Server::get(MedicationService::class);
+		if ($operation === 'restore-edit-retire') {
+			$medications->restore((int)$argument);
+		}
+		$medications->update((int)$argument, json_decode($newLabel, true));
+		if ($operation === 'restore-edit-retire') {
+			$medications->retire((int)$argument);
+		}
+	};
+}
 
-Server::get(IDBConnection::class)->executeStatement('SET lock_timeout = ' . LOCK_TIMEOUT_MS);
+$db = Server::get(IDBConnection::class);
+if ($db->getDatabaseProvider() === IDBConnection::PLATFORM_POSTGRES) {
+	$db->executeStatement('SET lock_timeout = ' . LOCK_TIMEOUT_MS);
+}
 
 mark($dir, MARKER_CHILD_READY);
 
@@ -72,7 +90,7 @@ if (!waitForMarker($dir . '/' . MARKER_VALIDATED, READ_SIGNAL_DEADLINE_MS)) {
 }
 
 try {
-	Server::get(VocabularyService::class)->{$method}(...$arguments);
+	$write();
 	file_put_contents($dir . '/' . MARKER_CHILD_OUTCOME, "$done\n");
 } catch (\Throwable $e) {
 	file_put_contents($dir . '/' . MARKER_CHILD_OUTCOME, "refused\n" . get_class($e) . ': ' . $e->getMessage());

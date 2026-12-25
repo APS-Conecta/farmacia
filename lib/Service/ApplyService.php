@@ -119,6 +119,8 @@ class ApplyService {
 		}
 
 		return $this->batches->transactionally(function () use ($batch, $rows, $batchId, $ticked, $shown, $restoring, $marks): array {
+			// All of them, since missing() reads the whole list: an edit waits until the apply commits.
+			$this->medications->lock();
 			// Read before the rows are written, against the lists as they are.
 			$moved = [];
 			$retiring = $this->retiring($rows, $ticked, $shown, $moved);
@@ -249,6 +251,8 @@ class ApplyService {
 		}
 
 		return $this->batches->transactionally(function () use ($original, $actor): array {
+			// Before any word, as an edit does: an edit of a row still to undo waits until the undo commits.
+			$this->medications->lock();
 			$revert = new ImportBatch();
 			$revert->setActor($actor);
 			$revert->setStartedAt(new DateTime());

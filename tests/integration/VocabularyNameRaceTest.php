@@ -33,7 +33,7 @@ use Throwable;
  * does, the second write gets the same name-taken refusal a sequential
  * write gets.
  */
-final class VocabularyNameRaceTest extends VocabularyRaceTestCase {
+final class VocabularyNameRaceTest extends RaceTestCase {
 	/** @var array<string, list<string>> the slugs the second connection (or a parked parent write) may have committed, per table, wiped in tearDown */
 	private array $raced = [];
 

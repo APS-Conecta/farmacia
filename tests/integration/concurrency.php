@@ -6,9 +6,8 @@ declare(strict_types=1);
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 /**
- * The plumbing the two-connection vocabulary race tests share
- * (VocabularyRemoveRaceTest, VocabularyNameRaceTest and their second
- * process): both sides wait on marker files, and every wait is a poll to a
+ * The plumbing the two-connection race tests share (RaceTestCase's
+ * subclasses and their second process): both sides wait on marker files, and every wait is a poll to a
  * deadline on the file — never a fixed sleep, so a peer that never answers
  * costs the deadline, not the run.
  *
