@@ -222,6 +222,14 @@ abstract class IntegrationTestCase extends TestCase {
 		return $id;
 	}
 
+	protected function stampUpdatedAt(int $id, \DateTime $at): void {
+		$qb = $this->db()->getQueryBuilder();
+		$qb->update('farmacia_medication')
+			->set('updated_at', $qb->createNamedParameter($at, IQueryBuilder::PARAM_DATE))
+			->where($qb->expr()->eq('id', $qb->createNamedParameter($id, IQueryBuilder::PARAM_INT)))
+			->executeStatement();
+	}
+
 	/** Register medications a test made some other way than medication(), so tearDown removes them. */
 	protected function registerByCodigo(string ...$codigos): void {
 		$mapper = Server::get(MedicationMapper::class);
