@@ -377,6 +377,13 @@ export default {
 	flex: 1 1 12rem;
 }
 
+/* A long word wraps inside its button, which grows with it: NcButton's text cuts it with an ellipsis. */
+.vocabulary-page__name :deep(.button-vue__text) {
+	overflow-wrap: anywhere;
+	white-space: normal;
+	text-align: start;
+}
+
 /* NcSelect's own min-width, 260px, pushes «Quitar» to a second line. */
 .vocabulary-page__row .vocabulary-page__colour {
 	width: 11em;
