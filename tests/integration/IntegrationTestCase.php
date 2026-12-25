@@ -277,7 +277,7 @@ abstract class IntegrationTestCase extends TestCase {
 	protected function upgradeColumn(string $column, string $step, string $on = 'farmacia_medication'): void {
 		$connection = Server::get(Connection::class);
 		$table = $connection->getPrefix() . $on;
-		$connection->executeStatement("ALTER TABLE $table DROP COLUMN IF EXISTS $column");
+		$connection->executeStatement("ALTER TABLE $table DROP COLUMN $column");
 
 		$migrations = new MigrationService('farmacia', $connection);
 		$migrations->executeStep($step);

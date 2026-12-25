@@ -607,6 +607,12 @@ final class ApplyRevertTest extends IntegrationTestCase {
 
 		self::assertSame('applied', $applied['batch']['state']);
 		self::assertFalse(Server::get(MedicationMapper::class)->find($back)->getRetired());
+
+		$revert = $this->apply->revert((int)$doc['batch']['id'], 'test');
+		$this->createdBatches[] = (int)$revert['id'];
+
+		self::assertSame([1, 0], [$revert['updated'], $revert['skipped']]);
+		self::assertTrue(Server::get(MedicationMapper::class)->find($back)->getRetired());
 	}
 
 	public function testOccNeverRestoresARetiredMedicamento(): void {
@@ -722,6 +728,22 @@ final class ApplyRevertTest extends IntegrationTestCase {
 			}
 		}
 		self::assertSame(ImportBatch::STATE_STAGED, Server::get(ImportBatchMapper::class)->find((int)$doc['batch']['id'])->getState());
+	}
+
+	/** Both Lotes are staged before either applies, so the second one's row is an update that writes nothing. */
+	public function testALoteThatWritesNothingDoesNotStopTheUndoOfAnEarlierOne(): void {
+		$id = $this->medication('MR-110');
+		$planilla = "Código;Producto;Categoría\nMR-110;Nombre cambiado;Otros\n";
+		$first = (int)$this->stage($planilla, 'mr.csv')['batch']['id'];
+		$second = (int)$this->stage($planilla, 'mr.csv')['batch']['id'];
+		$this->apply->apply($first);
+		$this->apply->apply($second);
+
+		$revert = $this->apply->revert($first, 'test');
+		$this->createdBatches[] = (int)$revert['id'];
+
+		self::assertSame([1, 0], [$revert['updated'], $revert['skipped']]);
+		self::assertSame('Producto de prueba', $this->medications->read($id)['producto']);
 	}
 
 	/** An upgrade runs the step alone; the stamps decide until a record's first write after it. */
