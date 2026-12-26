@@ -7,6 +7,22 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.17.3] - 2026-12-26
+
+### Changed
+
+- «Farmacia» starts on Nextcloud's spinner; if it has not started after 20 seconds, a grey line under it says that it
+  could not load and what to do (#341).
+- «Guardar» and «Guardar fila» keep their label while they save, are disabled and show a small spinner (#341).
+- CI runs the org's shared loading check: a loading text or a spinner of the app's own fails the pull request (#342).
+
+### Fixed
+
+- Retiring or restoring a Medicamento, and marking or unmarking it «Sin disponibilidad», answer the stored record when
+  they waited for an import to finish (#351).
+- The fields of the form that adds and edits a medicine end inside the panel, also with a long therapeutic category
+  chosen (#355).
+
 ## [0.17.2] - 2026-12-26
 
 ### Fixed

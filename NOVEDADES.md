@@ -2,6 +2,13 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 # Novedades de Farmacia
 
+## 0.17.3 - 2026-12-26
+
+- La aplicación empieza con el indicador de carga de Nextcloud. Si no ha empezado en 20 segundos, una línea dice que no se pudo cargar y qué hacer.
+- «Guardar» y «Guardar fila» conservan su nombre mientras se guarda y muestran un indicador pequeño.
+- En el formulario de un medicamento, los campos ya no se salen del panel cuando la categoría terapéutica es larga.
+- Si retiras, restauras o marcas un medicamento «Sin disponibilidad» mientras se aplica una planilla, la respuesta muestra lo que quedó guardado.
+
 ## 0.17.2 - 2026-12-26
 
 - En la ficha de un medicamento, cada valor aparece junto a su propia etiqueta en cualquier ancho de pantalla. Antes «Ajuste renal» podía quedar al lado del valor de «Lactancia».
