@@ -284,10 +284,10 @@
 		<section v-for="section in sections" :key="section.title" class="medication-detail__section">
 			<h3>{{ section.title }}</h3>
 			<dl>
-				<template v-for="[term, value] in section.rows" :key="term">
+				<div v-for="[term, value] in section.rows" :key="term" class="medication-ficha__pair">
 					<dt>{{ term }}</dt>
 					<dd>{{ value }}</dd>
-				</template>
+				</div>
 			</dl>
 		</section>
 
@@ -603,12 +603,25 @@ export default {
 	margin: 0;
 }
 
-.medication-ficha dt {
-	color: var(--color-text-maxcontrast);
+.medication-ficha__pair {
+	display: grid;
+	grid-template-columns: 8em minmax(0, 1fr);
+	gap: calc(var(--default-grid-baseline) * 2);
+	padding: 0 calc(var(--default-grid-baseline) * 2) calc(var(--default-grid-baseline) * 2) 0;
 }
 
+/* Nextcloud's own list styles pad both, fix the label's width and align it to the end. */
+.medication-ficha dt,
 .medication-ficha dd {
-	margin: 0 0 calc(var(--default-grid-baseline) * 2);
+	width: auto;
+	margin: 0;
+	padding: 0;
+	text-align: start;
 	white-space: pre-line;
+	overflow-wrap: break-word;
+}
+
+.medication-ficha dt {
+	color: var(--color-text-maxcontrast);
 }
 </style>
