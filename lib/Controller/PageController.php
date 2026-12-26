@@ -16,10 +16,17 @@ use OCP\AppFramework\Http\Attribute\NoCSRFRequired;
 use OCP\AppFramework\Http\TemplateResponse;
 use OCP\AppFramework\Services\IInitialState;
 use OCP\Defaults;
+use OCP\IAppConfig;
 use OCP\IRequest;
 use OCP\Util;
 
 class PageController extends Controller {
+	/**
+	 * The app's config key for the centre's name every printed sheet is headed with: the suite's Provisionador sets it,
+	 * and the administrator sets it with occ on a server installed otherwise. Empty, the sheets carry the instance's name.
+	 */
+	public const ESTABLISHMENT = 'establishment';
+
 	public function __construct(
 		IRequest $request,
 		private IInitialState $initialState,
@@ -27,6 +34,7 @@ class PageController extends Controller {
 		private VocabularyService $vocabulary,
 		private Access $access,
 		private Defaults $defaults,
+		private IAppConfig $config,
 	) {
 		parent::__construct(Application::APP_ID, $request);
 	}
@@ -42,8 +50,7 @@ class PageController extends Controller {
 		// guard), so filtering that for retired always yields [].
 		$edits = $this->access->edits();
 		$this->initialState->provideInitialState('edits', $edits);
-		// The instance's name, which every printed sheet carries.
-		$this->initialState->provideInitialState('establishment', $this->defaults->getName());
+		$this->initialState->provideInitialState('establishment', $this->config->getValueString(Application::APP_ID, self::ESTABLISHMENT) ?: $this->defaults->getName());
 		$this->initialState->provideInitialState('medications', $this->medications->listAll());
 		// The retired list is for editors (ADR-0006): a reader's page never carries it.
 		$this->initialState->provideInitialState('retired', $edits ? $this->medications->listRetired() : []);
