@@ -35,6 +35,7 @@ AGENTS.md               reglas de trabajo para agentes, en inglés
 CHANGELOG.md            registro de cambios, en inglés
 CONTEXT.md              vocabulario del dominio, en inglés
 Makefile                estilo, pruebas, instancia de desarrollo, openapi.json y copias de aps-common
+NOVEDADES.md            novedades de cada versión, en español
 THIRD-PARTY-NOTICES.md  componentes de terceros del paquete y sus licencias
 compose.dev.yaml        instancia desechable de Nextcloud 34 y PostgreSQL 18
 openapi.json            contrato de la API OCS, generado desde el controlador
@@ -92,7 +93,7 @@ La habilitación crea las tablas y siembra las 16 categorías terapéuticas; los
    ```
 
 2. Regenera `openapi.json`, que copia la versión de `info.xml`, con la instancia levantada: `make openapi`.
-3. Fusiona el cambio en `main` por pull request.
+3. Escribe en `NOVEDADES.md` la sección `## 0.14.0 - AAAA-MM-DD` con lo que nota una persona (sin ella, `release.yml` falla) y fusiona el cambio en `main` por pull request.
 4. Crea la etiqueta sobre `main` y súbela:
 
    ```bash
