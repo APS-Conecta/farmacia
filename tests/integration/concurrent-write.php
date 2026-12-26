@@ -49,7 +49,7 @@ const READ_SIGNAL_DEADLINE_MS = 30000;
  * or rename), the slug, label or level id the operation addresses, the new label
  * for a rename (a dash for the operations that take one argument), and
  * the signals directory the parent made. For a Medicamento: medication, the
- * operation (edit, or restore-edit-retire), its id, and the edit's input as JSON,
+ * operation (edit, restore-edit-retire, retire, restore or set-unavailable), its id, and the edit's input as JSON,
  * whose `as` is the uid of the account that is signed in, none when it is missing.
  */
 [, $vocabulary, $operation, $argument, $newLabel, $dir] = $argv;
@@ -62,6 +62,8 @@ const READ_SIGNAL_DEADLINE_MS = 30000;
 	['category', 'rename'] => ['renameCategory', 'renamed'],
 	['channel', 'rename'] => ['renameChannel', 'renamed'],
 	['medication', 'edit'], ['medication', 'restore-edit-retire'] => ['update', 'edited'],
+	['medication', 'retire'], ['medication', 'restore'] => [$operation, 'written'],
+	['medication', 'set-unavailable'] => ['setUnavailable', 'written'],
 };
 $arguments = $operation === 'rename' ? [$argument, $newLabel] : [$argument];
 if ($vocabulary === 'level') {
@@ -69,14 +71,18 @@ if ($vocabulary === 'level') {
 }
 $write = static fn () => Server::get(VocabularyService::class)->{$method}(...$arguments);
 if ($vocabulary === 'medication') {
-	$write = static function () use ($operation, $argument, $newLabel, $dir): void {
+	$write = static function () use ($method, $operation, $argument, $newLabel, $dir): void {
 		$medications = Server::get(MedicationService::class);
 		$input = json_decode($newLabel, true);
 		Server::get(IUserSession::class)->setUser(Server::get(IUserManager::class)->get($input['as'] ?? ''));
 		if ($operation === 'restore-edit-retire') {
 			$medications->restore((int)$argument);
 		}
-		$answer = $medications->update((int)$argument, $input, false, $input['openedAt'] ?? null);
+		$answer = $medications->{$method}((int)$argument, ...match ($method) {
+			'update' => [$input, false, $input['openedAt'] ?? null],
+			'setUnavailable' => [true],
+			default => [],
+		});
 		file_put_contents($dir . '/' . MARKER_CHILD_ANSWER, json_encode($answer));
 		if ($operation === 'restore-edit-retire') {
 			$medications->retire((int)$argument);

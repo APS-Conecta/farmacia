@@ -74,10 +74,43 @@ final class ApplyEditRaceTest extends RaceTestCase {
 		]);
 
 		self::assertSame("edited\n", $outcome);
-		$answer = json_decode((string)file_get_contents($this->signals . '/' . MARKER_CHILD_ANSWER), true);
+		$answer = $this->answer();
 		self::assertSame($this->stored($id), $answer);
 		self::assertSame(['Producto de prueba', 'Cada 8 horas'], [$answer['producto'], $answer['dosificacion']]);
 		self::assertSame($this->categoryIdBySlug('otros'), $answer['categoryId'], 'what the apply wrote and the edit does not send');
+	}
+
+	/** @return array<string, array{string, bool, bool, bool}> the operation, whether the Medicamento is retired before it, and retired and «Sin disponibilidad» after it */
+	public static function answerProvider(): array {
+		return [
+			'retire' => ['retire', false, true, false],
+			'restore' => ['restore', true, false, false],
+			'supply break' => ['set-unavailable', false, false, true],
+		];
+	}
+
+	/**
+	 * What each writes is its own field alone, beside what the apply wrote (#351).
+	 *
+	 * @dataProvider answerProvider
+	 */
+	public function testAChangeThatWaitedForTheApplyAnswersTheStoredRecord(string $operation, bool $retiredBefore, bool $retired, bool $unavailable): void {
+		$id = $this->medication('RACE-351', ['categoryId' => $this->categoryIdBySlug('analgesicos_antipireticos_antiinflamatorios')]);
+		if ($retiredBefore) {
+			Server::get(MedicationService::class)->retire($id);
+		}
+
+		[$outcome] = $this->race("RACE-351;Nombre de la planilla;Otros\n", $operation, $id, [], static fn (array $doc): array => $retiredBefore
+			? ['restore' => [['id' => $doc['rows'][0]['id'], 'codigo' => 'RACE-351']]]
+			: []);
+
+		self::assertSame("written\n", $outcome);
+		$stored = $this->stored($id);
+		self::assertSame(
+			['Nombre de la planilla', $this->categoryIdBySlug('otros'), $retired, $unavailable],
+			[$stored['producto'], $stored['categoryId'], $stored['retired'], $stored['unavailableSince'] !== null],
+		);
+		self::assertSame($stored, $this->answer());
 	}
 
 	/** The form was opened before the apply, whose change lands while «Guardar» waits for it (#324). */
@@ -187,6 +220,11 @@ final class ApplyEditRaceTest extends RaceTestCase {
 			Server::get(MedicationService::class),
 			Server::get(ImportService::class),
 		);
+	}
+
+	/** @return array<string, mixed> what the second connection's write answered */
+	private function answer(): array {
+		return json_decode((string)file_get_contents($this->signals . '/' . MARKER_CHILD_ANSWER), true);
 	}
 
 	/** @return array<string, mixed> */
