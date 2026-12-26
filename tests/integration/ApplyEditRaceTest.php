@@ -85,7 +85,7 @@ final class ApplyEditRaceTest extends RaceTestCase {
 		return [
 			'retire' => ['retire', false, true, false],
 			'restore' => ['restore', true, false, false],
-			'supply break' => ['set-unavailable', false, false, true],
+			'Sin disponibilidad' => ['set-unavailable', false, false, true],
 		];
 	}
 
