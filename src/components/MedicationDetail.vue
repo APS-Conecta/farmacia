@@ -123,6 +123,7 @@
 				</p>
 				<NcButton
 					v-if="offeredCategory"
+					class="medication-detail__field"
 					variant="secondary"
 					:disabled="writing"
 					@click="$emit('createCategory', offeredCategory)">
@@ -574,10 +575,17 @@ export default {
 	display: flex;
 	flex-direction: column;
 	gap: calc(var(--default-grid-baseline) * 2);
+	/* A fieldset grows with its content by default, and takes every field past the panel's edge. */
+	min-width: 0;
 	padding: calc(var(--default-grid-baseline) * 3) 0;
 	border: none;
 	border-bottom: 1px solid var(--color-border);
 	margin: 0;
+}
+
+/* A select grows with its value, a button with its label. */
+.medication-detail__field {
+	max-width: 100%;
 }
 
 .medication-detail__section legend {
