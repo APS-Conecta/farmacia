@@ -23,11 +23,12 @@ These shared rules are written once in APS-Conecta/.github. The rules of this re
 
 ## This repo
 
-- Gate: what `ci.yml`, `release.yml`, `aps-agent-rules.yml` and `aps-voice-check.yml` run. This repo uses npm, not pnpm:
+- Gate: what `ci.yml`, `release.yml`, `aps-agent-rules.yml`, `aps-voice-check.yml` and `aps-loading-check.yml` run. This repo uses npm, not pnpm:
   `git clone --depth 1 https://github.com/APS-Conecta/aps-common.git ../aps-common` if it is missing;
   `make aps-drift`; `npm ci`; the org's shared style check at the commit the `style` job of
   `.github/workflows/ci.yml` pins; the org's voice check at the commit and over the paths `aps-voice-check.yml` names; the org's agent rules check at the commit
-  `.github/workflows/aps-agent-rules.yml` pins; `npm test`; `npm run build`, then assert `js/farmacia-main.js`
+  `.github/workflows/aps-agent-rules.yml` pins; the org's loading check at the commit `aps-loading-check.yml` pins, over the whole checkout;
+  `npm test`; `npm run build`, then assert `js/farmacia-main.js`
   and its `.LICENSE.txt` exist; then `make test`; `make instance-up && make smoke`, then
   `make deps && make integration` on the same instance, then `make instance-clean`.
 - Code style: one per language, each language's standard tool as shipped (rule 13 of «Estándares de código»):
