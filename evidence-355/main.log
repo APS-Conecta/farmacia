@@ -1,0 +1,581 @@
+ok    POST /categories answers 200
+ok    POST /levels answers 200
+ok    POST /abastece answers 200
+ok    POST /medications answers 200
+ok    390, panel closed: no sideways scroll, broken word, or covered button
+FAIL  390, form: 31 fields and buttons end inside [0, 389]
+        sideways scroll: medication-detail 963 > 389
+        sideways scroll: app-sidebar-tabs__content 963 > 389
+        sideways scroll: app-sidebar-tabs 963 > 389
+        field: Fármaco (DCI) ends at 964, the panel at 389
+        field: Concentración ends at 964, the panel at 389
+        field: Presentación ends at 964, the panel at 389
+        field: Producto (obligatorio) ends at 964, the panel at 389
+        field: Código (obligatorio) ends at 964, the panel at 389
+        field: Categoría terapéutica (obligatoria) ends at 964, the panel at 389
+        field: vs__open-indicator-button ends at 954, the panel at 389
+        field: Categoría FDA en embarazo ends at 907, the panel at 389
+        field: vs__open-indicator-button ends at 897, the panel at 389
+        field: Nota de embarazo ends at 907, the panel at 389
+        field: Lactancia ends at 907, the panel at 389
+        field: Limpiar selección ends at 869, the panel at 389
+        field: vs__open-indicator-button ends at 897, the panel at 389
+        field: Nota de lactancia ends at 907, the panel at 389
+        field: Ajuste renal (ERC) ends at 907, the panel at 389
+        field: Riesgo colinérgico en adulto mayor ends at 907, the panel at 389
+        field: Números GES, separados por coma ends at 826, the panel at 389
+        field: Programa ends at 826, the panel at 389
+        field: Abastece ends at 826, the panel at 389
+        field: Deseleccionar Canal ficticio 82502 de la ends at 771, the panel at 389
+        field: vs__open-indicator-button ends at 816, the panel at 389
+        field: Trazador (uso monitorio / epidemiológico ends at 826, the panel at 389
+        text: Categoría ficticia 1798282502 de medicam ends at 813, the panel at 389
+        text: muy largo ends at 894, the panel at 389
+        text: Nivel ficticio 1798282502 de lactancia p ends at 735, the panel at 389
+        text: muy largo ends at 815, the panel at 389
+        text: Canal ficticio 82502 de la red para comp ends at 667, the panel at 389
+        text: muy largo ends at 747, the panel at 389
+FAIL  390, form refused: 31 fields and buttons end inside [0, 389]
+        sideways scroll: medication-detail 963 > 389
+        sideways scroll: app-sidebar-tabs__content 963 > 389
+        sideways scroll: app-sidebar-tabs 963 > 389
+        field: Fármaco (DCI) ends at 962, the panel at 389
+        field: Concentración ends at 962, the panel at 389
+        field: Presentación ends at 962, the panel at 389
+        field: Producto (obligatorio) ends at 962, the panel at 389
+        field: Código (obligatorio) ends at 962, the panel at 389
+        field: Categoría terapéutica (obligatoria) ends at 962, the panel at 389
+        field: vs__open-indicator-button ends at 952, the panel at 389
+        field: Categoría FDA en embarazo ends at 905, the panel at 389
+        field: vs__open-indicator-button ends at 895, the panel at 389
+        field: Nota de embarazo ends at 905, the panel at 389
+        field: Lactancia ends at 905, the panel at 389
+        field: Limpiar selección ends at 867, the panel at 389
+        field: vs__open-indicator-button ends at 895, the panel at 389
+        field: Nota de lactancia ends at 905, the panel at 389
+        field: Ajuste renal (ERC) ends at 905, the panel at 389
+        field: Riesgo colinérgico en adulto mayor ends at 905, the panel at 389
+        field: Números GES, separados por coma ends at 824, the panel at 389
+        field: Programa ends at 824, the panel at 389
+        field: Abastece ends at 824, the panel at 389
+        field: Deseleccionar Canal ficticio 82502 de la ends at 769, the panel at 389
+        field: vs__open-indicator-button ends at 814, the panel at 389
+        field: Trazador (uso monitorio / epidemiológico ends at 824, the panel at 389
+        text: Categoría ficticia 1798282502 de medicam ends at 811, the panel at 389
+        text: muy largo ends at 892, the panel at 389
+        text: Nivel ficticio 1798282502 de lactancia p ends at 733, the panel at 389
+        text: muy largo ends at 813, the panel at 389
+        text: Canal ficticio 82502 de la red para comp ends at 665, the panel at 389
+        text: muy largo ends at 745, the panel at 389
+FAIL  390, form asking: 31 fields and buttons end inside [0, 389]
+        sideways scroll: medication-detail 963 > 389
+        sideways scroll: app-sidebar-tabs__content 963 > 389
+        sideways scroll: app-sidebar-tabs 963 > 389
+        field: Fármaco (DCI) ends at 962, the panel at 389
+        field: Concentración ends at 962, the panel at 389
+        field: Presentación ends at 962, the panel at 389
+        field: Producto (obligatorio) ends at 962, the panel at 389
+        field: Código (obligatorio) ends at 962, the panel at 389
+        field: Categoría terapéutica (obligatoria) ends at 962, the panel at 389
+        field: vs__open-indicator-button ends at 952, the panel at 389
+        field: Categoría FDA en embarazo ends at 905, the panel at 389
+        field: vs__open-indicator-button ends at 895, the panel at 389
+        field: Nota de embarazo ends at 905, the panel at 389
+        field: Lactancia ends at 905, the panel at 389
+        field: Limpiar selección ends at 867, the panel at 389
+        field: vs__open-indicator-button ends at 895, the panel at 389
+        field: Nota de lactancia ends at 905, the panel at 389
+        field: Ajuste renal (ERC) ends at 905, the panel at 389
+        field: Riesgo colinérgico en adulto mayor ends at 905, the panel at 389
+        field: Números GES, separados por coma ends at 824, the panel at 389
+        field: Programa ends at 824, the panel at 389
+        field: Abastece ends at 824, the panel at 389
+        field: Deseleccionar Canal ficticio 82502 de la ends at 769, the panel at 389
+        field: vs__open-indicator-button ends at 814, the panel at 389
+        field: Trazador (uso monitorio / epidemiológico ends at 824, the panel at 389
+        text: Categoría ficticia 1798282502 de medicam ends at 811, the panel at 389
+        text: muy largo ends at 892, the panel at 389
+        text: Nivel ficticio 1798282502 de lactancia p ends at 733, the panel at 389
+        text: muy largo ends at 813, the panel at 389
+        text: Canal ficticio 82502 de la red para comp ends at 665, the panel at 389
+        text: muy largo ends at 745, the panel at 389
+ok    390, filters: 3 fields and buttons end inside [0, 390]
+ok    390, print: 6 fields and buttons end inside [0, 390]
+ok    1024, panel closed: no sideways scroll, broken word, or covered button
+FAIL  1024, form: 31 fields and buttons end inside [716, 1015]
+        sideways scroll: medication-detail 963 > 299
+        sideways scroll: app-sidebar-tabs__content 963 > 299
+        sideways scroll: app-sidebar-tabs 963 > 299
+        field: Fármaco (DCI) ends at 1680, the panel at 1015
+        field: Concentración ends at 1680, the panel at 1015
+        field: Presentación ends at 1680, the panel at 1015
+        field: Producto (obligatorio) ends at 1680, the panel at 1015
+        field: Código (obligatorio) ends at 1680, the panel at 1015
+        field: Categoría terapéutica (obligatoria) ends at 1680, the panel at 1015
+        field: vs__open-indicator-button ends at 1670, the panel at 1015
+        field: Categoría FDA en embarazo ends at 1623, the panel at 1015
+        field: vs__open-indicator-button ends at 1613, the panel at 1015
+        field: Nota de embarazo ends at 1623, the panel at 1015
+        field: Lactancia ends at 1623, the panel at 1015
+        field: Limpiar selección ends at 1585, the panel at 1015
+        field: vs__open-indicator-button ends at 1613, the panel at 1015
+        field: Nota de lactancia ends at 1623, the panel at 1015
+        field: Ajuste renal (ERC) ends at 1623, the panel at 1015
+        field: Riesgo colinérgico en adulto mayor ends at 1623, the panel at 1015
+        field: Números GES, separados por coma ends at 1542, the panel at 1015
+        field: Programa ends at 1542, the panel at 1015
+        field: Abastece ends at 1542, the panel at 1015
+        field: Deseleccionar Canal ficticio 82502 de la ends at 1487, the panel at 1015
+        field: vs__open-indicator-button ends at 1532, the panel at 1015
+        field: Trazador (uso monitorio / epidemiológico ends at 1542, the panel at 1015
+        text: Categoría ficticia 1798282502 de medicam ends at 1529, the panel at 1015
+        text: muy largo ends at 1610, the panel at 1015
+        text: Nivel ficticio 1798282502 de lactancia p ends at 1451, the panel at 1015
+        text: muy largo ends at 1531, the panel at 1015
+        text: Vacío = sin dato (no lo mismo que compat ends at 1026, the panel at 1015
+        text: Canal ficticio 82502 de la red para comp ends at 1383, the panel at 1015
+        text: muy largo ends at 1463, the panel at 1015
+        text: Trazador (uso monitorio / epidemiológico ends at 1061, the panel at 1015
+ok    1024, form open: no sideways scroll, broken word, or covered button
+FAIL  1024, form refused: 31 fields and buttons end inside [716, 1015]
+        sideways scroll: medication-detail 963 > 299
+        sideways scroll: app-sidebar-tabs__content 963 > 299
+        sideways scroll: app-sidebar-tabs 963 > 299
+        field: Fármaco (DCI) ends at 1678, the panel at 1015
+        field: Concentración ends at 1678, the panel at 1015
+        field: Presentación ends at 1678, the panel at 1015
+        field: Producto (obligatorio) ends at 1678, the panel at 1015
+        field: Código (obligatorio) ends at 1678, the panel at 1015
+        field: Categoría terapéutica (obligatoria) ends at 1678, the panel at 1015
+        field: vs__open-indicator-button ends at 1668, the panel at 1015
+        field: Categoría FDA en embarazo ends at 1621, the panel at 1015
+        field: vs__open-indicator-button ends at 1611, the panel at 1015
+        field: Nota de embarazo ends at 1621, the panel at 1015
+        field: Lactancia ends at 1621, the panel at 1015
+        field: Limpiar selección ends at 1583, the panel at 1015
+        field: vs__open-indicator-button ends at 1611, the panel at 1015
+        field: Nota de lactancia ends at 1621, the panel at 1015
+        field: Ajuste renal (ERC) ends at 1621, the panel at 1015
+        field: Riesgo colinérgico en adulto mayor ends at 1621, the panel at 1015
+        field: Números GES, separados por coma ends at 1540, the panel at 1015
+        field: Programa ends at 1540, the panel at 1015
+        field: Abastece ends at 1540, the panel at 1015
+        field: Deseleccionar Canal ficticio 82502 de la ends at 1485, the panel at 1015
+        field: vs__open-indicator-button ends at 1530, the panel at 1015
+        field: Trazador (uso monitorio / epidemiológico ends at 1540, the panel at 1015
+        text: Categoría ficticia 1798282502 de medicam ends at 1527, the panel at 1015
+        text: muy largo ends at 1608, the panel at 1015
+        text: Nivel ficticio 1798282502 de lactancia p ends at 1449, the panel at 1015
+        text: muy largo ends at 1529, the panel at 1015
+        text: Vacío = sin dato (no lo mismo que compat ends at 1024, the panel at 1015
+        text: Canal ficticio 82502 de la red para comp ends at 1381, the panel at 1015
+        text: muy largo ends at 1461, the panel at 1015
+        text: Trazador (uso monitorio / epidemiológico ends at 1059, the panel at 1015
+FAIL  1024, form asking: 31 fields and buttons end inside [716, 1015]
+        sideways scroll: medication-detail 963 > 299
+        sideways scroll: app-sidebar-tabs__content 963 > 299
+        sideways scroll: app-sidebar-tabs 963 > 299
+        field: Fármaco (DCI) ends at 1678, the panel at 1015
+        field: Concentración ends at 1678, the panel at 1015
+        field: Presentación ends at 1678, the panel at 1015
+        field: Producto (obligatorio) ends at 1678, the panel at 1015
+        field: Código (obligatorio) ends at 1678, the panel at 1015
+        field: Categoría terapéutica (obligatoria) ends at 1678, the panel at 1015
+        field: vs__open-indicator-button ends at 1668, the panel at 1015
+        field: Categoría FDA en embarazo ends at 1621, the panel at 1015
+        field: vs__open-indicator-button ends at 1611, the panel at 1015
+        field: Nota de embarazo ends at 1621, the panel at 1015
+        field: Lactancia ends at 1621, the panel at 1015
+        field: Limpiar selección ends at 1583, the panel at 1015
+        field: vs__open-indicator-button ends at 1611, the panel at 1015
+        field: Nota de lactancia ends at 1621, the panel at 1015
+        field: Ajuste renal (ERC) ends at 1621, the panel at 1015
+        field: Riesgo colinérgico en adulto mayor ends at 1621, the panel at 1015
+        field: Números GES, separados por coma ends at 1540, the panel at 1015
+        field: Programa ends at 1540, the panel at 1015
+        field: Abastece ends at 1540, the panel at 1015
+        field: Deseleccionar Canal ficticio 82502 de la ends at 1485, the panel at 1015
+        field: vs__open-indicator-button ends at 1530, the panel at 1015
+        field: Trazador (uso monitorio / epidemiológico ends at 1540, the panel at 1015
+        text: Categoría ficticia 1798282502 de medicam ends at 1527, the panel at 1015
+        text: muy largo ends at 1608, the panel at 1015
+        text: Nivel ficticio 1798282502 de lactancia p ends at 1449, the panel at 1015
+        text: muy largo ends at 1529, the panel at 1015
+        text: Vacío = sin dato (no lo mismo que compat ends at 1024, the panel at 1015
+        text: Canal ficticio 82502 de la red para comp ends at 1381, the panel at 1015
+        text: muy largo ends at 1461, the panel at 1015
+        text: Trazador (uso monitorio / epidemiológico ends at 1059, the panel at 1015
+ok    1024, filters: 18 fields and buttons end inside [308, 1015]
+ok    1024, print: 6 fields and buttons end inside [0, 1024]
+ok    1280, panel closed: no sideways scroll, broken word, or covered button
+FAIL  1280, form: 31 fields and buttons end inside [927, 1272]
+        sideways scroll: medication-detail 963 > 345
+        sideways scroll: app-sidebar-tabs__content 963 > 345
+        sideways scroll: app-sidebar-tabs 963 > 345
+        field: Fármaco (DCI) ends at 1891, the panel at 1272
+        field: Concentración ends at 1891, the panel at 1272
+        field: Presentación ends at 1891, the panel at 1272
+        field: Producto (obligatorio) ends at 1891, the panel at 1272
+        field: Código (obligatorio) ends at 1891, the panel at 1272
+        field: Categoría terapéutica (obligatoria) ends at 1891, the panel at 1272
+        field: vs__open-indicator-button ends at 1881, the panel at 1272
+        field: Categoría FDA en embarazo ends at 1834, the panel at 1272
+        field: vs__open-indicator-button ends at 1824, the panel at 1272
+        field: Nota de embarazo ends at 1834, the panel at 1272
+        field: Lactancia ends at 1834, the panel at 1272
+        field: Limpiar selección ends at 1796, the panel at 1272
+        field: vs__open-indicator-button ends at 1824, the panel at 1272
+        field: Nota de lactancia ends at 1834, the panel at 1272
+        field: Ajuste renal (ERC) ends at 1834, the panel at 1272
+        field: Riesgo colinérgico en adulto mayor ends at 1834, the panel at 1272
+        field: Números GES, separados por coma ends at 1753, the panel at 1272
+        field: Programa ends at 1753, the panel at 1272
+        field: Abastece ends at 1753, the panel at 1272
+        field: Deseleccionar Canal ficticio 82502 de la ends at 1698, the panel at 1272
+        field: vs__open-indicator-button ends at 1743, the panel at 1272
+        field: Trazador (uso monitorio / epidemiológico ends at 1753, the panel at 1272
+        text: Categoría ficticia 1798282502 de medicam ends at 1740, the panel at 1272
+        text: muy largo ends at 1821, the panel at 1272
+        text: Nivel ficticio 1798282502 de lactancia p ends at 1661, the panel at 1272
+        text: muy largo ends at 1742, the panel at 1272
+        text: Canal ficticio 82502 de la red para comp ends at 1593, the panel at 1272
+        text: muy largo ends at 1674, the panel at 1272
+ok    1280, form open: no sideways scroll, broken word, or covered button
+FAIL  1280, form refused: 31 fields and buttons end inside [926, 1271]
+        sideways scroll: medication-detail 963 > 345
+        sideways scroll: app-sidebar-tabs__content 963 > 345
+        sideways scroll: app-sidebar-tabs 963 > 345
+        field: Fármaco (DCI) ends at 1888, the panel at 1271
+        field: Concentración ends at 1888, the panel at 1271
+        field: Presentación ends at 1888, the panel at 1271
+        field: Producto (obligatorio) ends at 1888, the panel at 1271
+        field: Código (obligatorio) ends at 1888, the panel at 1271
+        field: Categoría terapéutica (obligatoria) ends at 1888, the panel at 1271
+        field: vs__open-indicator-button ends at 1878, the panel at 1271
+        field: Categoría FDA en embarazo ends at 1832, the panel at 1271
+        field: vs__open-indicator-button ends at 1822, the panel at 1271
+        field: Nota de embarazo ends at 1832, the panel at 1271
+        field: Lactancia ends at 1832, the panel at 1271
+        field: Limpiar selección ends at 1794, the panel at 1271
+        field: vs__open-indicator-button ends at 1822, the panel at 1271
+        field: Nota de lactancia ends at 1832, the panel at 1271
+        field: Ajuste renal (ERC) ends at 1832, the panel at 1271
+        field: Riesgo colinérgico en adulto mayor ends at 1832, the panel at 1271
+        field: Números GES, separados por coma ends at 1751, the panel at 1271
+        field: Programa ends at 1751, the panel at 1271
+        field: Abastece ends at 1751, the panel at 1271
+        field: Deseleccionar Canal ficticio 82502 de la ends at 1696, the panel at 1271
+        field: vs__open-indicator-button ends at 1741, the panel at 1271
+        field: Trazador (uso monitorio / epidemiológico ends at 1751, the panel at 1271
+        text: Categoría ficticia 1798282502 de medicam ends at 1738, the panel at 1271
+        text: muy largo ends at 1818, the panel at 1271
+        text: Nivel ficticio 1798282502 de lactancia p ends at 1659, the panel at 1271
+        text: muy largo ends at 1740, the panel at 1271
+        text: Canal ficticio 82502 de la red para comp ends at 1591, the panel at 1271
+        text: muy largo ends at 1672, the panel at 1271
+FAIL  1280, form asking: 31 fields and buttons end inside [926, 1271]
+        sideways scroll: medication-detail 963 > 345
+        sideways scroll: app-sidebar-tabs__content 963 > 345
+        sideways scroll: app-sidebar-tabs 963 > 345
+        field: Fármaco (DCI) ends at 1888, the panel at 1271
+        field: Concentración ends at 1888, the panel at 1271
+        field: Presentación ends at 1888, the panel at 1271
+        field: Producto (obligatorio) ends at 1888, the panel at 1271
+        field: Código (obligatorio) ends at 1888, the panel at 1271
+        field: Categoría terapéutica (obligatoria) ends at 1888, the panel at 1271
+        field: vs__open-indicator-button ends at 1878, the panel at 1271
+        field: Categoría FDA en embarazo ends at 1832, the panel at 1271
+        field: vs__open-indicator-button ends at 1822, the panel at 1271
+        field: Nota de embarazo ends at 1832, the panel at 1271
+        field: Lactancia ends at 1832, the panel at 1271
+        field: Limpiar selección ends at 1794, the panel at 1271
+        field: vs__open-indicator-button ends at 1822, the panel at 1271
+        field: Nota de lactancia ends at 1832, the panel at 1271
+        field: Ajuste renal (ERC) ends at 1832, the panel at 1271
+        field: Riesgo colinérgico en adulto mayor ends at 1832, the panel at 1271
+        field: Números GES, separados por coma ends at 1751, the panel at 1271
+        field: Programa ends at 1751, the panel at 1271
+        field: Abastece ends at 1751, the panel at 1271
+        field: Deseleccionar Canal ficticio 82502 de la ends at 1696, the panel at 1271
+        field: vs__open-indicator-button ends at 1741, the panel at 1271
+        field: Trazador (uso monitorio / epidemiológico ends at 1751, the panel at 1271
+        text: Categoría ficticia 1798282502 de medicam ends at 1738, the panel at 1271
+        text: muy largo ends at 1818, the panel at 1271
+        text: Nivel ficticio 1798282502 de lactancia p ends at 1659, the panel at 1271
+        text: muy largo ends at 1740, the panel at 1271
+        text: Canal ficticio 82502 de la red para comp ends at 1591, the panel at 1271
+        text: muy largo ends at 1672, the panel at 1271
+ok    1280, filters: 18 fields and buttons end inside [308, 1271]
+ok    1280, print: 6 fields and buttons end inside [0, 1280]
+ok    1366, panel closed: no sideways scroll, broken word, or covered button
+FAIL  1366, form: 31 fields and buttons end inside [989, 1357]
+        sideways scroll: medication-detail 963 > 368
+        sideways scroll: app-sidebar-tabs__content 963 > 368
+        sideways scroll: app-sidebar-tabs 963 > 368
+        field: Fármaco (DCI) ends at 1953, the panel at 1357
+        field: Concentración ends at 1953, the panel at 1357
+        field: Presentación ends at 1953, the panel at 1357
+        field: Producto (obligatorio) ends at 1953, the panel at 1357
+        field: Código (obligatorio) ends at 1953, the panel at 1357
+        field: Categoría terapéutica (obligatoria) ends at 1953, the panel at 1357
+        field: vs__open-indicator-button ends at 1943, the panel at 1357
+        field: Categoría FDA en embarazo ends at 1896, the panel at 1357
+        field: vs__open-indicator-button ends at 1886, the panel at 1357
+        field: Nota de embarazo ends at 1896, the panel at 1357
+        field: Lactancia ends at 1896, the panel at 1357
+        field: Limpiar selección ends at 1858, the panel at 1357
+        field: vs__open-indicator-button ends at 1886, the panel at 1357
+        field: Nota de lactancia ends at 1896, the panel at 1357
+        field: Ajuste renal (ERC) ends at 1896, the panel at 1357
+        field: Riesgo colinérgico en adulto mayor ends at 1896, the panel at 1357
+        field: Números GES, separados por coma ends at 1815, the panel at 1357
+        field: Programa ends at 1815, the panel at 1357
+        field: Abastece ends at 1815, the panel at 1357
+        field: Deseleccionar Canal ficticio 82502 de la ends at 1760, the panel at 1357
+        field: vs__open-indicator-button ends at 1805, the panel at 1357
+        field: Trazador (uso monitorio / epidemiológico ends at 1815, the panel at 1357
+        text: Categoría ficticia 1798282502 de medicam ends at 1802, the panel at 1357
+        text: muy largo ends at 1883, the panel at 1357
+        text: Nivel ficticio 1798282502 de lactancia p ends at 1724, the panel at 1357
+        text: muy largo ends at 1804, the panel at 1357
+        text: Canal ficticio 82502 de la red para comp ends at 1656, the panel at 1357
+        text: muy largo ends at 1736, the panel at 1357
+ok    1366, form open: no sideways scroll, broken word, or covered button
+FAIL  1366, form refused: 31 fields and buttons end inside [989, 1357]
+        sideways scroll: medication-detail 963 > 368
+        sideways scroll: app-sidebar-tabs__content 963 > 368
+        sideways scroll: app-sidebar-tabs 963 > 368
+        field: Fármaco (DCI) ends at 1951, the panel at 1357
+        field: Concentración ends at 1951, the panel at 1357
+        field: Presentación ends at 1951, the panel at 1357
+        field: Producto (obligatorio) ends at 1951, the panel at 1357
+        field: Código (obligatorio) ends at 1951, the panel at 1357
+        field: Categoría terapéutica (obligatoria) ends at 1951, the panel at 1357
+        field: vs__open-indicator-button ends at 1941, the panel at 1357
+        field: Categoría FDA en embarazo ends at 1894, the panel at 1357
+        field: vs__open-indicator-button ends at 1884, the panel at 1357
+        field: Nota de embarazo ends at 1894, the panel at 1357
+        field: Lactancia ends at 1894, the panel at 1357
+        field: Limpiar selección ends at 1856, the panel at 1357
+        field: vs__open-indicator-button ends at 1884, the panel at 1357
+        field: Nota de lactancia ends at 1894, the panel at 1357
+        field: Ajuste renal (ERC) ends at 1894, the panel at 1357
+        field: Riesgo colinérgico en adulto mayor ends at 1894, the panel at 1357
+        field: Números GES, separados por coma ends at 1813, the panel at 1357
+        field: Programa ends at 1813, the panel at 1357
+        field: Abastece ends at 1813, the panel at 1357
+        field: Deseleccionar Canal ficticio 82502 de la ends at 1758, the panel at 1357
+        field: vs__open-indicator-button ends at 1803, the panel at 1357
+        field: Trazador (uso monitorio / epidemiológico ends at 1813, the panel at 1357
+        text: Categoría ficticia 1798282502 de medicam ends at 1801, the panel at 1357
+        text: muy largo ends at 1881, the panel at 1357
+        text: Nivel ficticio 1798282502 de lactancia p ends at 1722, the panel at 1357
+        text: muy largo ends at 1802, the panel at 1357
+        text: Canal ficticio 82502 de la red para comp ends at 1654, the panel at 1357
+        text: muy largo ends at 1734, the panel at 1357
+FAIL  1366, form asking: 31 fields and buttons end inside [989, 1357]
+        sideways scroll: medication-detail 963 > 368
+        sideways scroll: app-sidebar-tabs__content 963 > 368
+        sideways scroll: app-sidebar-tabs 963 > 368
+        field: Fármaco (DCI) ends at 1951, the panel at 1357
+        field: Concentración ends at 1951, the panel at 1357
+        field: Presentación ends at 1951, the panel at 1357
+        field: Producto (obligatorio) ends at 1951, the panel at 1357
+        field: Código (obligatorio) ends at 1951, the panel at 1357
+        field: Categoría terapéutica (obligatoria) ends at 1951, the panel at 1357
+        field: vs__open-indicator-button ends at 1941, the panel at 1357
+        field: Categoría FDA en embarazo ends at 1894, the panel at 1357
+        field: vs__open-indicator-button ends at 1884, the panel at 1357
+        field: Nota de embarazo ends at 1894, the panel at 1357
+        field: Lactancia ends at 1894, the panel at 1357
+        field: Limpiar selección ends at 1856, the panel at 1357
+        field: vs__open-indicator-button ends at 1884, the panel at 1357
+        field: Nota de lactancia ends at 1894, the panel at 1357
+        field: Ajuste renal (ERC) ends at 1894, the panel at 1357
+        field: Riesgo colinérgico en adulto mayor ends at 1894, the panel at 1357
+        field: Números GES, separados por coma ends at 1813, the panel at 1357
+        field: Programa ends at 1813, the panel at 1357
+        field: Abastece ends at 1813, the panel at 1357
+        field: Deseleccionar Canal ficticio 82502 de la ends at 1758, the panel at 1357
+        field: vs__open-indicator-button ends at 1803, the panel at 1357
+        field: Trazador (uso monitorio / epidemiológico ends at 1813, the panel at 1357
+        text: Categoría ficticia 1798282502 de medicam ends at 1801, the panel at 1357
+        text: muy largo ends at 1881, the panel at 1357
+        text: Nivel ficticio 1798282502 de lactancia p ends at 1722, the panel at 1357
+        text: muy largo ends at 1802, the panel at 1357
+        text: Canal ficticio 82502 de la red para comp ends at 1654, the panel at 1357
+        text: muy largo ends at 1734, the panel at 1357
+ok    1366, filters: 18 fields and buttons end inside [308, 1357]
+ok    1366, print: 6 fields and buttons end inside [0, 1366]
+ok    1440, panel closed: no sideways scroll, broken word, or covered button
+FAIL  1440, form: 31 fields and buttons end inside [1043, 1431]
+        sideways scroll: medication-detail 963 > 388
+        sideways scroll: app-sidebar-tabs__content 963 > 388
+        sideways scroll: app-sidebar-tabs 963 > 388
+        field: Fármaco (DCI) ends at 2007, the panel at 1431
+        field: Concentración ends at 2007, the panel at 1431
+        field: Presentación ends at 2007, the panel at 1431
+        field: Producto (obligatorio) ends at 2007, the panel at 1431
+        field: Código (obligatorio) ends at 2007, the panel at 1431
+        field: Categoría terapéutica (obligatoria) ends at 2007, the panel at 1431
+        field: vs__open-indicator-button ends at 1997, the panel at 1431
+        field: Categoría FDA en embarazo ends at 1950, the panel at 1431
+        field: vs__open-indicator-button ends at 1940, the panel at 1431
+        field: Nota de embarazo ends at 1950, the panel at 1431
+        field: Lactancia ends at 1950, the panel at 1431
+        field: Limpiar selección ends at 1912, the panel at 1431
+        field: vs__open-indicator-button ends at 1940, the panel at 1431
+        field: Nota de lactancia ends at 1950, the panel at 1431
+        field: Ajuste renal (ERC) ends at 1950, the panel at 1431
+        field: Riesgo colinérgico en adulto mayor ends at 1950, the panel at 1431
+        field: Números GES, separados por coma ends at 1869, the panel at 1431
+        field: Programa ends at 1869, the panel at 1431
+        field: Abastece ends at 1869, the panel at 1431
+        field: Deseleccionar Canal ficticio 82502 de la ends at 1814, the panel at 1431
+        field: vs__open-indicator-button ends at 1859, the panel at 1431
+        field: Trazador (uso monitorio / epidemiológico ends at 1869, the panel at 1431
+        text: Categoría ficticia 1798282502 de medicam ends at 1856, the panel at 1431
+        text: muy largo ends at 1937, the panel at 1431
+        text: Nivel ficticio 1798282502 de lactancia p ends at 1778, the panel at 1431
+        text: muy largo ends at 1858, the panel at 1431
+        text: Canal ficticio 82502 de la red para comp ends at 1710, the panel at 1431
+        text: muy largo ends at 1790, the panel at 1431
+ok    1440, form open: no sideways scroll, broken word, or covered button
+FAIL  1440, form refused: 31 fields and buttons end inside [1043, 1431]
+        sideways scroll: medication-detail 963 > 388
+        sideways scroll: app-sidebar-tabs__content 963 > 388
+        sideways scroll: app-sidebar-tabs 963 > 388
+        field: Fármaco (DCI) ends at 2005, the panel at 1431
+        field: Concentración ends at 2005, the panel at 1431
+        field: Presentación ends at 2005, the panel at 1431
+        field: Producto (obligatorio) ends at 2005, the panel at 1431
+        field: Código (obligatorio) ends at 2005, the panel at 1431
+        field: Categoría terapéutica (obligatoria) ends at 2005, the panel at 1431
+        field: vs__open-indicator-button ends at 1995, the panel at 1431
+        field: Categoría FDA en embarazo ends at 1948, the panel at 1431
+        field: vs__open-indicator-button ends at 1938, the panel at 1431
+        field: Nota de embarazo ends at 1948, the panel at 1431
+        field: Lactancia ends at 1948, the panel at 1431
+        field: Limpiar selección ends at 1910, the panel at 1431
+        field: vs__open-indicator-button ends at 1938, the panel at 1431
+        field: Nota de lactancia ends at 1948, the panel at 1431
+        field: Ajuste renal (ERC) ends at 1948, the panel at 1431
+        field: Riesgo colinérgico en adulto mayor ends at 1948, the panel at 1431
+        field: Números GES, separados por coma ends at 1867, the panel at 1431
+        field: Programa ends at 1867, the panel at 1431
+        field: Abastece ends at 1867, the panel at 1431
+        field: Deseleccionar Canal ficticio 82502 de la ends at 1812, the panel at 1431
+        field: vs__open-indicator-button ends at 1857, the panel at 1431
+        field: Trazador (uso monitorio / epidemiológico ends at 1867, the panel at 1431
+        text: Categoría ficticia 1798282502 de medicam ends at 1855, the panel at 1431
+        text: muy largo ends at 1935, the panel at 1431
+        text: Nivel ficticio 1798282502 de lactancia p ends at 1776, the panel at 1431
+        text: muy largo ends at 1856, the panel at 1431
+        text: Canal ficticio 82502 de la red para comp ends at 1708, the panel at 1431
+        text: muy largo ends at 1788, the panel at 1431
+FAIL  1440, form asking: 31 fields and buttons end inside [1043, 1431]
+        sideways scroll: medication-detail 963 > 388
+        sideways scroll: app-sidebar-tabs__content 963 > 388
+        sideways scroll: app-sidebar-tabs 963 > 388
+        field: Fármaco (DCI) ends at 2005, the panel at 1431
+        field: Concentración ends at 2005, the panel at 1431
+        field: Presentación ends at 2005, the panel at 1431
+        field: Producto (obligatorio) ends at 2005, the panel at 1431
+        field: Código (obligatorio) ends at 2005, the panel at 1431
+        field: Categoría terapéutica (obligatoria) ends at 2005, the panel at 1431
+        field: vs__open-indicator-button ends at 1995, the panel at 1431
+        field: Categoría FDA en embarazo ends at 1948, the panel at 1431
+        field: vs__open-indicator-button ends at 1938, the panel at 1431
+        field: Nota de embarazo ends at 1948, the panel at 1431
+        field: Lactancia ends at 1948, the panel at 1431
+        field: Limpiar selección ends at 1910, the panel at 1431
+        field: vs__open-indicator-button ends at 1938, the panel at 1431
+        field: Nota de lactancia ends at 1948, the panel at 1431
+        field: Ajuste renal (ERC) ends at 1948, the panel at 1431
+        field: Riesgo colinérgico en adulto mayor ends at 1948, the panel at 1431
+        field: Números GES, separados por coma ends at 1867, the panel at 1431
+        field: Programa ends at 1867, the panel at 1431
+        field: Abastece ends at 1867, the panel at 1431
+        field: Deseleccionar Canal ficticio 82502 de la ends at 1812, the panel at 1431
+        field: vs__open-indicator-button ends at 1857, the panel at 1431
+        field: Trazador (uso monitorio / epidemiológico ends at 1867, the panel at 1431
+        text: Categoría ficticia 1798282502 de medicam ends at 1855, the panel at 1431
+        text: muy largo ends at 1935, the panel at 1431
+        text: Nivel ficticio 1798282502 de lactancia p ends at 1776, the panel at 1431
+        text: muy largo ends at 1856, the panel at 1431
+        text: Canal ficticio 82502 de la red para comp ends at 1708, the panel at 1431
+        text: muy largo ends at 1788, the panel at 1431
+ok    1440, filters: 18 fields and buttons end inside [308, 1431]
+ok    1440, print: 6 fields and buttons end inside [0, 1440]
+ok    390, Trazadores: 4 fields and buttons end inside [0, 390]
+ok    1024, Trazadores: 4 fields and buttons end inside [8, 1015]
+ok    1280, Trazadores: 4 fields and buttons end inside [308, 1271]
+ok    1366, Trazadores: 4 fields and buttons end inside [308, 1357]
+ok    1440, Trazadores: 4 fields and buttons end inside [308, 1431]
+ok    390, Categorías: 37 fields and buttons end inside [0, 390]
+ok    1024, Categorías: 37 fields and buttons end inside [8, 1016]
+ok    1280, Categorías: 37 fields and buttons end inside [308, 1271]
+ok    1366, Categorías: 37 fields and buttons end inside [308, 1357]
+ok    1440, Categorías: 37 fields and buttons end inside [308, 1431]
+FAIL  390, row form: 30 fields and buttons end inside [0, 389]
+        sideways scroll: medication-detail 1034 > 389
+        sideways scroll: app-sidebar-tabs__content 1034 > 389
+        sideways scroll: app-sidebar-tabs 1034 > 389
+        field: Fármaco (DCI) ends at 1035, the panel at 389
+        field: Concentración ends at 1035, the panel at 389
+        field: Presentación ends at 1035, the panel at 389
+        field: Producto (obligatorio) ends at 1035, the panel at 389
+        field: Código (obligatorio) ends at 1035, the panel at 389
+        field: Crear la categoría «Desconocida 17982825 ends at 1035, the panel at 389
+        text: la categoría «Desconocida 1798282502 de  ends at 1033, the panel at 389
+        text: Crear la categoría «Desconocida 17982825 ends at 1018, the panel at 389
+FAIL  1024, row form: 30 fields and buttons end inside [716, 1015]
+        sideways scroll: medication-detail 1034 > 299
+        sideways scroll: app-sidebar-tabs__content 1034 > 299
+        sideways scroll: app-sidebar-tabs 1034 > 299
+        field: Fármaco (DCI) ends at 1750, the panel at 1015
+        field: Concentración ends at 1750, the panel at 1015
+        field: Presentación ends at 1750, the panel at 1015
+        field: Producto (obligatorio) ends at 1750, the panel at 1015
+        field: Código (obligatorio) ends at 1750, the panel at 1015
+        field: Crear la categoría «Desconocida 17982825 ends at 1750, the panel at 1015
+        text: la categoría «Desconocida 1798282502 de  ends at 1748, the panel at 1015
+        text: Crear la categoría «Desconocida 17982825 ends at 1733, the panel at 1015
+FAIL  1280, row form: 30 fields and buttons end inside [926, 1271]
+        sideways scroll: medication-detail 1034 > 345
+        sideways scroll: app-sidebar-tabs__content 1034 > 345
+        sideways scroll: app-sidebar-tabs 1034 > 345
+        field: Fármaco (DCI) ends at 1960, the panel at 1271
+        field: Concentración ends at 1960, the panel at 1271
+        field: Presentación ends at 1960, the panel at 1271
+        field: Producto (obligatorio) ends at 1960, the panel at 1271
+        field: Código (obligatorio) ends at 1960, the panel at 1271
+        field: Crear la categoría «Desconocida 17982825 ends at 1960, the panel at 1271
+        text: la categoría «Desconocida 1798282502 de  ends at 1959, the panel at 1271
+        text: Crear la categoría «Desconocida 17982825 ends at 1943, the panel at 1271
+FAIL  1366, row form: 30 fields and buttons end inside [989, 1357]
+        sideways scroll: medication-detail 1034 > 368
+        sideways scroll: app-sidebar-tabs__content 1034 > 368
+        sideways scroll: app-sidebar-tabs 1034 > 368
+        field: Fármaco (DCI) ends at 2023, the panel at 1357
+        field: Concentración ends at 2023, the panel at 1357
+        field: Presentación ends at 2023, the panel at 1357
+        field: Producto (obligatorio) ends at 2023, the panel at 1357
+        field: Código (obligatorio) ends at 2023, the panel at 1357
+        field: Crear la categoría «Desconocida 17982825 ends at 2023, the panel at 1357
+        text: la categoría «Desconocida 1798282502 de  ends at 2021, the panel at 1357
+        text: Crear la categoría «Desconocida 17982825 ends at 2006, the panel at 1357
+FAIL  1440, row form: 30 fields and buttons end inside [1043, 1431]
+        sideways scroll: medication-detail 1034 > 388
+        sideways scroll: app-sidebar-tabs__content 1034 > 388
+        sideways scroll: app-sidebar-tabs 1034 > 388
+        field: Fármaco (DCI) ends at 2077, the panel at 1431
+        field: Concentración ends at 2077, the panel at 1431
+        field: Presentación ends at 2077, the panel at 1431
+        field: Producto (obligatorio) ends at 2077, the panel at 1431
+        field: Código (obligatorio) ends at 2077, the panel at 1431
+        field: Crear la categoría «Desconocida 17982825 ends at 2077, the panel at 1431
+        text: la categoría «Desconocida 1798282502 de  ends at 2075, the panel at 1431
+        text: Crear la categoría «Desconocida 17982825 ends at 2060, the panel at 1431
+20 failure(s)
+exit 1

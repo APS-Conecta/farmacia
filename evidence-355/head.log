@@ -1,0 +1,55 @@
+ok    POST /categories answers 200
+ok    POST /levels answers 200
+ok    POST /abastece answers 200
+ok    POST /medications answers 200
+ok    390, panel closed: no sideways scroll, broken word, or covered button
+ok    390, form: 31 fields and buttons end inside [0, 389]
+ok    390, form refused: 31 fields and buttons end inside [0, 389]
+ok    390, form asking: 31 fields and buttons end inside [0, 389]
+ok    390, filters: 3 fields and buttons end inside [0, 390]
+ok    390, print: 6 fields and buttons end inside [0, 390]
+ok    1024, panel closed: no sideways scroll, broken word, or covered button
+ok    1024, form: 31 fields and buttons end inside [716, 1015]
+ok    1024, form open: no sideways scroll, broken word, or covered button
+ok    1024, form refused: 31 fields and buttons end inside [716, 1015]
+ok    1024, form asking: 31 fields and buttons end inside [716, 1015]
+ok    1024, filters: 18 fields and buttons end inside [308, 1015]
+ok    1024, print: 6 fields and buttons end inside [0, 1024]
+ok    1280, panel closed: no sideways scroll, broken word, or covered button
+ok    1280, form: 31 fields and buttons end inside [926, 1271]
+ok    1280, form open: no sideways scroll, broken word, or covered button
+ok    1280, form refused: 31 fields and buttons end inside [926, 1271]
+ok    1280, form asking: 31 fields and buttons end inside [926, 1271]
+ok    1280, filters: 18 fields and buttons end inside [308, 1271]
+ok    1280, print: 6 fields and buttons end inside [0, 1280]
+ok    1366, panel closed: no sideways scroll, broken word, or covered button
+ok    1366, form: 31 fields and buttons end inside [989, 1357]
+ok    1366, form open: no sideways scroll, broken word, or covered button
+ok    1366, form refused: 31 fields and buttons end inside [989, 1357]
+ok    1366, form asking: 31 fields and buttons end inside [989, 1357]
+ok    1366, filters: 18 fields and buttons end inside [308, 1357]
+ok    1366, print: 6 fields and buttons end inside [0, 1366]
+ok    1440, panel closed: no sideways scroll, broken word, or covered button
+ok    1440, form: 31 fields and buttons end inside [1043, 1431]
+ok    1440, form open: no sideways scroll, broken word, or covered button
+ok    1440, form refused: 31 fields and buttons end inside [1043, 1431]
+ok    1440, form asking: 31 fields and buttons end inside [1043, 1431]
+ok    1440, filters: 18 fields and buttons end inside [308, 1431]
+ok    1440, print: 6 fields and buttons end inside [0, 1440]
+ok    390, Trazadores: 4 fields and buttons end inside [0, 390]
+ok    1024, Trazadores: 4 fields and buttons end inside [8, 1015]
+ok    1280, Trazadores: 4 fields and buttons end inside [308, 1271]
+ok    1366, Trazadores: 4 fields and buttons end inside [308, 1357]
+ok    1440, Trazadores: 4 fields and buttons end inside [308, 1431]
+ok    390, Categorías: 39 fields and buttons end inside [0, 390]
+ok    1024, Categorías: 39 fields and buttons end inside [8, 1016]
+ok    1280, Categorías: 39 fields and buttons end inside [308, 1271]
+ok    1366, Categorías: 39 fields and buttons end inside [308, 1357]
+ok    1440, Categorías: 39 fields and buttons end inside [308, 1431]
+ok    390, row form: 30 fields and buttons end inside [0, 389]
+ok    1024, row form: 30 fields and buttons end inside [716, 1015]
+ok    1280, row form: 30 fields and buttons end inside [926, 1271]
+ok    1366, row form: 30 fields and buttons end inside [989, 1357]
+ok    1440, row form: 30 fields and buttons end inside [1043, 1431]
+0 failure(s)
+exit 0
