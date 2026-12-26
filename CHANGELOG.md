@@ -7,6 +7,18 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.17.2] - 2026-12-26
+
+### Fixed
+
+- In the ficha, each value stands on its own label's line at every width: «Ajuste renal» no longer sits beside the
+  value of «Lactancia» (#339).
+- Printed sheets are headed with the centre's name, read from the app config key `establishment`; while it is empty
+  they carry the Nextcloud's name (#338).
+- An edit through the API that waited for «Aplicar» or «Deshacer» stores every field it sent, and its answer is the
+  stored Medicamento: a field sent with the value read before the import kept the import's value, while the answer
+  showed the sent one (#337).
+
 ## [0.17.1] - 2026-12-25
 
 Before you update:
