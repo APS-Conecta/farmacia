@@ -55,12 +55,6 @@ return [
 		// Nothing lands in the medication tables until the batch is applied
 		// from its review. The occ command runs through the same service, so
 		// the two doors cannot drift.
-		//
-		// batches is declared before review on purpose: 'batches' would bind
-		// to {id} and the review would answer for a batch called «batches».
-		// The medication block above avoids the collision structurally (no
-		// GET takes an {id}); this block cannot, because reopening a staged
-		// batch after a page reload IS a GET by id.
 		['name' => 'import#upload', 'url' => '/import', 'verb' => 'POST'],
 		['name' => 'import#batches', 'url' => '/import/batches', 'verb' => 'GET'],
 		['name' => 'import#review', 'url' => '/import/{id}', 'verb' => 'GET',
