@@ -2,6 +2,12 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 # Novedades de Farmacia
 
+## 0.17.2 - 2026-12-26
+
+- En la ficha de un medicamento, cada valor aparece junto a su propia etiqueta en cualquier ancho de pantalla. Antes «Ajuste renal» podía quedar al lado del valor de «Lactancia».
+- Las hojas impresas llevan arriba el nombre del establecimiento, si el servidor lo tiene configurado. Si no, llevan el nombre del servidor, como antes.
+- Si editas un medicamento desde un script mientras se aplica o se deshace una planilla, se guarda todo lo que enviaste y la respuesta muestra lo que quedó guardado.
+
 ## 0.17.1 - 2026-12-25
 
 - «Guardar» ya no pisa el cambio de otra persona: si el medicamento cambió después de abrir el formulario, no se guarda nada, el formulario lo dice y conserva lo que escribiste.
