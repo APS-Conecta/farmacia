@@ -1,10 +1,7 @@
 <?php
 declare(strict_types=1);
-/** The SPA host: everything renders inside this one mount point. The
- * fallback line lives where a failed mount can show it — replaced by the
- * app on a clean boot, left standing when data() cannot read its initial
- * state (App.vue's readState card handles the app-side half; this is the
- * never-mounted half, which had nothing at all to say for itself).
+/** The SPA host: everything renders inside this one mount point, which holds aps-common's startup screen until the
+ * app replaces it.
  */
 ?>
-<div id="farmacia">Si este mensaje no desaparece, la aplicación no pudo cargar: avisa al administrador.</div>
+<div id="farmacia"><?php print_unescaped(\APS\Common\StartupScreen::html('Farmacia')); ?></div>

@@ -150,6 +150,14 @@ function guardar() {
 	return wrapper.find('form button[type="submit"]')
 }
 
+/** The Guardar button's label and, while its own write flies, the width in px of its spinner. */
+function guardarShows() {
+	return [
+		guardar().find('.button-vue__text').text(),
+		...guardar().findAll('[role="img"][aria-label="Cargando…"] svg').map((icon) => icon.attributes('width')),
+	]
+}
+
 async function submit() {
 	await wrapper.find('form').trigger('submit')
 }
@@ -232,8 +240,8 @@ describe('a Guardar in flight holds the sidebar on its record (#40)', () => {
 			expect(typed(values)).toEqual(values)
 		}
 		expect(guardar().attributes('disabled')).toBeDefined()
-		// The write in flight is a Guardar, so the label says so (#97).
-		expect(guardar().text()).toBe('Guardando…')
+		// The write in flight is a Guardar, so its button shows the spinner (#97).
+		expect(guardarShows()).toEqual(['Guardar', '20'])
 
 		await request.resolve(stored)
 
@@ -744,6 +752,8 @@ describe('an apply or an undo reads both lists again (#274)', () => {
 
 		// Between the answer and the lists, the form still holds the old values.
 		expect(guardar().element.disabled).toBe(true)
+		// The write in flight is not a Guardar: no spinner (#97).
+		expect(guardarShows()).toEqual(['Guardar'])
 		await live.resolve([{ ...A, producto: 'Devuelta', fdaEmbarazo: 'B', updatedAt: '2026-12-24 11:00:00' }, B])
 		await retired.resolve([C])
 
@@ -3612,14 +3622,17 @@ describe('a row of the review is corrected with the same form (#214)', () => {
 		if (verb === 'put') {
 			await chooseOption('Categoría terapéutica (obligatoria)', STATE.categories[0].label)
 		}
-		axios[verb].mockRejectedValueOnce(REFUSED)
+		const request = hold(verb)
 		if (verb === 'put') {
 			await submit()
+			expect(guardar().element.disabled).toBe(true)
 		} else {
 			await click(action)
 		}
-		await flushPromises()
+		expect(guardarShows()).toEqual(verb === 'put' ? ['Guardar fila', '20'] : ['Guardar fila'])
+		await request.reject(REFUSED)
 
+		expect(guardarShows()).toEqual(['Guardar fila'])
 		expect(sidebarName()).toBe('Corregir fila 2')
 		expect(problems()).toContain(SENTENCE)
 		expect(findButton(wrapper, action).attributes('disabled')).toBeUndefined()

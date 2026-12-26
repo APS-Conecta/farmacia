@@ -511,7 +511,7 @@ export default {
 			return this.writing !== null
 		},
 
-		/** The write in flight is a Guardar: only a Guardar reads «Guardando…» (#97). */
+		/** The write in flight is a Guardar: only its button shows the spinner (#97). */
 		saveInFlight() {
 			return this.writing === 'save'
 		},

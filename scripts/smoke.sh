@@ -232,6 +232,12 @@ expect "$(web -o /dev/null -w '%{content_type}' "http://localhost/index.php/apps
 	"an editor downloads the empty Planilla" \
 	"/export/template did not answer with a workbook"
 
+# --- the startup screen -------------------------------------------------------
+# What the person sees until the app's JavaScript starts, and all they see when it never does.
+expect "$(web "http://localhost/index.php/apps/$APP/")" '«Farmacia» no se pudo cargar.' \
+	"the page starts on the shared startup screen, named «Farmacia»" \
+	"the page does NOT carry the shared startup screen named «Farmacia»"
+
 # --- the icon ----------------------------------------------------------------
 # The navigation endpoint reports a path whether or not the file exists; what
 # matters is that the path actually serves an SVG, or the menu falls back to
