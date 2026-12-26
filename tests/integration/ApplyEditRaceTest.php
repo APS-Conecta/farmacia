@@ -64,6 +64,22 @@ final class ApplyEditRaceTest extends RaceTestCase {
 		self::assertSame([0, 1], [$revert['updated'], $revert['skipped']]);
 	}
 
+	/** The edit sends the producto it read before the apply, which changes it, and no `openedAt`, as a script does (#337). */
+	public function testAnEditThatWaitedForTheApplyStoresWhatItAnswers(): void {
+		$id = $this->medication('RACE-337-U', ['categoryId' => $this->categoryIdBySlug('analgesicos_antipireticos_antiinflamatorios')]);
+
+		[$outcome] = $this->race("RACE-337-U;Nombre de la planilla;Otros\n", 'edit', $id, [
+			'producto' => 'Producto de prueba',
+			'dosificacion' => 'Cada 8 horas',
+		]);
+
+		self::assertSame("edited\n", $outcome);
+		$answer = json_decode((string)file_get_contents($this->signals . '/' . MARKER_CHILD_ANSWER), true);
+		self::assertSame($this->stored($id), $answer);
+		self::assertSame(['Producto de prueba', 'Cada 8 horas'], [$answer['producto'], $answer['dosificacion']]);
+		self::assertSame($this->categoryIdBySlug('otros'), $answer['categoryId'], 'what the apply wrote and the edit does not send');
+	}
+
 	/** The form was opened before the apply, whose change lands while «Guardar» waits for it (#324). */
 	public function testASaveOfAFormOpenedBeforeTheApplyThatIsWritingIsRefused(): void {
 		$id = $this->medication('RACE-324-U');

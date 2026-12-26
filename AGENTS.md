@@ -28,14 +28,17 @@ These shared rules are written once in APS-Conecta/.github. The rules of this re
   `make aps-drift`; `npm ci`; the org's shared style check at the commit the `style` job of
   `.github/workflows/ci.yml` pins; the org's voice check at the commit and over the paths `aps-voice-check.yml` names; the org's agent rules check at the commit
   `.github/workflows/aps-agent-rules.yml` pins; `npm test`; `npm run build`, then assert `js/farmacia-main.js`
-  and its `.LICENSE.txt` exist; then `make test` — after `npm test`, since it copies a node:test file into
-  `vendor/` that `npm test` would then fail on; `make instance-up && make smoke`, then
+  and its `.LICENSE.txt` exist; then `make test`; `make instance-up && make smoke`, then
   `make deps && make integration` on the same instance, then `make instance-clean`.
 - Code style: one per language, each language's standard tool as shipped (rule 13 of «Estándares de código»):
-  `make style`, the first step of `make test`, checks it, and `make format` writes what the tools fix.
+  `make style`, the first step of `make test`, checks it, and `make format` writes what the tools fix;
+  `ci.yml` fails while they have something to write.
 - `src/` changed → `npm run build`: `js/` is build output, untracked. Never commit `*.js.map` or `node_modules/`.
 - Generated files: `openapi.json` comes from `ApiController` through `scripts/openapi.sh` (`make smoke` fails on
   drift); aps-common's copies `src/aps/`, `vendor/aps/common/src/` and `tests/stubs/OC/Hooks/Emitter.php` change
   only through `make aps-sync`.
+- A change's note goes in `changelog.d/<issue number>.md`: English bullets, each ending in its (#issue), under the Keep a
+  Changelog heading they belong to (`### Added`, `### Changed`, `### Fixed` or `### Removed`). The release folds the
+  notes into `CHANGELOG.md`.
 - Text a person reads is a string literal; this app uses no `t()` / `$l->t()`, so do not introduce them.
 - `Medication*` (classes and tables) is this repo's code spelling of *Medicamento*: keep it.

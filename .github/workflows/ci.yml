@@ -65,6 +65,9 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run lint-js
+      # The ESLint half of make format; make style, in the php job, checks the PHP half.
+      - name: make format has nothing left to write
+        run: npm run lint-js -- --fix && git diff --exit-code
       - run: npm test
       # js/ is built, not committed (the release packs it), so the failure this guards
       # is a build that produces no bundle at all — the same refusal pack-app makes.

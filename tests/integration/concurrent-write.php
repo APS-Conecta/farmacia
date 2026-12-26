@@ -29,6 +29,7 @@ use OCP\IUserSession;
 use OCP\Server;
 use function OCA\Farmacia\Tests\Integration\mark;
 use function OCA\Farmacia\Tests\Integration\waitForMarker;
+use const OCA\Farmacia\Tests\Integration\MARKER_CHILD_ANSWER;
 use const OCA\Farmacia\Tests\Integration\MARKER_CHILD_OUTCOME;
 use const OCA\Farmacia\Tests\Integration\MARKER_CHILD_READY;
 use const OCA\Farmacia\Tests\Integration\MARKER_VALIDATED;
@@ -68,14 +69,15 @@ if ($vocabulary === 'level') {
 }
 $write = static fn () => Server::get(VocabularyService::class)->{$method}(...$arguments);
 if ($vocabulary === 'medication') {
-	$write = static function () use ($operation, $argument, $newLabel): void {
+	$write = static function () use ($operation, $argument, $newLabel, $dir): void {
 		$medications = Server::get(MedicationService::class);
 		$input = json_decode($newLabel, true);
 		Server::get(IUserSession::class)->setUser(Server::get(IUserManager::class)->get($input['as'] ?? ''));
 		if ($operation === 'restore-edit-retire') {
 			$medications->restore((int)$argument);
 		}
-		$medications->update((int)$argument, $input, false, $input['openedAt'] ?? null);
+		$answer = $medications->update((int)$argument, $input, false, $input['openedAt'] ?? null);
+		file_put_contents($dir . '/' . MARKER_CHILD_ANSWER, json_encode($answer));
 		if ($operation === 'restore-edit-retire') {
 			$medications->retire((int)$argument);
 		}

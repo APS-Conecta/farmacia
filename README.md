@@ -106,7 +106,7 @@ La habilitación crea las tablas y siembra las 16 categorías terapéuticas; los
 
 ## Documentación
 
-- [Farmacia: diseño y contratos](https://aps-conecta.github.io/documentation/desarrollo/farmacia.html): la vía única de escritura, la API OCS, los estados de la importación, los errores, los invariantes y la deuda técnica.
+- [Desarrollo de Farmacia](https://aps-conecta.github.io/documentation/desarrollo/farmacia.html): el diseño en breve, la deuda técnica, y cómo preparar el entorno, cambiar, probar, publicar y corregir una falla.
 - [Guía de uso de Farmacia](https://aps-conecta.github.io/documentation/usuario/farmacia.html): consultar la lista, retirar y restaurar, importar y exportar la planilla, mantener los vocabularios y la importación por occ.
 - [Novedades de Farmacia](https://aps-conecta.github.io/documentation/proyecto/novedades/farmacia.html): los cambios visibles, por versión.
 

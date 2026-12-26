@@ -1,5 +1,5 @@
 import vue from '@vitejs/plugin-vue'
-import { defineConfig } from 'vitest/config'
+import { configDefaults, defineConfig } from 'vitest/config'
 
 // The component-mount tests (L2-21) import the real .vue files, whose
 // @nextcloud/vue children import their .css assets — vite needs to own all
@@ -16,5 +16,7 @@ export default defineConfig({
 	},
 	test: {
 		css: true,
+		// composer copies aps-common into vendor/, and a copy may carry that package's own node:test files.
+		exclude: [...configDefaults.exclude, 'vendor/**'],
 	},
 })

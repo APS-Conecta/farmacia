@@ -155,7 +155,11 @@ export function filterWords(filter, categoriesById, channels, levels) {
 	].filter(Boolean).join(' + ')
 }
 
-/** What each pregnancy option reads: the letter and its meaning. */
+/**
+ * What each pregnancy option reads: the letter and its meaning.
+ *
+ * @param letter
+ */
 export function pregnancyLabel(letter) {
 	return `${letter} · ${FDA_MEANINGS[letter]}`
 }
@@ -201,6 +205,9 @@ export function twinWarning(record, medications) {
  * A row of «Falta la unidad»: the name and the value, without saying again that the unit is missing.
  *
  * @param medication
+ * @param medication.farmaco
+ * @param medication.producto
+ * @param medication.mg
  */
 export function unitlessName({ farmaco, producto, mg }) {
 	return `${farmaco || producto} ${mg}`

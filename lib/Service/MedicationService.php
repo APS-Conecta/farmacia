@@ -172,17 +172,19 @@ class MedicationService {
 
 		$levelId = array_key_exists('breastfeedingLevelId', $input) ? $medication->getBreastfeedingLevelId() : null;
 
-		return $this->medications->transactionally(function () use ($medication, $ges, $restrictions, $channels, $categoryId, $levelId, $openedAt): array {
-			$this->medications->lock((int)$medication->getId());
+		return $this->medications->transactionally(function () use ($id, $input, $fromPlanilla, $ges, $restrictions, $channels, $categoryId, $levelId, $openedAt): array {
+			$this->medications->lock($id);
 			// An apply this edit waited for may have retired or changed it.
-			$stored = $this->findActive((int)$medication->getId());
+			$stored = $this->findActive($id);
 			if ($openedAt !== null && $stored->toClient()['updatedAt'] !== $openedAt) {
 				throw new InvalidMedicationException('Este medicamento cambió después de que abriste el formulario y no se guardó nada. '
 					. 'Copia lo que escribiste, recarga la página y vuelve a editarlo.');
 			}
+			// Onto the stored record: the write leaves out a field that equals the record the input went onto.
+			$this->apply($stored, $input, whole: false, fromPlanilla: $fromPlanilla);
 			$this->recheckWords($categoryId, $channels ?? [], $levelId);
 			try {
-				$written = $this->medications->update($medication);
+				$written = $this->medications->update($stored);
 			} catch (DbException $e) {
 				// The mirror of insert()'s catch (L2-06): the one write the OCS
 				// contract exposes answered a duplicate código with the database's
@@ -191,7 +193,7 @@ class MedicationService {
 				if ($e->getReason() !== DbException::REASON_UNIQUE_CONSTRAINT_VIOLATION) {
 					throw $e;
 				}
-				throw new InvalidMedicationException(sprintf('El código «%s» ya existe.', $medication->getCodigo()), 0, $e);
+				throw new InvalidMedicationException(sprintf('El código «%s» ya existe.', $stored->getCodigo()), 0, $e);
 			}
 			if ($ges !== null) {
 				$this->ges->replaceFor((int)$written->getId(), $ges);
