@@ -25,7 +25,10 @@
 			</template>
 			<template v-else>
 				<NcButton variant="primary" :disabled="writing" type="submit">
-					{{ saving ? 'Guardando…' : draft.row ? 'Guardar fila' : 'Guardar' }}
+					<template v-if="saving" #icon>
+						<Spinner inButton />
+					</template>
+					{{ draft.row ? 'Guardar fila' : 'Guardar' }}
 				</NcButton>
 				<NcButton variant="tertiary" :disabled="writing" @click="$emit('cancel')">
 					Cancelar
@@ -306,6 +309,7 @@ import NcTextArea from '@nextcloud/vue/components/NcTextArea'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
 import UnitSelect from './UnitSelect.vue'
 import { fold } from '../aps/filters.js'
+import { Spinner } from '../aps/spinner.js'
 import { concentration, pregnancyLabel, twinWarning } from '../filters.js'
 import { changed, FDA_OPTIONS, problemsOf } from '../payload.js'
 import { presentationOptions, saysTablet } from '../presentaciones.js'
@@ -320,6 +324,7 @@ export default {
 		NcSelect,
 		NcTextArea,
 		NcTextField,
+		Spinner,
 		UnitSelect,
 	},
 
@@ -351,7 +356,7 @@ export default {
 		// the answer rebuilds the draft from what the server stored, so anything
 		// typed after the click would be silently replaced (#98).
 		writing: { type: Boolean, default: false },
-		// A Guardar is the write in flight: only it reads «Guardando…» (#97).
+		// A Guardar is the write in flight: only its button shows the spinner (#97).
 		saving: { type: Boolean, default: false },
 		error: { type: String, default: '' },
 	},
