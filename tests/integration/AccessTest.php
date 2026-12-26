@@ -13,6 +13,7 @@ use OCA\Farmacia\Service\MedicationService;
 use OCA\Farmacia\Service\VocabularyService;
 use OCP\AppFramework\Services\IInitialState;
 use OCP\Defaults;
+use OCP\IAppConfig;
 use OCP\IRequest;
 use OCP\Server;
 
@@ -32,6 +33,7 @@ final class AccessTest extends IntegrationTestCase {
 			Server::get(VocabularyService::class),
 			Server::get(Access::class),
 			Server::get(Defaults::class),
+			Server::get(IAppConfig::class),
 		))->index();
 
 		return $state;
@@ -60,6 +62,19 @@ final class AccessTest extends IntegrationTestCase {
 			self::assertNotSame('', $state['establishment']);
 			self::assertFalse($state['edits'], ($group ?? 'no group') . ' reads');
 			self::assertSame([], $state['retired']);
+		}
+	}
+
+	public function testThePageCarriesTheCentresNameWhenTheServerKeepsOne(): void {
+		$config = Server::get(IAppConfig::class);
+		$this->signIn(null);
+		$config->setValueString('farmacia', 'establishment', 'CESFAM X');
+		try {
+			self::assertSame('CESFAM X', $this->pageState()['establishment']);
+			$config->setValueString('farmacia', 'establishment', '');
+			self::assertSame(Server::get(Defaults::class)->getName(), $this->pageState()['establishment']);
+		} finally {
+			$config->deleteKey('farmacia', 'establishment');
 		}
 	}
 }
