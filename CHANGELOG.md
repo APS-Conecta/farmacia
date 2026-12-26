@@ -20,7 +20,7 @@ Versioning: [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
 - Retiring or restoring a Medicamento, and marking or unmarking it «Sin disponibilidad», answer the stored record when
   they waited for an import to finish (#351).
-- The fields of the form that adds and edits a medicine end inside the panel, also with a long therapeutic category
+- The fields of the form that adds and edits a Medicamento end inside the panel, also with a long Categoría terapéutica
   chosen (#355).
 
 ## [0.17.2] - 2026-12-26
