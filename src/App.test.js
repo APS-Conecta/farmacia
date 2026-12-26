@@ -2230,6 +2230,25 @@ describe('the panel opens to read, and one form serves adding and editing (#197)
 		expect(ficha().findAll('dd').map((dd) => dd.text())).toEqual(['Sin dato', 'Sin dato', 'Sin dato', 'F-002', 'Otros'])
 	})
 
+	it('holds each label with its own value alone, in every section (#339)', async () => {
+		STATE.medications = [{ ...A, breastfeedingLevelId: 1, ajusteRenal: 'Evitar bajo 30 mL/min', dosificacion: '1 cada 8 h', ges: [34] }]
+		wrapper.unmount()
+		wrapper = mount(App)
+		STATE.medications = [A, B]
+		await select('Amoxicilina')
+
+		const pairs = ficha().findAll('dt').map(({ element }) => [element.textContent, ...[...element.parentElement.querySelectorAll('dd')].map((dd) => dd.textContent)])
+		expect(pairs).toEqual([
+			['Embarazo', 'Categoría C'],
+			['Lactancia', 'Precaución'],
+			['Ajuste renal', 'Evitar bajo 30 mL/min'],
+			['Dosificación', '1 cada 8 h'],
+			['GES', '34'],
+			['Código', 'F-001'],
+			['Categoría', 'Otros'],
+		])
+	})
+
 	it('says when the form was opened, and a refused save keeps what the person wrote (#324)', async () => {
 		await edit('Amoxicilina')
 		await type({ 'Nota de embarazo': 'Nota ficticia' })
