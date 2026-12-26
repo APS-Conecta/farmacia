@@ -640,7 +640,11 @@ export default {
 			emit('toggle-navigation', { open })
 		},
 
-		/** NcAppNavigation hears Escape only from inside the menu, and «Menú» leaves the focus outside it. */
+		/**
+		 * NcAppNavigation hears Escape only from inside the menu, and «Menú» leaves the focus outside it.
+		 *
+		 * @param event
+		 */
 		onKeydown(event) {
 			if (this.narrow && event.key === 'Escape') {
 				this.toggleMenu(false)
@@ -788,7 +792,11 @@ export default {
 			return this.write({ ...write, apply: this.applyMerge })
 		},
 
-		/** A row of the Lote under review, in the same panel. */
+		/**
+		 * A row of the Lote under review, in the same panel.
+		 *
+		 * @param row
+		 */
 		openRow(row) {
 			this.leave(() => this.show(draftFromRow(row, this.rowWords)))
 		},
@@ -1110,6 +1118,7 @@ export default {
 		 * @param id
 		 * @param retire the ticked Medicamentos, as `[{ id, codigo }]`
 		 * @param shown the ids of all the review listed as missing
+		 * @param restore
 		 * @param marks row id → what the review compared that row with
 		 */
 		async applyBatch(id, retire, shown, restore, marks) {
@@ -1321,7 +1330,12 @@ export default {
 			this.writeWord(() => axios.post(generateUrl(this.wordUrl()), { label }))
 		},
 
-		/** A rename, or a level's colour or move. */
+		/**
+		 * A rename, or a level's colour or move.
+		 *
+		 * @param root0
+		 * @param root0.slug
+		 */
 		updateWord({ slug, ...changes }) {
 			this.writeWord(() => axios.put(generateUrl(`${this.wordUrl()}/${slug}`), changes))
 		},
