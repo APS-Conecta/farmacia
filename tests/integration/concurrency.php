@@ -31,7 +31,7 @@ const PROBE_PAUSE_MICROSECONDS = 20000;
 const MARKER_CHILD_READY = 'child-ready';
 const MARKER_VALIDATED = 'validated';
 const MARKER_CHILD_OUTCOME = 'child-outcome';
-/** What an edit answered, as JSON, written before the outcome. */
+/** What a write of a Medicamento answered, as JSON, written before the outcome. */
 const MARKER_CHILD_ANSWER = 'child-answer';
 
 /**

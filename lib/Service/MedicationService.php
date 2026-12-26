@@ -254,23 +254,40 @@ class MedicationService {
 			throw new InvalidMedicationException('El registro ya estaba retirado.');
 		}
 
-		return $this->payloadOf($this->medications->retire($medication));
+		return $this->onStored($id, $this->medications->retire(...));
 	}
 
 	public function restore(int $id): array {
-		return $this->payloadOf($this->medications->restore($this->findRetired($id)));
+		$this->findRetired($id);
+
+		return $this->onStored($id, $this->medications->restore(...));
 	}
 
 	/** «Sin disponibilidad» on or off. A record already marked keeps the date it began. */
 	public function setUnavailable(int $id, bool $unavailable): array {
-		$medication = $this->findActive($id);
+		$this->findActive($id);
 
-		if ($unavailable !== ($medication->getUnavailableSince() !== null)) {
-			$medication->setUnavailableSince($unavailable ? new \DateTime() : null);
-			$this->medications->update($medication);
-		}
+		return $this->onStored($id, function (Medication $stored) use ($unavailable): Medication {
+			if ($unavailable !== ($stored->getUnavailableSince() !== null)) {
+				$stored->setUnavailableSince($unavailable ? new \DateTime() : null);
+				$this->medications->update($stored);
+			}
 
-		return $this->payloadOf($medication);
+			return $stored;
+		});
+	}
+
+	/**
+	 * Writes onto the Medicamento as stored and answers it: an apply this write waited for may have changed it.
+	 *
+	 * @param callable(Medication): Medication $write
+	 */
+	private function onStored(int $id, callable $write): array {
+		return $this->medications->transactionally(function () use ($id, $write): array {
+			$this->medications->lock($id);
+
+			return $this->payloadOf($write($this->medications->find($id)));
+		});
 	}
 
 	/** The record a restore may bring back. */
